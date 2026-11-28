@@ -152,7 +152,7 @@ function freshState() {
     skills: {}, history: {}, hdev: {}, tomb: {}, anchors: {},
     tech: {}, scaleTime: {}, records: {}, games: {},
     settings: { latencyMs: 0, minutes: 30, focus: 'balanced', regionWeek: null },
-    routine: null, placementDone: false, songs: {}, tunes: {}, myScales: {}, melodies: {}, library: {},
+    routine: null, placementDone: false, songs: {}, tunes: {}, myScales: {}, myRhythms: {}, melodies: {}, library: {},
     routines: [], session: null, lessons: {}, heard: {}, journal: []
   };
 }
@@ -865,6 +865,20 @@ function saveScale(sc) {
 }
 function deleteScale(id) { delete myScalesObj()[id]; tombstone('scale:' + id); scheduleSave(); emit(); }
 
+/* ---------- Your own rhythms (Rhythm atlas → Your rhythms): checked by src/myrhythms.js cleanRhythm ---------- */
+function myRhythmsObj() { if (!state.myRhythms || typeof state.myRhythms !== 'object') state.myRhythms = {}; return state.myRhythms; }
+function listRhythms() { return Object.values(myRhythmsObj()).sort((a, b) => (a.created || 0) - (b.created || 0)); }
+function saveRhythm(r) {
+  if (!r) return null;
+  const o = JSON.parse(JSON.stringify(r));
+  if (!o.id) { o.id = 'r' + DEV.slice(-4) + Date.now().toString(36); o.created = Date.now(); }
+  o.updatedAt = Date.now();
+  myRhythmsObj()[o.id] = o;
+  scheduleSave(); emit();
+  return o;
+}
+function deleteRhythm(id) { delete myRhythmsObj()[id]; tombstone('rhythm:' + id); scheduleSave(); emit(); }
+
 /* ---------- Melodies added to Repertoire tunes, by tune id (checked by src/melody.js cleanMelody) ---------- */
 function melodiesObj() { if (!state.melodies || typeof state.melodies !== 'object') state.melodies = {}; return state.melodies; }
 function getMelody(id) { return melodiesObj()[id] || null; }
@@ -982,7 +996,7 @@ export default {
   routines, getRoutine, saveRoutine, deleteRoutine, activeRoutineId, setActiveRoutine, uid,
   session, startSession, touchSession, sessionChanged, endSession, journal,
   lessonDone, setLessonDone, heard, setHeard, techPick,
-  listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, getMelody, saveMelody, deleteMelody,
+  listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, getMelody, saveMelody, deleteMelody,
   listLibrary, getLibEntry, saveLibEntry, deleteLibEntry, removeLibFile,
   SKILLS, CAT_NAMES, STRINGS, TUNINGS, guitar, setGuitar, FOCUS, init, get state() { return state; }, onChange, emit,
   universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,
