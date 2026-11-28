@@ -2,11 +2,12 @@ import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
-import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, tapButton } from '../ui/core.js';
+import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, tapButton, toast } from '../ui/core.js';
 import Mic from '../listen.js';
 import { MicToggle, micSettingsCard } from '../ui/mic.js';
 import { soloAt, SOLO_LENS, SOLO_EVERY } from '../solobreak.js';
 import { sayRow, takaRow, sayLegend } from '../syllables.js';
+import { SOUNDS, MIN_STEPS, MAX_STEPS, MINE, soundName, blankRhythm, resize, cycleCell, addSound, removeSound, checkRhythm, toAtlas } from '../myrhythms.js';
 
 /* ======================================================
    RHYTHM TOOLS
@@ -221,7 +222,9 @@ tool('rhythms', {
   desc: 'Clave, talas, iqa\'at, aksak meters, flamenco compás and more. The studio plays long passes with traditional variations, fills and silent cycles; the test checks your time with the support fading out.',
   render(body, ctx) {
     const regionFilter = (x, region) => D.RHYTHMS.find(r => r.id === x.id).region === region;
-    let r = D.RHYTHMS.find(x => x.id === ctx.params.rhythm) || D.RHYTHMS.find(x => x.id === (pickFor('rhythmTap', ctx, regionFilter) || {}).id) || D.RHYTHMS[0];
+    const mineList = () => E.listRhythms().map(toAtlas).filter(Boolean);
+    const findR = id => (String(id || '').startsWith(MINE) ? mineList() : D.RHYTHMS).find(x => x.id === id);
+    let r = findR(ctx.params.rhythm) || D.RHYTHMS.find(x => x.id === (pickFor('rhythmTap', ctx, regionFilter) || {}).id) || D.RHYTHMS[0];
     let bpm = r.bpm, loop = null, testing = false, padObj = null;
     const opt = Object.assign({ varEvery: 4, fills: 8, ghost: 'some', laya: false, fixed: undefined, solo: 0, soloEvery: 2, soloClick: 'soft' }, E.state.settings.rhythmStudio || {}, { feel16: feel16On() });
     if (!SOLO_LENS.includes(opt.solo)) opt.solo = 0;
@@ -229,12 +232,22 @@ tool('rhythms', {
     const saveOpt = () => E.setSetting('rhythmStudio', { varEvery: opt.varEvery, fills: opt.fills, ghost: opt.ghost, solo: opt.solo, soloEvery: opt.soloEvery, soloClick: opt.soloClick });
     const card = h('div', { class: 'card' }); body.append(card);
     const sel = h('select', { id: 'rhythm-pick', 'aria-label': 'Rhythm' });
-    D.REGIONS.forEach(reg => {
-      const list = D.RHYTHMS.filter(x => x.region === reg.id); if (!list.length) return;
-      const g = h('optgroup', { label: reg.name });
-      list.forEach(x => g.append(h('option', { value: x.id, text: x.name })));
-      sel.append(g);
-    });
+    const NEW = '__new';
+    function fillSel() {
+      sel.innerHTML = '';
+      const mine = h('optgroup', { label: 'Your rhythms' });
+      mineList().forEach(x => mine.append(h('option', { value: x.id, text: x.name })));
+      mine.append(h('option', { value: NEW, text: '＋ Make your own rhythm…' }));
+      sel.append(mine);
+      D.REGIONS.forEach(reg => {
+        const list = D.RHYTHMS.filter(x => x.region === reg.id); if (!list.length) return;
+        const g = h('optgroup', { label: reg.name });
+        list.forEach(x => g.append(h('option', { value: x.id, text: x.name })));
+        sel.append(g);
+      });
+      if (r) sel.value = r.id;
+    }
+    fillSel();
     const head = h('div', { class: 'stack' });
     const gridHolder = h('div');
     const now = h('div', { class: 'studio-now' });
@@ -247,9 +260,11 @@ tool('rhythms', {
     const padHolder = h('div');
     const result = h('div', { class: 'stack' });
     const tipsBox = h('div');
-    card.append(h('label', { class: 'stack', for: 'rhythm-pick' }, h('span', { class: 'eyebrow', text: 'Rhythm' }), sel), head, gridHolder, now,
+    const editor = h('div', { class: 'stack my-rhythm', hidden: true });
+    const studio = h('div', { class: 'stack' }, head, gridHolder, now,
       h('label', { class: 'stack', for: 'rhythm-tempo' }, h('span', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoLbl), tempo),
       h('div', { class: 'row' }, playBtn, testBtn), opts, phase, padHolder, result, tipsBox);
+    card.append(h('label', { class: 'stack', for: 'rhythm-pick' }, h('span', { class: 'eyebrow', text: 'Rhythm' }), sel), editor, studio);
     let grid = null, shownTracks = null;
     const unitLbl = () => (r.unit ? r.unit + '/min' : 'bpm');
     function showGrid(plan) {
@@ -296,8 +311,9 @@ tool('rhythms', {
       head.innerHTML = '';
       const st = E.skillState('rhythmTap').items[r.id];
       const nv = r.var ? (r.var.variations || []).length : 0, nf = r.var ? (r.var.fills || []).length : 0;
-      head.append(h('h2', { text: r.name }), h('p', { class: 'small muted', text: regionName(r.region) + ' · ' + r.meter + (nv ? ' · ' + nv + ' variations' : '') + (nf ? ' · ' + nf + ' fills' : '') + (st ? ' · best recent score ' + Math.round(st.ema * 100) + '%' : '') }), h('p', { class: 'small', text: r.note }),
-        h('p', { class: 'small muted', text: 'Outlined cells are your part: ' + (r.target === 'all' ? 'every dum and tek' : r.target) + '. It stays the same while the rest varies.' }));
+      head.append(h('h2', { text: r.name }), h('p', { class: 'small muted', text: (r.mine ? 'Your rhythm' : regionName(r.region)) + ' · ' + r.meter + (nv ? ' · ' + nv + ' variations' : '') + (nf ? ' · ' + nf + ' fills' : '') + (st ? ' · best recent score ' + Math.round(st.ema * 100) + '%' : '') }), h('p', { class: 'small', text: r.note }),
+        h('p', { class: 'small muted', text: 'Outlined cells are your part: ' + (r.target === 'all' ? 'every dum and tek' : r.mine ? soundName(r.target).toLowerCase() : r.target) + '. It stays the same while the rest varies.' }));
+      if (r.mine) head.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => openEditor(E.state.myRhythms[r.mine]) }, '✎ Edit this rhythm')));
       shownTracks = null; showGrid(null); now.innerHTML = '';
       tipsBox.innerHTML = '';
       tipsBox.append(h('details', { class: 'sr-tips' }, h('summary', { class: 'small', text: 'How to say it' }),
@@ -373,7 +389,101 @@ tool('rhythms', {
     playBtn.onclick = () => (loop ? stop() : play());
     // the studio reads the tempo on every step, so it changes on the next note without starting over
     tempo.oninput = () => { if (testing) { tempo.value = Math.round(bpm); return; } bpm = +tempo.value; tempoLbl.textContent = bpm + ' ' + unitLbl(); };
-    sel.onchange = () => setR(D.RHYTHMS.find(x => x.id === sel.value));
+    sel.onchange = () => { if (sel.value === NEW) { sel.value = r.id; openEditor(null); return; } closeEditor(); setR(findR(sel.value) || D.RHYTHMS[0]); };
+
+    /* ---------- Your own rhythm: a run of sixteenths of any length, one row per sound ---------- */
+    let draft = null, edLoop = null, delArmed = false;
+    const stopHear = () => { if (edLoop) edLoop.stop(); edLoop = null; };
+    function closeEditor() { stopHear(); draft = null; editor.hidden = true; editor.innerHTML = ''; studio.hidden = false; }
+    function openEditor(saved) {
+      stop(); stopHear(); delArmed = false;
+      draft = saved ? JSON.parse(JSON.stringify(saved)) : blankRhythm();
+      editor.hidden = false; studio.hidden = true;
+      drawEditor();
+      const nm = editor.querySelector('input'); if (nm && !saved) nm.focus();
+    }
+    function drawEditor() {
+      editor.innerHTML = '';
+      const d = draft, n = d.steps, rows = SOUNDS.map(x => x[0]).filter(k => d.tracks[k] !== undefined);
+      const beats = Math.floor(n / 4), rest = n % 4;
+      prepare(rows.map(k => SOUND_FOR[k] || 'mid'), kitFor('mine'), 'mine');
+      const name = h('input', { type: 'text', id: 'my-rhythm-name', maxlength: 60, placeholder: 'e.g. My clave idea', value: d.name || '' });
+      name.oninput = () => { d.name = name.value; };
+      const bpmIn = h('input', { type: 'number', id: 'my-rhythm-bpm', min: 30, max: 300, value: d.bpm, class: 'my-rhythm-bpm' });
+      bpmIn.onchange = () => { d.bpm = Math.max(30, Math.min(300, Math.round(+bpmIn.value) || 90)); bpmIn.value = d.bpm; };
+      const len = (k, label, aria) => h('button', { class: 'btn small', 'aria-label': aria, disabled: n + k < MIN_STEPS || n + k > MAX_STEPS ? true : null, onclick: () => { Object.assign(d, resize(d, n + k)); drawEditor(); if (edLoop) hear(true); } }, label);
+      // the grid you tap: rest → hit → loud → rest
+      const cols = `84px repeat(${n}, minmax(22px, 1fr))`;
+      const grid = h('div', { class: 'rgrid my-rgrid' });
+      const cellsAt = [];
+      rows.forEach(k => {
+        const row = h('div', { class: 'rrow', style: { gridTemplateColumns: cols } });
+        row.append(h('span', { class: 'rname', text: soundName(k) + (d.target === k ? ' ★' : ''), title: d.target === k ? 'Your part' : soundName(k) }));
+        for (let i = 0; i < n; i++) {
+          const ch = d.tracks[k][i];
+          const c = h('button', { class: 'cell' + (ch === 'X' ? ' acc' : ch === 'x' ? ' on' : '') + (d.target === k && ch !== '.' ? ' target' : '') + (i && i % 4 === 0 ? ' gstart' : ''),
+            'aria-label': soundName(k) + ', sixteenth ' + (i + 1) + ': ' + (ch === 'X' ? 'loud' : ch === 'x' ? 'hit' : 'rest'),
+            onclick: () => { d.tracks[k] = cycleCell(d.tracks[k], i); drawEditor(); } });
+          row.append(c); (cellsAt[i] = cellsAt[i] || []).push(c);
+        }
+        grid.append(row);
+      });
+      const cRow = h('div', { class: 'rrow', style: { gridTemplateColumns: cols } });
+      cRow.append(h('span', { class: 'rname', text: 'count' }));
+      for (let i = 0; i < n; i++) cRow.append(h('span', { class: 'lab' + (i && i % 4 === 0 ? ' gstart' : ''), text: i % 4 === 0 ? String(i / 4 + 1) : ['', 'e', '&', 'a'][i % 4] }));
+      grid.append(cRow);
+      editor._cells = cellsAt;
+      // the sounds in it, and which one is your part
+      const chips = h('div', { class: 'chips' });
+      SOUNDS.forEach(([k, label]) => chips.append(h('button', { class: 'chip', 'aria-pressed': d.tracks[k] !== undefined ? 'true' : 'false',
+        onclick: () => { Object.assign(d, d.tracks[k] !== undefined ? removeSound(d, k) : addSound(d, k)); drawEditor(); } }, label)));
+      const part = h('select', { id: 'my-rhythm-part' });
+      rows.forEach(k => part.append(h('option', { value: k, text: soundName(k), selected: d.target === k ? true : null })));
+      part.onchange = () => { d.target = part.value; drawEditor(); };
+      const hearBtn = h('button', { class: 'btn', onclick: () => (edLoop ? stopHear() || drawEditor() : hear()) }, edLoop ? '■ Stop' : '▶ Hear it');
+      const delBtn = d.id ? h('button', { class: 'btn small danger', onclick: () => {
+        if (!delArmed) { delArmed = true; delBtn.textContent = 'Tap again to delete'; return; }
+        E.deleteRhythm(d.id); toast('Deleted ' + (d.name || 'the rhythm') + '.');
+        closeEditor(); r = D.RHYTHMS[0]; fillSel(); setR(r);
+      } }, 'Delete') : '';
+      editor.append(
+        h('h2', { text: d.id ? 'Edit your rhythm' : 'Make your own rhythm' }),
+        h('p', { class: 'small muted', text: 'A run of sixteenth notes, as long as you like: no time signature to pick. Every four sixteenths is a beat (1 e & a). Tap a cell once for a note, again for a loud one, a third time to clear it. The ★ row is your part, the one the studio drops out and the test listens for.' }),
+        h('label', { class: 'stack', for: 'my-rhythm-name' }, h('span', { class: 'eyebrow', text: 'Name' }), name),
+        h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Length' }),
+          h('div', { class: 'row' }, len(-4, '− beat', 'Four sixteenths shorter'), len(-1, '−', 'One sixteenth shorter'),
+            len(1, '+', 'One sixteenth longer'), len(4, '+ beat', 'Four sixteenths longer')),
+          h('span', { class: 'small', text: n + (n === 1 ? ' sixteenth' : ' sixteenths') + (n >= 4 ? ': ' + beats + (beats === 1 ? ' beat' : ' beats') + (rest ? ' and ' + rest + (rest === 1 ? ' sixteenth' : ' sixteenths') : '') : '') })),
+        h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Sounds' }), chips),
+        h('div', { class: 'rgrid-wrap' }, grid),
+        h('div', { class: 'row' },
+          h('label', { class: 'stack', for: 'my-rhythm-part' }, h('span', { class: 'eyebrow', text: 'Your part ★' }), part),
+          h('label', { class: 'stack', for: 'my-rhythm-bpm' }, h('span', { class: 'eyebrow', text: 'Tempo (beats a minute)' }), bpmIn)),
+        h('div', { class: 'row' }, hearBtn, h('button', { class: 'btn primary', onclick: saveDraft }, 'Save'),
+          h('button', { class: 'btn small', onclick: () => { closeEditor(); setR(r); } }, 'Cancel'), delBtn));
+    }
+    function hear(restart) {
+      stopHear(); A.ensure();
+      const d = draft, a = toAtlas(Object.assign({ id: 'draft' }, d));
+      if (!a) return;
+      const beats = new Set(beatSteps(a));
+      let prevCells = null;
+      edLoop = A.Loop({
+        steps: a.steps, stepDur: () => 60 / draft.bpm / 4,
+        onStep: (i, t) => { playRhythmStep(toAtlas(Object.assign({ id: 'draft' }, draft)) || a, i, t); if (beats.has(i)) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.3); },
+        onVisual: i => { if (prevCells) prevCells.forEach(c => c.classList.remove('now')); prevCells = (editor._cells || [])[i] || null; if (prevCells) prevCells.forEach(c => c.classList.add('now')); }
+      });
+      edLoop.start();
+      if (!restart) drawEditor();
+    }
+    function saveDraft() {
+      const err = checkRhythm(draft);
+      if (err) { toast(err); return; }
+      const saved = E.saveRhythm(draft);
+      closeEditor();
+      r = toAtlas(saved); fillSel(); setR(r);
+      toast('Saved ' + saved.name + '.');
+    }
     testBtn.onclick = () => runTest();
 
     // Test: a count-in, then longer than before, with the accompaniment varying and the support fading out
@@ -420,8 +530,10 @@ tool('rhythms', {
         const ghostRes = scoreTaps(expected.filter(e => e.ghost), taps, win);
         const guidedRes = scoreTaps(expected.filter(e => !e.ghost), taps, win);
         const ok = res.score >= 0.7;
-        E.record('rhythmTap', r.id, ok, { score: res.score });
-        if (hooks.signal) hooks.signal('rhythm:' + r.id, { score: res.score });
+        if (!r.mine) { // your own rhythms are not in the practice plan, so they keep no record
+          E.record('rhythmTap', r.id, ok, { score: res.score });
+          if (hooks.signal) hooks.signal('rhythm:' + r.id, { score: res.score });
+        }
         ctx.tick(1);
         stop();
         result.append(h('div', { class: 'feedback ' + (ok ? 'ok' : 'no') },
@@ -435,7 +547,7 @@ tool('rhythms', {
       }
     }
     setR(r);
-    return () => stop();
+    return () => { stop(); stopHear(); };
   }
 });
 

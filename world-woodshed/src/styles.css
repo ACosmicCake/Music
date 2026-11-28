@@ -1189,3 +1189,9 @@ html.compact .tn-opengrid { grid-template-columns: 1fr; }
 .tn-std { font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
 .tn-strstd { display: block; font-family: var(--font-mono); font-size: 0.62rem; line-height: 1.25; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 .stringbtn .tn-strstd { font-size: 0.7rem; }
+
+/* Your own rhythm's editor in the Rhythm atlas: cells you tap, big enough for a finger */
+.my-rgrid button.cell { border: 0; padding: 0; height: 30px; cursor: pointer; font: inherit; }
+.my-rgrid button.cell:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.my-rgrid .rname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
+.my-rhythm-bpm { width: 6em; }

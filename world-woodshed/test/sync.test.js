@@ -195,6 +195,21 @@ describe('your own scales', () => {
   });
 });
 
+describe('your own rhythms', () => {
+  const rh = (id, updatedAt, name = id) => ({ id, name, steps: 8, bpm: 90, target: 'clap', tracks: { clap: 'x..x..x.' }, updatedAt });
+  it('a schema-15 save gains an empty list of rhythms', () => {
+    expect(migrate({ v: 1, schema: 15 }, 'd1').myRhythms).toEqual({});
+  });
+  it('joins both devices’ rhythms, keeping the newer edit, and a deleted one stays deleted', () => {
+    const a = base({ myRhythms: { r1: rh('r1', 10, 'Old'), r2: rh('r2', 5) } });
+    const b = base({ myRhythms: { r1: rh('r1', 20, 'New'), r3: rh('r3', 7) }, tomb: { 'rhythm:r2': 9 } });
+    const m = merge(a, b);
+    expect(Object.keys(m.myRhythms).sort()).toEqual(['r1', 'r3']);
+    expect(m.myRhythms.r1.name).toBe('New');
+    expect(merge(b, a).myRhythms.r1.name).toBe('New');
+  });
+});
+
 describe('your own tunes', () => {
   const tune = (id, updatedAt, name = id) => ({ id, name, groove: 'swing', bpm: 140, note: '', bars: ['Dm7', 'G7', 'Cmaj7', 'Cmaj7'], updatedAt });
   it('a schema-2 save gains an empty tune list and keeps the rest', () => {
