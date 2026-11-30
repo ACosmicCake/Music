@@ -25,6 +25,12 @@
 
         </activity>
 
+        <!-- keeps the app going while it plays a rhythm, the metronome, the band or a drone out of sight -->
+        <service
+            android:name=".PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -42,6 +48,11 @@
     <!-- the Listen buttons: pitch and timing are analysed on the device, nothing is recorded or sent -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- sound in the background: a rhythm or the metronome keeps playing with the screen off, shown as a
+         "playing" notification with Stop (PlaybackService) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- spoken answers in hands-free ear training use the phone's text-to-speech engine -->
     <!-- "Photograph a score" asks the camera app for a photo (without this, Android 11 and later hide the

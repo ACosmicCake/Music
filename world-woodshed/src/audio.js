@@ -304,6 +304,18 @@ function hit(type, when, vel = 0.8, out, o = {}) {
    Stopping a loop cancels the sounds it had already scheduled ahead that haven't started.
    Every running loop is listed in `loops`, so leaving a tool can stop one its tool forgot (stopLoops). */
 const loops = new Set();
+/* Whether a loop that goes on until stopped (a rhythm, the metronome, the band, a drone; not a play
+   button's shot) is running, told to onPlaying listeners when it changes. The Android app shows a
+   "playing" notification then, so Android doesn't end the app while it plays out of sight (src/native.js). */
+const playingFns = new Set();
+let playingWas = false;
+function playingCheck() {
+  const on = [...loops].some(lp => !lp.shot);
+  if (on === playingWas) return;
+  playingWas = on;
+  playingFns.forEach(fn => { try { fn(on); } catch (e) { console.error(e); } });
+}
+function onPlaying(fn) { playingFns.add(fn); return () => playingFns.delete(fn); }
 function Loop(opts) {
   let timer = null, nextTime = 0, step = 0, running = false, raf = null;
   const ahead = opts.ahead || 0.12;
@@ -322,7 +334,7 @@ function Loop(opts) {
   function end() {
     const endDelay = Math.max(0, (nextTime - heard()) * 1000);
     clearInterval(timer); timer = null;
-    setTimeout(() => { if (running) { drain(true); running = false; shotLoops.delete(api); loops.delete(api); opts.onEnd && opts.onEnd(); } }, endDelay + 30);
+    setTimeout(() => { if (running) { drain(true); running = false; shotLoops.delete(api); loops.delete(api); playingCheck(); opts.onEnd && opts.onEnd(); } }, endDelay + 30);
   }
   function tick() {
     if (opts.onVisual) drain(); // where frames don't run (a hidden page)
@@ -354,6 +366,7 @@ function Loop(opts) {
       ensure();
       if (opts.shot) shotLoops.add(api);
       loops.add(api);
+      playingCheck();
       running = true; step = 0; vis.length = 0; nextTime = Math.max(at || 0, ctx.currentTime + 0.08);
       api.startTime = nextTime;
       tick();
@@ -365,6 +378,7 @@ function Loop(opts) {
       running = false;
       shotLoops.delete(api);
       loops.delete(api);
+      playingCheck();
       if (timer) clearInterval(timer); timer = null;
       if (raf) cancelAnimationFrame(raf); raf = null;
       vis.length = 0;
@@ -374,7 +388,8 @@ function Loop(opts) {
     },
     /* stopped by A.fresh: as stop, and onEnd runs so whoever started it can reset its button */
     halt() { const was = running; api.stop(); if (was && opts.onEnd) opts.onEnd(); },
-    get running() { return running; }
+    get running() { return running; },
+    shot: !!opts.shot
   };
   return api;
 }
@@ -434,6 +449,11 @@ function Drone(tonicMidi, fifth = 7, o = {}) {
 }
 /* Leaving a tool: every loop still running stops (a tool's own cleanup should have; this is the net) */
 function stopLoops() { [...loops].forEach(lp => lp.stop()); drone = null; }
+/* The "playing" notification's Stop: every loop stops as its own button would (onEnd runs) */
+const haltFns = new Set();
+function haltLoops() { [...loops].forEach(lp => lp.halt()); drone = null; haltFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
+/* a tool whose loop has no onEnd hears that it was stopped from outside, to reset its play button */
+function onHalt(fn) { haltFns.add(fn); return () => haltFns.delete(fn); }
 
 /* Sustained, organ-like reference tone (for tuning). Returns a function that stops it. */
 function tone(midi, when, dur = 4, vel = 0.35) {
@@ -476,4 +496,4 @@ function eventToAudioTime(ev) {
 /* An instrument's channel input (guitar, perc), for a caller that wants its own node on that channel */
 const channel = name => { ensure(); return chan[name]; };
 
-export default { out: () => master, channel, setOutput, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, tone, Loop, Drone, stopAll, stopLoops, fresh, later, eventToAudioTime };
+export default { out: () => master, channel, setOutput, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, fresh, later, eventToAudioTime };

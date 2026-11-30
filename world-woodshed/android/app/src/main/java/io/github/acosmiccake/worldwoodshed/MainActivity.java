@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ImmersivePlugin.class); // full screen for Sight-reading
+        registerPlugin(PlaybackPlugin.class); // sound that keeps playing in the background
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
         // The page runs in its own process, which Android may end when the phone is short of memory (most
