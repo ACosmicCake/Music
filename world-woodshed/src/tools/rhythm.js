@@ -331,6 +331,8 @@ tool('rhythms', {
       if (padObj) { padObj.cleanup(); padObj = null; } padHolder.innerHTML = ''; phase.hidden = true;
       testBtn.disabled = false;
     }
+    // stopped from the Android app's "playing" notification: the button goes back to ▶ Studio
+    const offHalt = A.onHalt(() => { if (!playBtn.isConnected) { offHalt(); return; } if (loop && !loop.running) stop(); });
     // Studio: an open-ended pass through the rhythm and its variations
     function play() {
       A.ensure();

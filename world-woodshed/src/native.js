@@ -180,3 +180,40 @@ export async function fullScreen(on, el) {
     return true;
   } catch (e) { return false; }
 }
+
+/* Sound in the background, in the Android app. While a rhythm, the metronome, the band or a drone plays, the
+   app's Playback plugin (PlaybackPlugin.java) runs a foreground service with a "playing" notification:
+   without one, Android ends an app that keeps working out of sight after a few minutes, which closed the
+   app mid-rhythm. The notification's Stop calls onStop. Turning off waits a moment, since a tool that
+   changes tempo stops its loop and starts it again at once. Does nothing outside the app. */
+let Playback = null, soundOff = null, soundOn = false, askedNotify = false;
+function playback(onStop) {
+  if (!Playback) {
+    Playback = registerPlugin('Playback');
+    Playback.addListener('stop', () => { try { onStop(); } catch (e) { console.error(e); } });
+  }
+  return Playback;
+}
+export function backgroundSound(on, title, onStop) {
+  if (!isNative()) return;
+  clearTimeout(soundOff); soundOff = null;
+  if (on) {
+    if (soundOn) return;
+    soundOn = true;
+    playback(onStop).start({ title: title || 'Playing' }).catch(() => {});
+    askNotify();
+  } else if (soundOn) {
+    soundOff = setTimeout(() => { soundOff = null; soundOn = false; playback(onStop).stop().catch(() => {}); }, 1500);
+  }
+}
+/* Android 13 and later show the "playing" notification only with permission to notify: ask once, the first
+   time something plays (the sound keeps the app alive with or without it) */
+async function askNotify() {
+  if (askedNotify) return;
+  askedNotify = true;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const p = await LocalNotifications.checkPermissions();
+    if (p.display === 'prompt' || p.display === 'prompt-with-rationale') await LocalNotifications.requestPermissions();
+  } catch (e) { /* no plugin: the service runs without its notification showing */ }
+}

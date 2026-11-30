@@ -226,3 +226,34 @@ describe('a drone under a melody', () => {
     } finally { A.setNoteSampler(null); }
   });
 });
+
+describe('playing out of sight (the Android app\'s "playing" notification)', () => {
+  it('says when a loop that runs until stopped starts and ends, but not for a play button\'s shot', () => {
+    vi.useFakeTimers();
+    const seen = [];
+    const off = A.onPlaying(on => seen.push(on));
+    const shot = A.Loop({ shot: true, steps: 4, maxSteps: 4, stepDur: () => 0.1, onStep: () => {} });
+    shot.start(); shot.stop();
+    expect(seen).toEqual([]);
+    const a = A.Loop({ steps: 4, stepDur: () => 0.1, onStep: () => {} });
+    const b = A.Loop({ steps: 4, stepDur: () => 0.1, onStep: () => {} });
+    a.start(); b.start();
+    a.stop();
+    expect(seen).toEqual([true]); // the band still plays
+    b.stop();
+    expect(seen).toEqual([true, false]);
+    off();
+  });
+  it('the notification\'s Stop halts every loop, runs their onEnd and tells the tools', () => {
+    vi.useFakeTimers();
+    const onEnd = vi.fn(), told = vi.fn();
+    const off = A.onHalt(told);
+    const loop = A.Loop({ steps: 4, stepDur: () => 0.1, onStep: (i, t) => A.hit('click', t, 0.9), onEnd });
+    loop.start();
+    A.haltLoops();
+    expect(loop.running).toBe(false);
+    expect(onEnd).toHaveBeenCalledOnce();
+    expect(told).toHaveBeenCalledOnce();
+    off();
+  });
+});
