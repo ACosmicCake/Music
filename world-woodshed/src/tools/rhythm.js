@@ -300,7 +300,7 @@ tool('rhythms', {
           seg('Solo break (cycles)', 'solo', SOLO_LENS, v => (v ? String(v) : 'off'), drawOpts),
           opt.solo ? seg('Play between (cycles)', 'soloEvery', SOLO_EVERY) : '',
           opt.solo ? seg('Click in the break', 'soloClick', ['soft', 'off']) : ''),
-        h('p', { class: 'small muted', text: 'Silent cycles drop your part out so you keep it going alone. ' + (opt.solo ? 'In a solo break the whole rhythm stops for you to solo while the count goes on; a bell on the last beat brings it back in. ' : '') + (r.var && r.var.layaRamp ? 'This tradition speeds up as a piece builds: try “speed up”.' : '') }));
+        h('p', { class: 'small muted', text: 'Silent cycles drop your part out so you keep it going alone. ' + (opt.solo ? 'In a solo break the whole rhythm stops for you to solo while the count goes on; the last cycle is silent, then the rhythm comes back in on 1. ' : '') + (r.var && r.var.layaRamp ? 'This tradition speeds up as a piece builds: try “speed up”.' : '') }));
     }
     function setR(nr) {
       stop(); r = nr; bpm = r.bpm; sel.value = r.id; opt.fixed = undefined;
@@ -346,11 +346,8 @@ tool('rhythms', {
           const so = soloAt(cycle, opt.soloEvery, opt.solo);
           if (so.solo) {
             if (i === 0 && opt.laya && cycle > 0) { bpm = Math.min(top, Math.round(bpm * 1.02 * 10) / 10); }
-            // the rhythm stops but the count goes on: a soft click on the beats (or nothing), a bell on the last beat before it comes back
-            const lastBeat = so.last && beats.has(i) && ![...beats].some(b => b > i);
-            if (lastBeat) A.hit('bell', t, 0.8, undefined, { synth: true }); // the synth bell, so it never sounds like the rhythm's own cowbell
-            // the last cycle of the break has no click, only the bell on its last beat, so the player hears the way back in on its own
-            else if (opt.soloClick !== 'off' && !so.last && beats.has(i)) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.3);
+            // the rhythm stops but the count goes on: a soft click on the beats (or nothing); the last cycle is silent, so the player brings it back in on 1 alone
+            if (opt.soloClick !== 'off' && !so.last && beats.has(i)) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.3);
             return;
           }
           if (i === 0) {
