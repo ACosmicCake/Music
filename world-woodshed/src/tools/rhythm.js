@@ -349,7 +349,8 @@ tool('rhythms', {
             // the rhythm stops but the count goes on: a soft click on the beats (or nothing), a bell on the last beat before it comes back
             const lastBeat = so.last && beats.has(i) && ![...beats].some(b => b > i);
             if (lastBeat) A.hit('bell', t, 0.8, undefined, { synth: true }); // the synth bell, so it never sounds like the rhythm's own cowbell
-            else if (opt.soloClick !== 'off' && beats.has(i)) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.3);
+            // the last cycle of the break has no click, only the bell on its last beat, so the player hears the way back in on its own
+            else if (opt.soloClick !== 'off' && !so.last && beats.has(i)) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.3);
             return;
           }
           if (i === 0) {
