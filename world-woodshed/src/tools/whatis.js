@@ -1,4 +1,4 @@
-/* World Woodshed — What chord is this? and What scale is this? (Train → Guitar)
+/* World Woodshed — What chord is this? and What scale is this? (the magnifier in the top bar)
    Name a chord strummed into the mic or tapped on the neck (src/chordid.js), and find the scales, ragas,
    maqamat and modes that a phrase fits (src/scalefind.js), with the styles each belongs to. */
 import D from '../data.js';
