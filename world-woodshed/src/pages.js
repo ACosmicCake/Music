@@ -664,8 +664,12 @@ function updateBox() {
 }
 
 // the gear in the top bar opens Settings from anywhere
+const FINDERS = ['whatchord', 'whatscale'];
 const gear = document.getElementById('settings-btn');
 if (gear) gear.addEventListener('click', () => settingsPage());
 // the tuning fork beside it opens the tuner from anywhere; Back returns to the tab you were on
 const fork = document.getElementById('tuner-btn');
 if (fork) fork.addEventListener('click', () => { if (!(ui.runner && ui.runner.id === 'tuner')) openTool('tuner', { returnTab: ui.tab }); });
+// the magnifier beside the tuner opens the finder (chord, arpeggio, scale) from anywhere, at the one used last
+const finder = document.getElementById('finder-btn');
+if (finder) finder.addEventListener('click', () => { if (!(ui.runner && FINDERS.includes(ui.runner.id))) openTool(ui.lastFinder || 'whatchord', { returnTab: ui.tab }); });

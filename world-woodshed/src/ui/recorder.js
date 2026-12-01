@@ -156,7 +156,7 @@ function openPop(btn) {
   btn.setAttribute('aria-expanded', 'true');
 }
 function topBarButton() {
-  const end = document.querySelector('.topbar-end'), fork = document.getElementById('tuner-btn');
+  const end = document.querySelector('.topbar-end'), fork = document.getElementById('finder-btn') || document.getElementById('tuner-btn');
   if (!end || document.getElementById('rec-btn')) return;
   const btn = h('button', { class: 'gear rec-btn', id: 'rec-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
   btn.append(s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('circle', { cx: 12, cy: 12, r: 8.5 }), s('circle', { class: 'rec-core', cx: 12, cy: 12, r: 4.5 })));

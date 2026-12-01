@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nameChord, hearNotes, spectrum, tuningOf, peaksOf, ChordEar, CHORD_TYPES, spellTone } from '../src/chordid.js';
+import { nameChord, nameArpeggio, startText, hearNotes, spectrum, tuningOf, peaksOf, ChordEar, CHORD_TYPES, spellTone } from '../src/chordid.js';
 
 const SR = 48000;
 const top = (notes, bass) => (nameChord(notes, bass)[0] || {}).sym;
@@ -100,5 +100,67 @@ describe('hearing a strum', () => {
     }
     const names = chords.map((_, ci) => heard.filter(c => c.t > ci * 1.4 && c.t < (ci + 1) * 1.4).map(c => c.names[0] && c.names[0].sym));
     expect(names.map(n => n[n.length - 1])).toEqual(['C', 'Am', 'F', 'G']);
+  });
+});
+
+describe('many possible chords', () => {
+  it('lists the chords the notes nearly make, behind the complete ones', () => {
+    const near = nameChord([48, 52, 55], null, { near: true });   // C E G
+    expect(near[0].sym).toBe('C');
+    expect(near[0].near).toBe(false);
+    const c7 = near.find(c => c.sym === 'C7');                   // add B♭
+    expect(c7).toBeTruthy();
+    expect(c7.near).toBe(true);
+    expect(c7.need).toEqual(['♭7']);
+    expect(near.length).toBeGreaterThan(3);
+    expect(near.length).toBeLessThanOrEqual(12);
+  });
+  it('names two notes as the chords they start', () => {
+    const syms = nameChord([48, 52], null, { near: true }).map(c => c.sym);  // C E
+    expect(syms[0]).toBe('C');
+    expect(syms).toContain('C7');
+    expect(syms).not.toContain('C5');
+  });
+  it('leaves the plain list as it was', () => {
+    expect(nameChord([48, 52, 55]).every(c => !c.near)).toBe(true);
+    expect(nameChord([48, 52])).toEqual([]);
+  });
+});
+
+describe('naming arpeggios', () => {
+  const top = seq => nameArpeggio(seq)[0];
+  it('names an arpeggio from the root', () => {
+    const a = top([48, 52, 55, 59, 60]);                         // C E G B C
+    expect(a.sym).toBe('Cmaj7');
+    expect(a.start).toBe('R');
+    expect(a.startText).toBe('from the root');
+  });
+  it('takes the first note, not the lowest, as where it starts', () => {
+    expect(top([57, 60, 64, 67]).sym).toBe('Am7');               // A C E G
+    expect(top([60, 64, 67, 69]).sym).toBe('C6');                // C E G A
+    const inv = top([64, 67, 72]);                               // E G C: C from its 3rd, not a slash chord
+    expect(inv.sym).toBe('C');
+    expect(inv.startText).toBe('starting on the 3rd');
+    expect(nameArpeggio([64, 67, 72]).map(c => c.sym)).not.toContain('C5');
+    const low = top([67, 59, 62, 65]);                           // G, then B D F below it
+    expect(low.sym).toBe('G7');
+  });
+  it('says a flat degree in words', () => {
+    expect(startText('♭7')).toBe('starting on the flat 7th');
+    expect(startText('♭3')).toBe('starting on the flat 3rd');
+    expect(startText('9')).toBe('starting on the 9th');
+  });
+  it('allows notes on one string and in several octaves', () => {
+    expect(top([43, 47, 50, 53, 55, 59, 62, 65]).sym).toBe('G7');
+  });
+  it('lists an arpeggio with a tone still to play', () => {
+    const list = nameArpeggio([48, 52, 58]);                     // C E B♭: C7 with no 5th
+    expect(list[0].sym).toBe('C7');
+    const near = nameArpeggio([48, 52]);
+    expect(near[0].sym).toBe('C');
+    expect(near[0].need).toEqual(['5']);
+  });
+  it('needs two different notes', () => {
+    expect(nameArpeggio([48, 60])).toEqual([]);
   });
 });

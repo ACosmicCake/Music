@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import D from '../src/data.js';
 import { QUAL } from '../src/theory.js';
 import { parseChart } from '../src/mytunes.js';
-import { ARP_ORDER, ARP_PATTERNS, ARPS, toneLabel, windowNotes, arpPositions, arpSeq, PROGRESSIONS, progChords, bestPosition, changesLine, leaps } from '../src/arpeggios.js';
+import { ARP_ORDER, ARP_PATTERNS, ARPS, toneLabel, windowNotes, arpPositions, arpSeq, PROGRESSIONS, progChords, bestPosition, changesLine, leaps, arpIdFor, tappedPosition } from '../src/arpeggios.js';
 
 const STD = [40, 45, 50, 55, 59, 64];
 const DADGAD = [38, 45, 50, 55, 57, 62];
@@ -83,5 +83,24 @@ describe('arpeggio changes', () => {
     const { bars, errors } = parseChart('Dm7 G7 | Cmaj7 | Bø E7b9');
     expect(errors).toEqual([]);
     expect(bars.flatMap(b => b.split(' '))).toEqual(['Dm7', 'G7', 'Cmaj7', 'Bm7b5', 'E7b9']);
+  });
+});
+
+describe('an arpeggio tapped on the neck', () => {
+  it('finds the warm-up chord for every chord type it has', async () => {
+    const { CHORD_TYPES } = await import('../src/chordid.js');
+    expect(arpIdFor([0, 4, 7, 11])).toBe('maj7');
+    expect(arpIdFor([0, 4, 7, 10, 2])).toBe('nine');
+    expect(arpIdFor([0, 4, 7, 10, 1])).toBe('flat9');
+    expect(arpIdFor([0, 5, 7, 10])).toBe(null);
+    // every warm-up chord is one the identifier can name
+    D.CHORDS.forEach(c => expect(CHORD_TYPES.some(t => arpIdFor(t.iv) === c.id)).toBe(true));
+  });
+  it('places the taps in a position', () => {
+    expect(tappedPosition([{ f: 5 }, { f: 8 }, { f: 7 }])).toEqual({ lo: 5, hi: 8, oneHand: true, start: 4 });
+    expect(tappedPosition([{ f: 0 }, { f: 2 }, { f: 3 }])).toEqual({ lo: 0, hi: 3, oneHand: true, start: 0 });
+    expect(tappedPosition([{ f: 3 }, { f: 10 }]).oneHand).toBe(false);
+    expect(tappedPosition([{ f: 12 }]).start).toBe(8);
+    expect(tappedPosition([])).toBe(null);
   });
 });

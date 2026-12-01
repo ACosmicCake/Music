@@ -166,3 +166,24 @@ export function changesLine(windows, len, mode = 'nearest') {
 
 /* How many semitones the hand-held line moves at each chord change (for the description and the tests) */
 export const leaps = segs => segs.slice(1).map((sg, i) => (sg.length && segs[i].length ? Math.abs(sg[0].m - segs[i][segs[i].length - 1].m) : 0));
+
+/* ---------------- an arpeggio tapped on the neck (What chord is this? → Arpeggio) ---------------- */
+
+/* The Arpeggio warm-up's chord with these intervals (a chord's iv from src/chordid.js, 9ths as 2), or null */
+const setKey = iv => [...new Set(iv.map(x => ((x % 12) + 12) % 12))].sort((a, b) => a - b).join(',');
+export function arpIdFor(iv, chords = D.CHORDS) {
+  const k = setKey(iv), c = chords.find(x => setKey(x.iv) === k);
+  return c ? c.id : null;
+}
+
+/* Where tapped notes ({ s, f }) sit on the neck: the lowest and highest fret, whether they fit one five-fret
+   position as the warm-up plays it, and the warm-up's start fret for them (0 to 8, as arpPositions gives) */
+export function tappedPosition(taps) {
+  const fs = (taps || []).map(t => t.f).filter(Number.isFinite);
+  if (!fs.length) return null;
+  const lo = Math.min(...fs), hi = Math.max(...fs);
+  // open strings sit in the first position; a shape from fret 1 up starts there
+  const fretted = fs.filter(f => f > 0), flo = fretted.length ? Math.min(...fretted) : 0;
+  const start = Math.min(8, lo === 0 ? 0 : Math.max(0, hi - flo <= 3 ? flo - 1 : flo));
+  return { lo, hi, oneHand: hi - lo <= 4, start };
+}
