@@ -11,6 +11,7 @@
    Pure functions: no DOM and no saved state. */
 import D from './data.js';
 import { QUAL } from './theory.js';
+import { parseSym } from './chordsym.js';
 
 export const MAX_BARS = 128, MAX_PER_BAR = 4, MAX_SECTIONS = 24, MIN_BPM = 50, MAX_BPM = 300;
 const KNOWN = new Set(QUAL.map(q => q[0]));
@@ -21,7 +22,7 @@ const ALIAS = {
   '7+11': '7#11', '7-9': '7b9', '7+9': '7#9'
 };
 /* the chord types the band knows, for the error message */
-export const KNOWN_TYPES = 'C Cm C7 Cmaj7 Cm7 Cm7b5 Cdim Cdim7 C6 Cm6 C9 Cm9 Cmaj9 C13 C7b9 C7#9 C7#11 Csus4 Csus2 Caug CmMaj7';
+export const KNOWN_TYPES = 'C Cm C7 Cmaj7 Cm7 Cm7b5 Cdim Cdim7 C6 Cm6 C9 Cm9 Cmaj9 C13 C7b9 C7#9 C7#11 Csus4 Csus2 Caug CmMaj7, and colours and alterations such as C6/9 C9sus4 C13b9 C7alt C7(b9,#11)';
 
 /* One chord as typed → { sym } in the app's spelling, or { error } */
 export function normChord(tok) {
@@ -33,6 +34,11 @@ export function normChord(tok) {
   let q = m[3].replace(/[()]/g, '').replace(/♭/g, 'b').replace(/♯/g, '#');
   if (q in ALIAS) q = ALIAS[q];
   else if (/^(min|mi|-)/.test(q)) { q = 'm' + q.replace(/^(min|mi|-)/, ''); if (q in ALIAS) q = ALIAS[q]; }
+  if (!KNOWN.has(q)) {
+    // anything else a chart can say (7alt, 13b9, 6/9, 9sus4…), in the app's spelling (src/chordsym.js)
+    const c = parseSym(root + q);
+    if (c && c.bass === null) return { sym: c.sym };
+  }
   if (!KNOWN.has(q)) return { error: raw + ': the band does not know this chord type yet. It knows ' + KNOWN_TYPES + '.' };
   return { sym: root + q };
 }

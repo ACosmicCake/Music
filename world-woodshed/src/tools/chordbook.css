@@ -1,0 +1,39 @@
+/* Chord lookup (src/tools/chordbook.js), its sheet, and the chord diagrams (src/ui/chordbox.js) */
+.chordbox { width: 100%; height: auto; display: block; overflow: visible; }
+.chordbox .cb-fret { stroke: var(--line); stroke-width: 1.2; }
+.chordbox .cb-str { stroke: var(--string); stroke-width: 1.1; }
+.chordbox .cb-nut { fill: var(--ink); }
+.chordbox .cb-pos { fill: var(--muted); font: 600 9px var(--font-mono); dominant-baseline: middle; }
+.chordbox .cb-x { fill: var(--muted); font: 700 12px var(--font-body); text-anchor: middle; dominant-baseline: middle; }
+.chordbox .cb-open { fill: var(--surface); stroke: var(--ink); stroke-width: 1.2; }
+.chordbox .cb-open.root { stroke: var(--brass); stroke-width: 2; }
+.chordbox .cb-ol { fill: var(--ink); font: 700 6.5px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+.chordbox .cb-dot { fill: var(--patina); }
+.chordbox .cb-dot.root { fill: var(--brass); }
+.chordbox .cb-dot.bass { fill: var(--ink); }
+.chordbox .cb-l { fill: var(--bg); font: 700 8px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+.chordbox .cb-l.long { font-size: 6.5px; }
+
+.cbk-form { flex-wrap: nowrap; }
+.cbk-input { flex: 1; min-width: 0; font: 700 1.15rem var(--font-display); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.cbk-quals .chip { flex-direction: column; align-items: flex-start; gap: 0; border-radius: 10px; padding: 4px 10px; font-family: var(--font-display); font-weight: 700; }
+.cbk-qn { font: 400 0.7rem var(--font-body); color: var(--muted); }
+.cbk-quals .chip[aria-pressed="true"] .cbk-qn { color: inherit; opacity: 0.85; }
+.cbk-head { display: grid; gap: 8px; }
+.cbk-sym { font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1.05; overflow-wrap: anywhere; }
+.cbk-name { margin: 0; color: var(--muted); }
+.wi-tone.root { border-color: var(--brass); }
+.cbk-n { font-weight: 400; opacity: 0.7; font-size: 0.8em; }
+.cbk-about { margin: 0; }
+.cbk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.cbk-card { display: grid; justify-items: center; gap: 2px; padding: 8px 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.cbk-card:hover { border-color: var(--ink); }
+.cbk-card.on { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass-soft); }
+.cbk-card .chordbox { max-width: 112px; }
+.cbk-cap { font-size: 0.8rem; line-height: 1.2; }
+.cbk-cap2 { font-size: 0.72rem; color: var(--muted); line-height: 1.2; }
+.cbk-neck summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.cbk-sheet { gap: 12px; }
+html.compact .cbk-sym { font-size: 1.9rem; }
+html.compact .cbk-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+html.compact .cbk-card { padding: 6px 3px; }
