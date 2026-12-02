@@ -22,6 +22,8 @@ import './tools/atlas.js';
 import './tools/practice.js';
 import './tools/frets.js';
 import './tools/whatis.js';
+import './tools/chordbook.js';
+import './tools/chartread.js';
 import './tools/scales.js';
 import './tools/arpeggio.js';
 import './tools/constraint.js';
