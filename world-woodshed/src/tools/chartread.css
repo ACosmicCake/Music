@@ -1,0 +1,73 @@
+/* Chord charts (src/tools/chartread.js): a lead sheet of chord symbols, four bars a line */
+.cr-opt { gap: 4px; }
+.cr-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cr-row3 { align-items: center; gap: 12px; }
+.cr-own { width: 100%; font: 0.95rem/1.45 var(--font-mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); resize: vertical; }
+.cr-transport { align-items: center; gap: 10px; flex-wrap: wrap; }
+.cr-go { min-width: 96px; }
+.cr-tempo { flex: 1; min-width: 200px; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.cr-tempo input[type="range"] { flex: 1; min-width: 80px; }
+.cr-back, .cr-hint { align-items: center; gap: 10px; flex-wrap: wrap; }
+.cr-result { margin: 0; font-weight: 700; }
+
+.cr-now { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.cr-nowcell { display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; }
+.cr-nowcell.next { opacity: 0.62; }
+.cr-nowsym { font-family: var(--font-display); font-weight: 800; font-size: 1.6rem; line-height: 1.1; overflow-wrap: anywhere; }
+.cr-box { max-width: 104px; }
+.cr-now.counting::after { content: attr(data-count); position: absolute; inset: 0; display: grid; place-items: center; font: 800 3rem var(--font-display); color: var(--brass); background: color-mix(in srgb, var(--surface) 88%, transparent); }
+
+.cr-title h3 { font-size: 1.05rem; }
+.cr-chart { display: grid; gap: 14px; padding-top: 10px; }
+.cr-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px; }
+.cr-bar { position: relative; min-height: 54px; padding: 16px 4px 4px 7px; border-left: 2px solid var(--ink); display: flex; align-items: flex-end; }
+.cr-line > .cr-bar:last-child, .cr-bar.final { border-right: 2px solid var(--ink); }
+.cr-bar.final { border-right-width: 5px; box-shadow: inset -4px 0 0 -2px var(--surface); }
+.cr-cells { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px; align-items: flex-end; width: 100%; min-width: 0; }
+.cr-bar.tight .cr-root { font-size: 1rem; }
+.cr-bar.tight .cr-q { font-size: 0.66rem; }
+.cr-bar.tight .cr-bass { font-size: 0.78rem; }
+.cr-chord { position: relative; display: inline-flex; align-items: baseline; flex-wrap: nowrap; white-space: nowrap; min-width: 0; padding: 2px 3px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
+.cr-chord:hover { background: var(--sunk); }
+.cr-root { font: 800 1.35rem/1 var(--font-display); }
+.cr-q { font: 700 0.85rem/1 var(--font-display); transform: translateY(-0.45em); margin-left: 1px; }
+.cr-bass { font: 700 0.95rem/1 var(--font-display); color: var(--muted); }
+.cr-bar[data-n="2"] .cr-root { font-size: 1.12rem; }
+.cr-bar[data-n="2"] .cr-q { font-size: 0.74rem; }
+.cr-bar[data-n="4"] .cr-root { font-size: 0.95rem; }
+.cr-bar[data-n="4"] .cr-q { font-size: 0.68rem; }
+.cr-push { position: absolute; top: -11px; left: 3px; font: 800 0.95rem/1 var(--font-display); color: var(--brass); }
+.cr-sec { position: absolute; top: -12px; left: -2px; padding: 0 5px; border: 2px solid var(--ink); border-radius: 4px; font: 800 0.75rem/1.3 var(--font-display); background: var(--surface); z-index: 1; }
+/* repeat signs: a thick line and two dots inside the bar line */
+.cr-bar.rep-start { border-left: 5px double var(--ink); }
+.cr-bar.rep-start::before, .cr-bar.rep-end::after { content: ""; position: absolute; top: 50%; width: 4px; height: 14px; transform: translateY(-20%);
+  background: radial-gradient(circle, var(--ink) 1.8px, transparent 2.2px) 0 0 / 4px 7px repeat-y; }
+.cr-bar.rep-start::before { left: 2px; }
+.cr-bar.rep-end { border-right: 5px double var(--ink) !important; }
+.cr-bar.rep-end::after { right: 2px; }
+/* endings: a bracket over the bars, open at the right */
+.cr-bar.ending { box-shadow: inset 0 2px 0 0 var(--ink); }
+.cr-bar.ending-first { border-left-color: var(--ink); }
+.cr-bar.ending-first::marker { content: none; }
+.cr-end { position: absolute; top: 2px; left: 6px; font: 700 0.72rem var(--font-display); }
+.cr-bar.ending .cr-sec { top: -14px; }
+/* the cursor, and what the mic heard */
+.cr-bar.on { background: var(--brass-soft); }
+.cr-chord.on { background: var(--brass); color: var(--bg); }
+.cr-chord.on .cr-bass { color: inherit; }
+.cr-chord.ok { box-shadow: inset 0 -3px 0 var(--good); }
+.cr-chord.miss { box-shadow: inset 0 -3px 0 var(--bad); }
+.cr-chord.ok::after { content: "✓"; position: absolute; right: 1px; top: -10px; font-size: 0.7rem; color: var(--good); }
+.cr-chord.miss::after { content: "✗"; position: absolute; right: 1px; top: -10px; font-size: 0.7rem; color: var(--bad); }
+
+@media (max-width: 380px) {
+  .cr-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cr-line > .cr-bar:nth-child(2n) { border-right: 2px solid var(--ink); }
+  .cr-row2 { grid-template-columns: 1fr; }
+}
+html.compact .cr-root { font-size: 1.1rem; }
+html.compact .cr-nowsym { font-size: 1.25rem; }
+html.compact .cr-box { max-width: 84px; }
+html.compact .cr-tempo { min-width: 0; flex-wrap: wrap; }
+html.compact .cr-bar[data-n="2"] .cr-root { font-size: 1rem; }
+html.compact .cr-bar[data-n="2"] .cr-q { font-size: 0.66rem; }

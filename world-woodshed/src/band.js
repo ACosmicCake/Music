@@ -268,6 +268,7 @@ function walkStretch(c, n, next, S, twoFeel) {
 /* Rootless piano voicings (Bill Evans "A" and "B" forms) and shells for guitar */
 function pianoShapes(c) {
   const has = x => c.iv.includes(x);
+  if (c.rich) { const r = richShapes(c); if (r) return r; }
   if (c.fifth === 6 && c.seventh === 9) return [[3, 6, 9, 12], [6, 9, 12, 15], [9, 12, 15, 18]];
   if (c.fifth === 6) return [[3, 6, 10, 12], [10, 12, 15, 18], [3, 6, 10, 14]];
   if (c.triad) {
@@ -285,6 +286,20 @@ function pianoShapes(c) {
   if (c.seventh === 9) return [[3, 7, 9, 14], [9, 14, 15, 19]];
   if (c.seventh === 11) return [[3, 7, 11, 14], [11, 14, 15, 19]];
   return [[3, 7, 10, 14], [10, 14, 15, 19]];
+}
+/* A chord read by src/chordsym.js (7alt, 13♭9, 6/9, sus…): its 3rd and 7th with the tensions that name it,
+   altered ones first, as an A form (3rd at the bottom) and a B form (7th at the bottom) */
+const RICH_ORDER = [15, 20, 13, 18, 8, 6, 21, 17, 14, 2, 5];
+function richShapes(c) {
+  const g7 = c.seventh !== null ? c.seventh : null;
+  if (c.triad && c.iv.length <= 3) return null;
+  const tones = [c.third].concat(g7 !== null ? [g7] : []);
+  c.iv.filter(x => x !== 0 && x !== c.third && x !== g7 && x !== c.fifth).sort((a, b) => RICH_ORDER.indexOf(a) - RICH_ORDER.indexOf(b))
+    .forEach(x => { if (tones.length < 4 && !tones.some(y => y % 12 === x % 12)) tones.push(x); });
+  if (tones.length < 4 && c.iv.includes(c.fifth)) tones.push(c.fifth);
+  if (tones.length < 3) return null;
+  const from = lo => tones.map(x => { let v = x % 12; while (v < lo) v += 12; return v; }).sort((a, b) => a - b);
+  return [from(c.third % 12), g7 !== null ? from(g7 % 12) : from(c.third % 12 + 12).map(x => x - 12)];
 }
 function guitarShapes(c) {
   const s7 = c.seventh !== null ? c.seventh : 12;

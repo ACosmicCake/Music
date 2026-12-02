@@ -1,5 +1,6 @@
 /* World Woodshed — shared theory helpers: chord symbols, note names, diatonic harmony */
 import D from './data.js';
+import { parseSym } from './chordsym.js';
 
 export const QUAL = [
   ['m7b5', [0, 3, 6, 10]], ['mmaj7', [0, 3, 7, 11]], ['maj7', [0, 4, 7, 11]], ['maj9', [0, 4, 7, 11, 14]], ['dim7', [0, 3, 6, 9]],
@@ -14,7 +15,13 @@ export function parseChord(sym) {
   if (!mm) return null;
   let root = ROOTS[mm[1]] + (mm[2] === '#' ? 1 : mm[2] === 'b' ? -1 : 0); root = (root + 12) % 12;
   const rest = mm[3];
-  const q = QUAL.find(([k]) => k === rest) || QUAL[QUAL.length - 1];
+  let q = QUAL.find(([k]) => k === rest);
+  if (!q) {
+    // anything else a chart can say (7alt, 13♭9, 6/9, slash chords…): src/chordsym.js reads it
+    const c = parseSym(sym);
+    if (c) return { sym, root: c.root, iv: c.iv, third: c.third, seventh: c.seventh, fifth: c.fifth, label7: c.label7, triad: c.triad, bass: c.bass, rich: true };
+    q = QUAL[QUAL.length - 1];
+  }
   const iv = q[1];
   const third = iv.includes(4) ? 4 : 3;
   const seventh = iv.includes(10) ? 10 : iv.includes(11) ? 11 : (iv.includes(9) ? 9 : null);

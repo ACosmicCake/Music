@@ -298,7 +298,9 @@ tool('sightread', {
   desc: 'Read standard notation on the guitar, level by level: name notes, tap rhythms, then play melodies at sight while a cursor keeps time.',
   render(body, ctx) {
     const p = ctx.params || {};
-    if (TOOLS.opening && !ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'train' }) }, '🎮 Play as a game: Opening Night')));
+    if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
+      TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'train' }) }, '🎮 Play as a game: Opening Night') : null,
+      TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'train' }) }, 'Chord charts →') : null));
     const unlocked = () => Math.max(1, Math.min(LEVELS.length, E.unlockedTier(SKILL) || 1));
     let level = p.level ? clampLevel(p.level) : unlocked();
     let mode = ['notes', 'rhythm', 'melody', 'scores'].includes(p.mode) ? p.mode : (E.state.settings.readingMode || 'notes');

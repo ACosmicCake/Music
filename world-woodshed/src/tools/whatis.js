@@ -13,6 +13,7 @@ import { voicing } from '../voicings.js';
 import { nameChord, ChordEar, CHORD_TYPES, pcOf } from '../chordid.js';
 import { findScales, catalogue } from '../scalefind.js';
 import { stylePage } from './learn.js';
+import { openChordSheet } from './chordbook.js';
 import './whatis.css';
 
 const NOTE = p => D.NOTE_NAMES[pcOf(p)];
@@ -80,6 +81,7 @@ tool('whatchord', {
           h('div', { class: 'chips' }, others.map(([x, i]) => h('button', { class: 'chip', onclick: () => { st.pick = i; draw(); } }, x.sym)))));
         result.append(h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: () => strum(notes) }, '▶ Hear it'),
+          h('button', { class: 'btn ghost', onclick: () => openChordSheet(c.sym) }, 'Other ways to play it'),
           st.from === 'mic' ? h('button', { class: 'btn ghost', onclick: () => showShape(c) }, 'Show a shape for ' + c.sym.split('/')[0]) : null));
       }
       // the neck: the frets tapped

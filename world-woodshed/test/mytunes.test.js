@@ -26,7 +26,9 @@ describe('normChord', () => {
   });
   it('explains what it cannot read', () => {
     expect(T.normChord('H7').error).toMatch(/A to G/);
-    expect(T.normChord('C7sus4').error).toMatch(/does not know/);
+    expect(T.normChord('C7foo').error).toMatch(/does not know/);
+    expect(T.normChord('C7(b9,#11)').sym).toBe('C7b9#11');
+    expect(T.normChord('C7alt').sym).toBe('C7alt');
     expect(T.normChord('C7/E').error).toMatch(/slash chords.*\(C7\)/);
   });
 });
