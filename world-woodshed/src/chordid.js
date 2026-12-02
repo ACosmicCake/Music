@@ -77,8 +77,12 @@ const INVERSION = { 3: '1st inversion', 5: '2nd inversion', 7: '3rd inversion' }
 
 /* Every name for these notes, best first.
    notes: MIDI notes (or pitch classes); bass: the lowest note's pitch class (defaults to the lowest of notes).
-   Returns [{ sym, root, q, name, bass, slash, inversion, exact, missing: [deg], extra: [pc], tones: [{ pc, deg, name }], score }]. */
-export function nameChord(notes, bass) {
+   Returns [{ sym, root, q, name, bass, slash, inversion, exact, missing: [deg], extra: [pc], tones: [{ pc, deg, name }], score }].
+   opts.near: also the chords these notes nearly make, with one needed tone not played yet (need: [deg], near: true),
+   and a longer list (names up to 6 points behind the best, at most opts.max, default 12), so a player sees the
+   many chords a set of notes could be, not only the best one. */
+export function nameChord(notes, bass, opts = {}) {
+  const near = !!opts.near;
   const list = (notes || []).filter(n => Number.isFinite(n));
   if (!list.length) return [];
   const pcs = [...new Set(list.map(pcOf))];
@@ -97,12 +101,14 @@ export function nameChord(notes, bass) {
         const extra = have.filter(p => !tones.includes(p));
         const missing = T.iv.filter((x, i) => !have.includes(tones[i]) && !(T.opt || []).includes(x));
         const omitted = T.iv.filter((x, i) => !have.includes(tones[i]) && (T.opt || []).includes(x));
-        if (missing.length || extra.length > 1) continue;
+        if (missing.length > (near ? 1 : 0) || extra.length > 1) continue;
         // a chord needs its character: a triad with one of three notes is not a chord
-        const found = T.iv.length - omitted.length;
-        if (found < Math.min(3, T.iv.length) && !(T.q === '5' && pcs.length === 2)) continue;
+        const found = T.iv.length - omitted.length - missing.length;
+        if (found < Math.min(missing.length ? 2 : 3, T.iv.length) && !(T.q === '5' && pcs.length === 2)) continue;
+        if (missing.length && (T.q === '5' || extra.length || over)) continue;
+        if (near && T.q === '5' && pcs.length > 2) continue;   // a power chord with a third beside it is just the triad
         // a missing fifth matters more in a four-note chord: G B♭ D over B♭ is Gm/B♭ before it is a B♭6 with no F
-        let score = 10 - 4 * extra.length - (T.iv.length > 4 ? 0.8 : 2) * omitted.length - ti * 0.04 - (T.iv.length > 4 ? 0.3 : 0);
+        let score = 10 - 4 * extra.length - (T.iv.length > 4 ? 0.8 : 2) * omitted.length - 3.5 * missing.length - ti * 0.04 - (T.iv.length > 4 ? 0.3 : 0);
         // in the bass: the root best; a 3rd, 5th or 7th is an inversion; a 9th, 11th or 13th there reads better as a slash chord
         const bd = tones.includes(b) ? T.deg[tones.indexOf(b)] : null, ext = bd && +(/\d+/.exec(bd) || [0])[0] >= 9;
         if (b === r) score += 1.6; else if (over) score -= 1.2; else score -= 0.2 + (ext ? 1 : 0) + (bd === '5' && T.iv.length === 3 ? 0.4 : 0);
@@ -113,7 +119,8 @@ export function nameChord(notes, bass) {
         out.push({
           sym, root: r, q: T.q, name: rn + ' ' + T.name, bass: b, slash: b !== r,
           inversion: !over && b !== r ? INVERSION[(/\d+/.exec(bassDeg) || [])[0]] || null : null,
-          exact: !extra.length && !omitted.length, missing: omitted.map(x => T.deg[T.iv.indexOf(x)]), extra,
+          exact: !extra.length && !omitted.length && !missing.length, missing: omitted.map(x => T.deg[T.iv.indexOf(x)]), extra,
+          near: missing.length > 0, need: missing.map(x => T.deg[T.iv.indexOf(x)]),
           tones: T.iv.map((x, i) => ({ pc: tones[i], deg: T.deg[i], name: spellTone(rn, r, x, T.deg[i]), heard: have.includes(tones[i]) })),
           score
         });
@@ -123,7 +130,40 @@ export function nameChord(notes, bass) {
   // names far behind the best (a power chord for a triad, with its 3rd as an extra) are no help
   const seen = new Set();
   out.sort((x, y) => y.score - x.score);
-  return out.filter(c => c.score > out[0].score - 3 && !seen.has(c.sym) && seen.add(c.sym));
+  if (!out.length) return [];
+  const named = out.filter(c => c.score > out[0].score - (near ? 6 : 3) && !seen.has(c.sym) && seen.add(c.sym));
+  return near ? named.slice(0, opts.max || 12) : named;
+}
+
+/* ---------------- what arpeggio is this? ---------------- */
+
+const START = { R: 'from the root' };
+const ordinal = d => { const n = +(/\d+/.exec(d) || [0])[0]; return n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'; };
+/* "starting on the ♭3rd" reads oddly: the sign goes before the degree's own name */
+export function startText(deg) {
+  if (!deg) return 'starting on a note outside it';
+  if (START[deg]) return START[deg];
+  const sign = /^[♭♯𝄫]/u.exec(deg);
+  return 'starting on the ' + (sign ? (sign[0] === '♭' ? 'flat ' : sign[0] === '♯' ? 'sharp ' : 'double-flat ') : '') + ordinal(deg);
+}
+
+/* Name the arpeggio in a run of notes played one at a time (MIDI, in the order played). An arpeggio is a chord's
+   notes one by one, so it is named by the chord, but the note it starts on takes the bass's place: the root first
+   is best, and a start on the 3rd is that arpeggio "starting on the 3rd", not a slash chord. The lowest note
+   doesn't count. With one needed tone not played yet the arpeggio is still listed (near), behind the complete ones.
+   Returns nameChord's entries with sym (no slash), start (the first note's degree, or null) and startText. */
+export function nameArpeggio(seq, opts = {}) {
+  const list = (seq || []).filter(n => Number.isFinite(n));
+  if (new Set(list.map(pcOf)).size < 2) return [];
+  const seen = new Set(), out = [];
+  for (const c of nameChord(list, list[0], { near: true, max: 40 })) {
+    const sym = c.sym.split('/')[0];
+    if (seen.has(sym)) continue;
+    seen.add(sym);
+    const t = c.tones.find(x => x.pc === pcOf(list[0]));
+    out.push({ ...c, sym, slash: false, inversion: null, start: t ? t.deg : null, startText: startText(t ? t.deg : null) });
+  }
+  return out.slice(0, opts.max || 12);
 }
 
 /* ---------------- hearing the notes of a chord ---------------- */

@@ -69,11 +69,11 @@ a { color: var(--patina); }
 .topbar-end { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* the top bar keeps the name and the gear whole; the save note gives way first, then a running session's pill */
 .brand { white-space: nowrap; min-width: 0; flex: none; }
-.brand-name { overflow: hidden; text-overflow: ellipsis; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .topbar-end { flex: 0 1 auto; }
 .topbar-end .sync { flex: 0 10 auto; }
 .topbar-end .session-pill { flex: 0 1 auto; min-width: 0; }
-html.compact .brand { flex: 0 1 auto; }
+html.compact .brand { flex: 0 100 auto; }  /* the name gives way before the buttons do */
 /* on a small phone a running session's pill takes the name's place, so it can say which block is on */
 html.compact .topbar-inner:has(.session-pill:not([hidden])) .brand-name { display: none; }
 .topbar-end .sync { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -81,8 +81,8 @@ html.compact .topbar-inner:has(.session-pill:not([hidden])) .brand-name { displa
 .gear { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px -6px 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .gear:hover, .gear:focus-visible { color: var(--ink); background: var(--sunk); }
 .gear svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-body.in-settings #settings-btn, #tuner-btn[aria-pressed="true"] { color: var(--brass); }
-#tuner-btn { margin-right: -2px; }
+body.in-settings #settings-btn, #tuner-btn[aria-pressed="true"], #finder-btn[aria-pressed="true"] { color: var(--brass); }
+#tuner-btn, #finder-btn { margin-right: -2px; }
 /* Train → Guitar: the tools under small headings */
 .tool-group { gap: 8px; }
 .tool-group + .tool-group { margin-top: 10px; }

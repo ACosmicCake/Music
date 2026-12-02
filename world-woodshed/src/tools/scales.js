@@ -18,6 +18,7 @@ import { findScales } from '../scalefind.js';
 import { libraryCards, finderList, filterCards, parseSteps, stepsText, toggleStep, listOwn, cleanScale, neckSpots, microName, stepWords, isMicro, normSteps, pcKey } from '../scalelib.js';
 import { loadScaleLib, drawWhenLoaded } from '../content/lazy.js';
 import { stylePage } from './learn.js';
+import { chordRows } from './whatis.js';
 import './scales.css';
 
 const mod12 = x => ((x % 12) + 12) % 12;
@@ -184,7 +185,7 @@ tool('scalefinder', {
   render(body) { return drawWhenLoaded(loadScaleLib, body, () => finder(body)); }
 });
 function finder(body) {
-  const st = { notes: [], tonic: null, open: 0, micro: false, ear: 'notes' };  // notes: [{ midi, s, f }] (s, f when tapped)
+  const st = { notes: [], tonic: null, open: 0, micro: false, ear: 'notes', cpick: 0 };  // notes: [{ midi, s, f }] (s, f when tapped)
   const inCard = h('div', { class: 'card' }), neckCard = h('div', { class: 'card' }), chordCard = h('div', { class: 'card wi-result', 'aria-live': 'polite' }), scaleCard = h('div', { class: 'card wi-result', 'aria-live': 'polite' });
   body.append(inCard, neckCard, chordCard, scaleCard);
   const list = finderList(cards());
@@ -202,12 +203,12 @@ function finder(body) {
   const mic = MicToggle({ label: 'Listen through the mic', onLabel: 'Listening', hint: '',
     onOn: () => { keepAwake(true, 'scalefinder'); startEar(); drawIn(); },
     onOff: () => { keepAwake(false, 'scalefinder'); stopEar(); drawIn(); } });
-  function add(n) { st.notes.push(n); if (st.notes.length > 200) st.notes.shift(); st.open = 0; draw(); }
+  function add(n) { st.notes.push(n); if (st.notes.length > 200) st.notes.shift(); st.open = st.cpick = 0; draw(); }
   const fb = Fretboard({ label: 'Guitar neck: tap notes to add or take them away', micro: () => st.micro, onTap: (si, f) => {
     const m = E.STRINGS[si].midi + f;
     A.ensure(); A.fresh(); sound(m, A.now() + 0.01, 0.75, 1.2);
     const i = st.notes.findIndex(n => n.s === si && n.f === f);
-    if (i >= 0) { st.notes.splice(i, 1); st.open = 0; draw(); } else add({ midi: m, s: si, f });
+    if (i >= 0) { st.notes.splice(i, 1); st.open = st.cpick = 0; draw(); } else add({ midi: m, s: si, f });
   } });
   neckCard.append(h('h3', { text: 'Tap the notes' }),
     h('p', { class: 'small muted', text: 'Each tap adds a note; tap it again to take it away. Tap the frets of a chord, or a run of notes.' }),
@@ -234,14 +235,16 @@ function finder(body) {
     const npc = new Set(ints.map(pcOf)).size;
     chordCard.append(h('span', { class: 'eyebrow', text: 'As a chord' }));
     if (npc < 2) { chordCard.append(h('p', { class: 'muted', text: 'Two notes or more make a chord. The lowest note is taken as the bass.' })); return; }
-    const names = npc > 6 ? [] : nameChord(ints);
-    const c = names[0];
+    const names = npc > 6 ? [] : nameChord(ints, null, { near: true });
+    if (!names[st.cpick]) st.cpick = 0;
+    const c = names[st.cpick];
     if (!c) { chordCard.append(h('p', { class: 'muted', text: npc > 6 ? 'Too many notes for a chord: see the scales below.' : 'Not a chord the app knows. Try leaving a note out.' })); return; }
     chordCard.append(h('div', { class: 'wi-big', text: c.sym }),
       h('p', { class: 'wi-sub', text: c.name + (c.inversion ? ', ' + c.inversion : '') + (c.slash && !c.inversion ? ', over ' + D.NOTE_NAMES[c.bass] + ' in the bass' : '') }),
       h('div', { class: 'wi-tones' }, c.tones.map(t => h('span', { class: 'wi-tone' + (t.heard ? '' : ' off') }, h('b', { text: t.name }), h('span', { text: t.deg })))),
-      names.length > 1 ? h('p', { class: 'small muted', text: 'Also: ' + names.slice(1, 6).map(x => x.sym).join(' · ') }) : '',
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { A.ensure(); A.fresh(); A.strum(ints.slice().sort((a, b) => a - b), A.now() + 0.03, 0.65, 0.022, 2); } }, '▶ Strum it')));
+      c.near ? h('p', { class: 'small muted', text: 'Not played yet: ' + c.need.map(d => (c.tones.find(x => x.deg === d) || {}).name + ' (' + d + ')').join(', ') + '.' }) : '',
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { A.ensure(); A.fresh(); A.strum(ints.slice().sort((a, b) => a - b), A.now() + 0.03, 0.65, 0.022, 2); } }, '▶ Strum it')),
+      chordRows(names, st.cpick, i => { st.cpick = i; drawChord(); }) || '');
   }
   function drawScales() {
     scaleCard.innerHTML = '';

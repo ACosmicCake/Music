@@ -126,6 +126,8 @@ export function renderTabs() {
   if (gear) gear.setAttribute('aria-pressed', String(!!ui.runner && ui.runner.id === 'settings'));
   const fork = document.getElementById('tuner-btn');
   if (fork) fork.setAttribute('aria-pressed', String(!!ui.runner && ui.runner.id === 'tuner'));
+  const finder = document.getElementById('finder-btn');
+  if (finder) finder.setAttribute('aria-pressed', String(!!ui.runner && (ui.runner.id === 'whatchord' || ui.runner.id === 'whatscale')));
   tabsEl.innerHTML = '';
   TABS.forEach(([id, label]) => {
     // inside a tool, the tab it was opened from stays marked (not as the current page), so you know where Back goes

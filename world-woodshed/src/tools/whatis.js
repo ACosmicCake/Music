@@ -1,31 +1,69 @@
-/* World Woodshed — What chord is this? and What scale is this? (Train → Guitar)
+/* World Woodshed — What chord is this? and What scale is this? (the magnifier in the top bar)
    Name a chord strummed into the mic or tapped on the neck (src/chordid.js), and find the scales, ragas,
    maqamat and modes that a phrase fits (src/scalefind.js), with the styles each belongs to. */
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, openTool, Fretboard, positionsOfPc } from '../ui/core.js';
+import { h, tool, openTool, Fretboard, positionsOfPc, ui } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { spell, keyPrefersFlats, degreeLabel } from '../theory.js';
 import { voicing } from '../voicings.js';
-import { nameChord, ChordEar, CHORD_TYPES, pcOf } from '../chordid.js';
+import { nameChord, nameArpeggio, ChordEar, CHORD_TYPES, pcOf } from '../chordid.js';
+import { arpIdFor, tappedPosition } from '../arpeggios.js';
 import { findScales, catalogue } from '../scalefind.js';
 import { stylePage } from './learn.js';
 import './whatis.css';
 
 const NOTE = p => D.NOTE_NAMES[pcOf(p)];
 
-/* ---------------- What chord is this? ---------------- */
+/* ---------------- the finder's switch: Chord · Arpeggio · Scale ---------------- */
+/* The three finders are one place, opened from the magnifier in the top bar beside the tuner: the switch at the
+   top of each moves between them and keeps where Back goes. */
+let MODE = 'chord';   // the last of chord and arpeggio picked, so the top bar opens there again
+export const finderMode = () => MODE;
+function finderNav(here, onPick) {
+  const back = (ui.runner && ui.runner.opts && ui.runner.opts.returnTab) || 'train';
+  const go = k => {
+    if (k === here) return;
+    if (k === 'scale') { openTool('whatscale', { returnTab: back }); return; }
+    MODE = k;
+    if (here === 'scale') openTool('whatchord', { returnTab: back }); else onPick(k);
+  };
+  return h('div', { class: 'seg big wi-nav', role: 'group', 'aria-label': 'What to find' },
+    [['chord', 'Chord'], ['arp', 'Arpeggio'], ['scale', 'Scale']].map(([k, t]) => h('button', { 'aria-pressed': String(k === here), onclick: () => go(k) }, t)));
+}
+
+/* One line on how a name fits the notes: complete, a tone to add, a tone left out, or a note outside it */
+function fitText(c) {
+  const parts = [];
+  if (c.near) parts.push('add ' + c.need.map(d => { const t = c.tones.find(x => x.deg === d); return (t ? t.name : '') + ' (' + d + ')'; }).join(', ') + ' to complete it');
+  if (c.missing.length) parts.push('no ' + c.missing.join(' or '));
+  if (c.extra.length) parts.push('plus ' + c.extra.map(NOTE).join(', '));
+  return parts.length ? parts.join(' · ') : 'every note in it';
+}
+/* The list of every chord (or arpeggio) the notes could be: tap one to see it above */
+export function chordRows(names, pick, onPick, opts = {}) {
+  if (names.length < 2) return null;
+  return h('div', { class: 'stack wi-also' }, h('span', { class: 'eyebrow', text: (opts.title || 'Possible chords') + ' · ' + names.length }),
+    h('div', { class: 'wi-list' }, names.map((x, i) => h('button', { class: 'wi-row' + (i === pick ? ' on' : ''), 'aria-pressed': String(i === pick), onclick: () => onPick(i) },
+      h('b', { text: x.sym + (opts.suffix || '') }),
+      h('span', { class: 'small muted', text: [opts.detail ? opts.detail(x) : x.name + (x.inversion ? ', ' + x.inversion : ''), fitText(x)].join(' · ') })))));
+}
+
+/* ---------------- What chord is this? (and what arpeggio) ---------------- */
 tool('whatchord', {
   tab: 'train', skill: null, title: 'What chord is this?', eyebrow: 'Name it',
-  desc: 'Strum a chord into the mic, or tap where your fingers are on the neck, and see its name: the root, the bass, an inversion or slash chord, what each note is (R, ♭3, ♭7, 9…) and the other names the same notes go by.',
-  render(body) {
-    const st = { frets: [null, null, null, null, null, null], heard: null, pick: 0, from: 'neck' };
+  desc: 'Strum a chord into the mic, or tap where your fingers are on the neck, and see its name: the root, the bass, an inversion or slash chord, what each note is (R, ♭3, ♭7, 9…) and the other chords the same notes could be. Arpeggio names the arpeggio in notes tapped one at a time.',
+  render(body, ctx) {
+    if (ctx.params && (ctx.params.mode === 'arp' || ctx.params.mode === 'chord')) MODE = ctx.params.mode;
+    ui.lastFinder = 'whatchord';
+    const st = { frets: [null, null, null, null, null, null], heard: null, pick: 0, from: 'neck', taps: [], apick: 0 };
+    const nav = h('div');
     const result = h('div', { class: 'card wi-result', 'aria-live': 'polite' });
     const neckCard = h('div', { class: 'card' });
-    body.append(result, neckCard);
+    body.append(nav, result, neckCard);
 
     // the mic: every block of samples to the chord ear; the analyzer's onsets mark strums
     let ear = null, offBlock = null, offOnset = null;
@@ -43,23 +81,30 @@ tool('whatchord', {
     const current = () => (st.from === 'mic' && st.heard ? st.heard.notes : tapped());
 
     const fb = Fretboard({ label: 'Guitar neck: tap where your fingers are', onTap: (si, f) => {
-      st.frets[si] = st.frets[si] === f ? null : f; st.from = 'neck'; st.pick = 0;
-      A.ensure(); A.fresh(); A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.75, 1.4);
+      const m = E.STRINGS[si].midi + f;
+      A.ensure(); A.fresh(); A.note(m, A.now() + 0.01, 0.75, 1.4);
+      if (MODE === 'arp') {
+        const i = st.taps.findIndex(t => t.s === si && t.f === f);
+        if (i >= 0) st.taps.splice(i, 1); else st.taps.push({ s: si, f, midi: m });
+        st.apick = 0;
+      } else { st.frets[si] = st.frets[si] === f ? null : f; st.from = 'neck'; st.pick = 0; }
       draw();
     } });
     function strum(ms) { if (!ms.length) return; A.ensure(); A.fresh(); A.strum(ms.slice().sort((a, b) => a - b), A.now() + 0.03, 0.65, 0.022, 2); }
+    function inOrder(ms) { if (!ms.length) return; A.ensure(); A.fresh(); const t0 = A.now() + 0.05; ms.forEach((m, i) => A.note(m, t0 + i * 0.28, 0.72, 0.9)); }
     function showShape(c) {
       const t = CHORD_TYPES.find(x => x.q === c.q); if (!t) return;
       const v = voicing(c.root, t.iv);
       if (!v) return;
       st.frets = v.frets.slice(); st.from = 'neck'; st.pick = 0; draw();
     }
+    const tonesRow = c => h('div', { class: 'wi-tones' }, c.tones.map(t => h('span', { class: 'wi-tone' + (t.heard ? '' : ' off'), title: t.heard ? null : 'not played' }, h('b', { text: t.name }), h('span', { text: t.deg }))));
+    const needText = c => c.near ? h('p', { class: 'small muted', text: 'Not played yet: ' + c.need.map(d => (c.tones.find(x => x.deg === d) || {}).name + ' (' + d + ')').join(', ') + '. Add it to make the whole ' + (MODE === 'arp' ? 'arpeggio' : 'chord') + '.' }) : null;
 
-    function draw() {
+    function drawChord() {
       const notes = current();
-      const names = st.from === 'mic' && st.heard ? st.heard.names : nameChord(notes);
+      const names = notes.length ? nameChord(notes, null, { near: true }) : [];
       const c = names[st.pick] || names[0];
-      result.innerHTML = '';
       result.append(h('div', { class: 'spread' }, mic.el));
       if (!notes.length) {
         result.append(h('div', { class: 'wi-big muted', text: '—' }),
@@ -70,27 +115,79 @@ tool('whatchord', {
           h('p', { class: 'muted', text: pcs.length < 2 ? 'One note isn’t a chord yet: add another string.' : 'These notes don’t make a chord the app knows. Try leaving one out.' }));
       } else {
         const sub = c.name + (c.inversion ? ', ' + c.inversion : '') + (c.slash && !c.inversion ? ', over ' + NOTE(c.bass) + ' in the bass' : '');
-        result.append(...[h('div', { class: 'wi-big', text: c.sym }), h('p', { class: 'wi-sub', text: sub }),
-          h('div', { class: 'wi-tones' }, c.tones.map(t => h('span', { class: 'wi-tone' + (t.heard ? '' : ' off'), title: t.heard ? null : 'not played' }, h('b', { text: t.name }), h('span', { text: t.deg })))),
+        result.append(...[h('div', { class: 'wi-big', text: c.sym }), h('p', { class: 'wi-sub', text: sub }), tonesRow(c), needText(c),
           c.missing.length ? h('p', { class: 'small muted', text: 'No ' + c.missing.join(' or ') + ': guitarists often leave ' + (c.missing.length > 1 ? 'them' : 'it') + ' out, and the chord keeps its name.' }) : null,
           c.extra.length ? h('p', { class: 'small muted', text: 'Plus ' + c.extra.map(NOTE).join(', ') + ', which isn’t in this chord.' }) : null,
           st.from === 'mic' ? h('p', { class: 'small muted', text: 'Heard: ' + notes.map(m => NOTE(m) + (Math.floor(m / 12) - 1)).join(' ') + '. Not right? Tap the frets below instead.' }) : null].filter(Boolean));
-        const others = names.slice(0, 6).map((x, i) => [x, i]).filter(([, i]) => i !== (names[st.pick] ? st.pick : 0));
-        if (others.length) result.append(h('div', { class: 'stack wi-also' }, h('span', { class: 'eyebrow', text: 'Also called' }),
-          h('div', { class: 'chips' }, others.map(([x, i]) => h('button', { class: 'chip', onclick: () => { st.pick = i; draw(); } }, x.sym)))));
         result.append(h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: () => strum(notes) }, '▶ Hear it'),
           st.from === 'mic' ? h('button', { class: 'btn ghost', onclick: () => showShape(c) }, 'Show a shape for ' + c.sym.split('/')[0]) : null));
+        const rows = chordRows(names, names[st.pick] ? st.pick : 0, i => { st.pick = i; draw(); });
+        if (rows) result.append(rows);
       }
       // the neck: the frets tapped
       fb.mark(st.frets.map((f, si) => (f === null ? null : { s: si, f, kind: c && pcOf(E.STRINGS[si].midi + f) === c.root ? 'root' : 'tone', label: NOTE(E.STRINGS[si].midi + f) })).filter(Boolean));
     }
-    neckCard.append(h('h3', { text: 'Or tap it on the neck' }),
-      h('p', { class: 'small muted', text: 'Tap each string where it is fretted (0 for open). Tap the same spot again to take the finger off: a string with no dot isn’t played.' }),
-      fb.el,
-      h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => { st.from = 'neck'; strum(tapped()); } }, '▶ Strum it'),
-        h('button', { class: 'btn ghost', onclick: () => { st.frets = [null, null, null, null, null, null]; st.from = 'neck'; st.pick = 0; draw(); } }, 'Clear')));
+
+    function drawArp() {
+      const seq = st.taps.map(t => t.midi);
+      const names = nameArpeggio(seq);
+      const c = names[st.apick] || names[0];
+      const pos = tappedPosition(st.taps);
+      if (!st.taps.length) {
+        result.append(h('div', { class: 'wi-big muted', text: '—' }),
+          h('p', { class: 'muted', text: 'Tap the notes of an arpeggio on the neck below, one at a time, in the order you play them. Two on a string is fine.' }));
+      } else if (!c) {
+        const pcs = [...new Set(seq.map(pcOf))];
+        result.append(h('div', { class: 'wi-big', text: pcs.map(NOTE).join(' ') }),
+          h('p', { class: 'muted', text: pcs.length < 2 ? 'Add another note: two different notes or more make an arpeggio.' : 'These notes don’t make an arpeggio the app knows. Try taking one away.' }));
+      } else {
+        const T = CHORD_TYPES.find(x => x.q === c.q), id = T ? arpIdFor(T.iv) : null;
+        const degOf = m => { const t = c.tones.find(x => x.pc === pcOf(m)); return t ? t.deg : '·'; };
+        result.append(...[h('div', { class: 'wi-big', text: c.sym + ' arpeggio' }),
+          h('p', { class: 'wi-sub', text: c.name + ' arpeggio, ' + c.startText }), tonesRow(c), needText(c),
+          c.missing.length ? h('p', { class: 'small muted', text: 'No ' + c.missing.join(' or ') + ': it often goes, and the arpeggio keeps its name.' }) : null,
+          c.extra.length ? h('p', { class: 'small muted', text: 'Plus ' + c.extra.map(NOTE).join(', ') + ', which isn’t in this arpeggio: a passing note, or another arpeggio below.' }) : null,
+          h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Your notes in order' }),
+            h('div', { class: 'wi-seq' }, seq.map(m => h('span', { class: 'wi-tone' }, h('b', { text: NOTE(m) }), h('span', { text: degOf(m) }))))),
+          pos ? h('p', { class: 'small muted', text: (pos.lo === pos.hi ? 'Fret ' + pos.lo : 'Frets ' + pos.lo + ' to ' + pos.hi) + (pos.oneHand ? ': one hand position, no shifting.' : ': more than one position, so the hand shifts.') }) : null].filter(Boolean));
+        result.append(h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => inOrder(seq) }, '▶ Hear it'),
+          h('button', { class: 'btn ghost', onclick: () => strum(seq) }, 'As a chord'),
+          id ? h('button', { class: 'btn ghost', onclick: () => openTool('arpwarm', { params: { chord: id, root: c.root, start: pos ? pos.start : undefined }, returnTab: (ui.runner && ui.runner.opts && ui.runner.opts.returnTab) || 'train' }) }, 'Practise it in the Arpeggio warm-up') : null));
+        const rows = chordRows(names, names[st.apick] ? st.apick : 0, i => { st.apick = i; draw(); }, { title: 'Possible arpeggios', detail: x => x.name + ', ' + x.startText });
+        if (rows) result.append(rows);
+      }
+      // the neck: your notes, numbered in order and named by degree; the arpeggio's other notes near them faint
+      const out = [];
+      if (c && pos) {
+        const pcs = c.tones.map(t => t.pc), lo = Math.max(0, Math.min(pos.lo, pos.start)), hi = Math.min(12, Math.max(pos.hi, pos.start + 4));
+        E.STRINGS.forEach((str, si) => { for (let f = lo; f <= hi; f++) { const p = pcOf(str.midi + f); if (pcs.includes(p) && !st.taps.some(t => t.s === si && t.f === f)) out.push({ s: si, f, kind: 'tone faint', label: c.tones.find(x => x.pc === p).deg }); } });
+      }
+      st.taps.forEach(t => { const tone = c && c.tones.find(x => x.pc === pcOf(t.midi)); out.push({ s: t.s, f: t.f, kind: tone ? (tone.pc === c.root ? 'root' : 'g3') : 'tone', label: tone ? tone.deg : NOTE(t.midi) }); });
+      fb.mark(out);
+    }
+
+    function draw() {
+      nav.replaceChildren(finderNav(MODE, k => { if (k === 'arp' && mic.on) mic.cleanup(); st.pick = st.apick = 0; draw(); }));
+      result.innerHTML = '';
+      if (MODE === 'arp') drawArp(); else drawChord();
+      neckHead();
+    }
+    const neckTitle = h('h3'), neckHint = h('p', { class: 'small muted' });
+    const strumBtn = h('button', { class: 'btn', onclick: () => { if (MODE === 'arp') inOrder(st.taps.map(t => t.midi)); else { st.from = 'neck'; strum(tapped()); } } });
+    const undoBtn = h('button', { class: 'btn ghost', onclick: () => { st.taps.pop(); st.apick = 0; draw(); } }, 'Undo last');
+    function neckHead() {
+      const arp = MODE === 'arp';
+      neckTitle.textContent = arp ? 'Tap the arpeggio on the neck' : 'Or tap it on the neck';
+      neckHint.textContent = arp ? 'Tap the notes in the order you play them, as many on a string as you like; the first one is where the arpeggio starts. Tap a note again to take it away. Faint dots are the arpeggio’s other notes nearby.'
+        : 'Tap each string where it is fretted (0 for open). Tap the same spot again to take the finger off: a string with no dot isn’t played.';
+      strumBtn.textContent = arp ? '▶ Play them' : '▶ Strum it';
+      undoBtn.hidden = !arp || !st.taps.length;
+    }
+    neckCard.append(neckTitle, neckHint, fb.el,
+      h('div', { class: 'row' }, strumBtn, undoBtn,
+        h('button', { class: 'btn ghost', onclick: () => { if (MODE === 'arp') { st.taps = []; st.apick = 0; } else { st.frets = [null, null, null, null, null, null]; st.from = 'neck'; st.pick = 0; } draw(); } }, 'Clear')));
     draw();
     return () => { keepAwake(false, 'whatchord'); mic.cleanup(); };
   }
@@ -111,7 +208,8 @@ tool('whatscale', {
     const inCard = h('div', { class: 'card' });
     const outCard = h('div', { class: 'card wi-result', 'aria-live': 'polite' });
     const neckCard = h('div', { class: 'card' });
-    body.append(inCard, outCard, neckCard);
+    ui.lastFinder = 'whatscale';
+    body.append(finderNav('scale'), inCard, outCard, neckCard);
     let offNote = null, lastT = -1;
     const mic = MicToggle({ label: 'Listen to my playing', onLabel: 'Listening: play a phrase', hint: '',
       onOn: () => { keepAwake(true, 'whatscale'); offNote = Mic.on('note', ev => { if (ev.t - lastT < 0.05) return; lastT = ev.t; add(ev.midi); }); },

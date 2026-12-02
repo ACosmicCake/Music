@@ -15,5 +15,9 @@
 .wi-list { display: grid; gap: 4px; }
 .wi-row { display: grid; gap: 1px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
 .wi-row:hover { border-color: var(--ink); }
+.wi-row.on { border-color: var(--patina); background: var(--patina-soft); }
+.wi-seq { display: flex; flex-wrap: wrap; gap: 4px; }
+.wi-seq .wi-tone { min-width: 38px; padding: 3px 6px; }
+.wi-nav { margin-bottom: 12px; }
 html.compact .wi-big { font-size: 1.9rem; }
 html.compact .wi-tone, html.compact .wi-pc { min-width: 36px; padding: 4px 5px; }
