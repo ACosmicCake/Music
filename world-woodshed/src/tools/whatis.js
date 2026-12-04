@@ -20,21 +20,23 @@ import './whatis.css';
 
 const NOTE = p => D.NOTE_NAMES[pcOf(p)];
 
-/* ---------------- the finder's switch: Chord · Arpeggio · Scale ---------------- */
-/* The three finders are one place, opened from the magnifier in the top bar beside the tuner: the switch at the
-   top of each moves between them and keeps where Back goes. */
+/* ---------------- the finder's switch: Chord · Arpeggio · Scale · By name ---------------- */
+/* The finders are one place, opened from the magnifier in the top bar beside the tuner: the switch at the
+   top of each moves between them and keeps where Back goes. By name is the Chord lookup (src/tools/chordbook.js),
+   a chord typed or picked by its name with every way to play it. */
 let MODE = 'chord';   // the last of chord and arpeggio picked, so the top bar opens there again
 export const finderMode = () => MODE;
-function finderNav(here, onPick) {
+export function finderNav(here, onPick) {
   const back = (ui.runner && ui.runner.opts && ui.runner.opts.returnTab) || 'train';
   const go = k => {
     if (k === here) return;
     if (k === 'scale') { openTool('whatscale', { returnTab: back }); return; }
+    if (k === 'name') { openTool('chordbook', { returnTab: back }); return; }
     MODE = k;
-    if (here === 'scale') openTool('whatchord', { returnTab: back }); else onPick(k);
+    if (here === 'scale' || here === 'name') openTool('whatchord', { returnTab: back }); else onPick(k);
   };
   return h('div', { class: 'seg big wi-nav', role: 'group', 'aria-label': 'What to find' },
-    [['chord', 'Chord'], ['arp', 'Arpeggio'], ['scale', 'Scale']].map(([k, t]) => h('button', { 'aria-pressed': String(k === here), onclick: () => go(k) }, t)));
+    [['chord', 'Chord'], ['arp', 'Arpeggio'], ['scale', 'Scale'], ['name', 'By name']].map(([k, t]) => h('button', { 'aria-pressed': String(k === here), onclick: () => go(k) }, t)));
 }
 
 /* One line on how a name fits the notes: complete, a tone to add, a tone left out, or a note outside it */

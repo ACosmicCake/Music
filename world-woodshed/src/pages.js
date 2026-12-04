@@ -664,7 +664,7 @@ function updateBox() {
 }
 
 // the gear in the top bar opens Settings from anywhere
-const FINDERS = ['whatchord', 'whatscale'];
+const FINDERS = ['whatchord', 'whatscale', 'chordbook'];
 const gear = document.getElementById('settings-btn');
 if (gear) gear.addEventListener('click', () => settingsPage());
 // the tuning fork beside it opens the tuner from anywhere; Back returns to the tab you were on

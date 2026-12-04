@@ -6,12 +6,13 @@
    over any page (the chord chart reader opens it when a chord is tapped). */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, tool, openTool, Fretboard } from '../ui/core.js';
+import { h, tool, openTool, Fretboard, ui } from '../ui/core.js';
 import { parseSym, pretty, rootSpelling, CHORD_BOOK } from '../chordsym.js';
 import { shapesFor, FAMILIES } from '../chordshapes.js';
 import { spellTone } from '../chordid.js';
 import { chordBox } from '../ui/chordbox.js';
 import './chordbook.css';
+import { finderNav } from './whatis.js';
 
 const tuning = () => E.STRINGS.map(x => x.midi);
 const cache = new Map();
@@ -127,6 +128,7 @@ tool('chordbook', {
   tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Reference · ways to play a chord',
   desc: 'Any chord, from triads to altered dominants: its tones and every way to play it on your guitar, from full grips to shells, drop 2 and drop 3, rootless voicings and upper structures. Tap a shape to hear it.',
   render(body, ctx) {
+    ui.lastFinder = 'chordbook';
     const saved = E.state.settings.chordBook || {};
     const p = ctx.params || {};
     let sym = (p.sym && parseSym(p.sym) && p.sym) || saved.sym || 'C7#9';
@@ -139,7 +141,7 @@ tool('chordbook', {
     const qualRow = h('div', { class: 'chips cbk-quals', role: 'group', 'aria-label': 'Chord' });
     let group = Math.max(0, CHORD_BOOK.findIndex(([, l]) => l.some(([q]) => c && q === c.q)));
     const view = h('div', { class: 'card stack' });
-    body.append(h('div', { class: 'card stack cbk-pick' },
+    body.append(finderNav('name'), h('div', { class: 'card stack cbk-pick' },
       h('form', { class: 'row cbk-form', onsubmit: e => { e.preventDefault(); go(input.value); } },
         input, h('button', { class: 'btn', type: 'submit' }, 'Show')), err,
       h('span', { class: 'eyebrow', text: 'Or pick one' }), rootRow, groupRow, qualRow), view);
