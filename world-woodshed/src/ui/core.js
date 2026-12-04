@@ -488,10 +488,17 @@ export function Fretboard(opts = {}) {
       else dots.append(s('circle', { class: 'dot ' + (m.kind || 'tone'), cx: X(fretX(m.f)), cy: strY(m.s), r: 14 }));
       if (m.label) dots.append(s('text', { class: 'lbl' + (filled ? ' on' : ''), x: X(fretX(m.f)), y: strY(m.s) }, m.label));
     });
-    // on a narrow screen the neck scrolls sideways: bring the marked notes into view
+    // on a narrow screen the neck scrolls sideways: bring the marked notes into view, but never move the neck
+    // under the player's finger once they have tapped it while a marked note is still in view (the finders
+    // redraw on every tap, and a neck that slid to centre the marks made the next tap land somewhere else)
     if (list.length) requestAnimationFrame(() => {
       if (wrap.scrollWidth <= wrap.clientWidth + 2) return;
-      const xs = list.map(m => X(fretX(m.f))), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const xs = list.map(m => X(fretX(m.f)));
+      if (tapped) {
+        const k = wrap.scrollWidth / FB.W, lo = wrap.scrollLeft, hi = lo + wrap.clientWidth;
+        if (xs.some(x => x * k >= lo && x * k <= hi)) return;
+      }
+      const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
       wrap.scrollLeft = Math.max(0, mid / FB.W * wrap.scrollWidth - wrap.clientWidth / 2);
     });
   }
@@ -508,8 +515,10 @@ export function Fretboard(opts = {}) {
       const u = (px - FB.nut) / FB.fw, k = Math.round(u);
       if (k >= 0 && k <= 11 && Math.abs(u - k) < 0.17) f = k + 0.5;
     }
+    tapped = true;
     opts.onTap(si, f, ev);
   });
+  let tapped = false;
   const wrap = h('div', { class: 'fretwrap' }); wrap.append(svg);
   return { el: wrap, mark, clear: () => { dots.innerHTML = ''; }, highlightString };
 }

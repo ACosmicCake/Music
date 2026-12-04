@@ -10,6 +10,7 @@ import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, Fretboard, openTool, ui } from './core.js';
 import { MicToggle } from './mic.js';
+import { Steady } from './steady.js';
 import { keepAwake } from '../native.js';
 import { spell, keyPrefersFlats, degreeLabel } from '../theory.js';
 import { voicing } from '../voicings.js';
@@ -63,13 +64,17 @@ export function Identifier(opts = {}) {
     onOn: () => { keepAwake(true, 'identify'); startEar(); draw(); }, onOff: () => { keepAwake(false, 'identify'); stopEar(); draw(); } }) : null;
 
   function add(n) { st.notes.push(n); if (st.notes.length > 48) st.notes.shift(); st.more = {}; draw(); }
+  const clear = () => { st.notes = []; st.sel = null; st.more = {}; steady.release(); draw(); };
   const fb = Fretboard({ label: 'Guitar neck: tap notes to add them, tap again to take one away', onTap: (si, f) => {
     const m = E.STRINGS[si].midi + f;
     A.ensure(); A.fresh(); A.note(m, A.now() + 0.01, 0.75, 1.2);
     const i = st.notes.findIndex(n => n.s === si && n.f === f);
     if (i >= 0) { st.notes.splice(i, 1); st.more = {}; draw(); } else add({ midi: m, s: si, f });
   } });
-  el.append(head, h('div', { class: 'id-neck' }, fb.el), list);
+  // the neck stays where it is on screen while the notes and results above and below it change (src/ui/steady.js)
+  const steady = Steady(el);
+  steady.hold(head);
+  el.append(head, h('div', { class: 'id-neck' }, fb.el), list, steady.pad);
 
   function playNotes(ms, strum) {
     A.ensure(); A.fresh();
@@ -78,30 +83,38 @@ export function Identifier(opts = {}) {
     else ms.forEach((m, i) => { const r = Math.round(m); A.note(r, t0 + i * 0.28, 0.72, 0.6, { detune: Math.round((m - r) * 100) }); });
   }
 
-  function draw() {
+  /* anchor: what must not move on screen, the neck unless a button below it was tapped (its data-k) */
+  function draw(anchor) { steady.run(anchor === undefined ? fb.el : anchor, paint); }
+  const pickIn = (k, fn) => () => { fn(); draw(k); };
+  function paint() {
     const pcs = pcsOf(st.notes);
     // above the neck: the notes so far, and what to do with them
     head.innerHTML = '';
     if (mic) head.append(h('div', { class: 'row id-mic' }, mic.el,
       mic.on ? h('div', { class: 'ni-seg' }, [['notes', 'Notes one by one'], ['chord', 'A strummed chord']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(st.ear === k), onclick: () => { st.ear = k; startEar(); draw(); } }, t))) : null));
+    // the same shape with or without notes (the buttons wait, greyed), so the neck under it doesn't move
+    const none = pcs.length ? null : '';
     head.append(h('div', { class: 'id-notes' },
-      pcs.length ? h('div', { class: 'id-pcs' }, pcs.map(p => h('span', { class: 'id-pc', text: microName(p, q => D.NOTE_NAMES[q]) })))
-        : h('p', { class: 'muted id-hint', text: 'Tap notes on the neck, one at a time. The chords and scales they could be show below and narrow as you add more. Tap a note again to take it away.' }),
-      pcs.length ? h('div', { class: 'row id-acts' },
-        h('button', { class: 'btn small', onclick: () => playNotes(st.notes.map(n => n.midi), false) }, '▶ Play'),
-        h('button', { class: 'btn small ghost', onclick: () => playNotes(st.notes.filter(n => Number.isInteger(n.midi)).map(n => n.midi), true) }, 'Strum'),
-        h('button', { class: 'btn small ghost', onclick: () => { st.notes.pop(); st.more = {}; draw(); } }, 'Undo'),
-        h('button', { class: 'btn small ghost', onclick: () => { st.notes = []; st.sel = null; st.more = {}; draw(); } }, 'Clear')) : null));
+      h('div', { class: 'id-pcs' }, pcs.length ? pcs.map(p => h('span', { class: 'id-pc', text: microName(p, q => D.NOTE_NAMES[q]) }))
+        : h('span', { class: 'id-pc id-none', text: 'No notes yet' })),
+      h('div', { class: 'row id-acts' },
+        h('button', { class: 'btn small', disabled: none, onclick: () => playNotes(st.notes.map(n => n.midi), false) }, '▶ Play'),
+        h('button', { class: 'btn small ghost', disabled: none, onclick: () => playNotes(st.notes.filter(n => Number.isInteger(n.midi)).map(n => n.midi), true) }, 'Strum'),
+        h('button', { class: 'btn small ghost', disabled: none, onclick: () => { st.notes.pop(); st.more = {}; draw(); } }, 'Undo'),
+        h('button', { class: 'btn small ghost', disabled: none, onclick: clear }, 'Clear'))));
 
     const chords = chordsWith(st.notes.map(n => n.midi));
     const exact = pcs.length >= 2 && pcs.length <= 7 && pcs.every(Number.isInteger) ? nameChord(st.notes.map(n => n.midi)) : [];
     const scs = scalesWith(st.notes, scales(), { tonic: st.tonic });
     const t = tab();
     list.innerHTML = '';
-    if (!pcs.length) { fb.mark([]); opts.onChange && opts.onChange(); return; }
+    if (!pcs.length) {
+      list.append(h('p', { class: 'muted id-hint', text: 'Tap notes on the neck, one at a time. The chords and scales they could be show here and narrow as you add more. Tap a note again to take it away.' }));
+      fb.mark([]); opts.onChange && opts.onChange(); return;
+    }
     list.append(h('div', { class: 'ni-seg id-tabs', role: 'tablist' },
-      h('button', { class: 'chip', role: 'tab', 'aria-selected': String(t === 'chord'), 'aria-pressed': String(t === 'chord'), onclick: () => { setTab('chord'); draw(); } }, 'Chords · ' + (exact.length + chords.filter(c => !exact.some(x => x.root === c.root && x.q === c.q)).length)),
-      h('button', { class: 'chip', role: 'tab', 'aria-selected': String(t === 'scale'), 'aria-pressed': String(t === 'scale'), onclick: () => { setTab('scale'); draw(); } }, 'Scales · ' + scs.length)));
+      h('button', { class: 'chip', role: 'tab', 'data-k': 'tab:chord', 'aria-selected': String(t === 'chord'), 'aria-pressed': String(t === 'chord'), onclick: () => { setTab('chord'); draw('tab:chord'); } }, 'Chords · ' + (exact.length + chords.filter(c => !exact.some(x => x.root === c.root && x.q === c.q)).length)),
+      h('button', { class: 'chip', role: 'tab', 'data-k': 'tab:scale', 'aria-selected': String(t === 'scale'), 'aria-pressed': String(t === 'scale'), onclick: () => { setTab('scale'); draw('tab:scale'); } }, 'Scales · ' + scs.length)));
     if (t === 'chord') drawChords(exact, chords, pcs); else drawScales(scs);
     opts.onChange && opts.onChange();
   }
@@ -122,11 +135,11 @@ export function Identifier(opts = {}) {
       if (!xs.length) return;
       const k = 'c' + gi, shown = xs.slice(0, st.more[k] || PAGE);
       list.append(h('div', { class: 'stack id-group' }, h('span', { class: 'eyebrow', text: title + ' (' + xs.length + ')' }),
-        h('div', { class: 'chips' }, shown.map(x => h('button', { class: 'chip id-chip', 'aria-pressed': String(x === pick),
+        h('div', { class: 'chips' }, shown.map(x => h('button', { class: 'chip id-chip', 'data-k': 'c:' + x.key, 'aria-pressed': String(x === pick),
           title: x.exact ? x.exact.name : x.grow.name + (x.grow.need.length ? ': add ' + x.grow.need.map(n => n.name).join(', ') : ''),
-          onclick: () => { st.sel = { kind: 'chord', key: x.key }; draw(); } },
+          onclick: pickIn('c:' + x.key, () => { st.sel = { kind: 'chord', key: x.key }; }) },
           x.key, x.grow && x.grow.need.length ? h('span', { class: 'id-add', text: ' +' + x.grow.need.map(n => n.name).join(' ') }) : null))),
-        xs.length > shown.length ? h('button', { class: 'btn small ghost', onclick: () => { st.more[k] = (st.more[k] || PAGE) + PAGE * 3; draw(); } }, 'Show more (' + (xs.length - shown.length) + ')') : null));
+        xs.length > shown.length ? h('button', { class: 'btn small ghost', 'data-k': 'more:' + k, onclick: pickIn('more:' + k, () => { st.more[k] = (st.more[k] || PAGE) + PAGE * 3; }) }, 'Show more (' + (xs.length - shown.length) + ')') : null));
     });
   }
   function chordDetail(x) {
@@ -153,7 +166,7 @@ export function Identifier(opts = {}) {
 
   /* ---------- scales ---------- */
   function drawScales(scs) {
-    const tonicSel = h('select', { 'aria-label': 'Home note', onchange: e => { st.tonic = e.target.value === '' ? null : +e.target.value; st.more = {}; draw(); } },
+    const tonicSel = h('select', { 'aria-label': 'Home note', 'data-k': 'tonic', onchange: e => { st.tonic = e.target.value === '' ? null : +e.target.value; st.more = {}; draw('tonic'); } },
       h('option', { value: '', text: 'Home note: any' }), D.NOTE_NAMES.map((n, i) => h('option', { value: String(i), text: 'Home note: ' + n })));
     tonicSel.value = st.tonic === null ? '' : String(st.tonic);
     list.append(h('div', { class: 'row id-tools' }, tonicSel));
@@ -166,10 +179,10 @@ export function Identifier(opts = {}) {
     [...by.keys()].sort().forEach(n => {
       const xs = by.get(n), k = 's' + n, shown = xs.slice(0, st.more[k] || PAGE);
       list.append(h('div', { class: 'stack id-group' }, h('span', { class: 'eyebrow', text: (n === 0 ? 'Exactly these notes' : n === 3 ? 'Add 3 notes or more' : 'Add ' + n + ' note' + (n > 1 ? 's' : '')) + ' (' + xs.length + ')' }),
-        h('div', { class: 'wi-list id-list' }, shown.map(r => h('button', { class: 'wi-row' + (r === pick ? ' on' : ''), 'aria-pressed': String(r === pick), onclick: () => { st.sel = { kind: 'scale', key: key(r) }; draw(); } },
+        h('div', { class: 'wi-list id-list', 'data-keep': k }, shown.map(r => h('button', { class: 'wi-row' + (r === pick ? ' on' : ''), 'data-k': 's:' + key(r), 'aria-pressed': String(r === pick), onclick: pickIn('s:' + key(r), () => { st.sel = { kind: 'scale', key: key(r) }; }) },
           h('b', { text: scaleTitle(r) }),
           h('span', { class: 'small muted', text: (r.scale.own ? 'Your scale' : r.scale.region || '') + (r.extra.length ? ' · add ' + r.extra.map(x => noteName(r.tonic, x, flatsFor(r.tonic, r.scale.steps))).join(' ') : '') })))),
-        xs.length > shown.length ? h('button', { class: 'btn small ghost', onclick: () => { st.more[k] = (st.more[k] || PAGE) + PAGE * 3; draw(); } }, 'Show more (' + (xs.length - shown.length) + ')') : null));
+        xs.length > shown.length ? h('button', { class: 'btn small ghost', 'data-k': 'more:' + k, onclick: pickIn('more:' + k, () => { st.more[k] = (st.more[k] || PAGE) + PAGE * 3; }) }, 'Show more (' + (xs.length - shown.length) + ')') : null));
     });
   }
   function scaleDetail(r) {
@@ -202,9 +215,10 @@ export function Identifier(opts = {}) {
 
   draw();
   return {
-    el, draw,
+    el,
     /* notes from elsewhere (a chord heard, frets tapped in another view): [{ midi, s?, f? }] */
     setNotes(ns) { st.notes = ns.slice(); st.sel = null; st.more = {}; draw(); },
+    draw: () => draw(),
     get notes() { return st.notes.slice(); },
     cleanup() { stopEar(); keepAwake(false, 'identify'); if (mic) mic.cleanup(); }
   };
