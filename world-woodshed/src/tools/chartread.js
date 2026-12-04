@@ -172,12 +172,11 @@ tool('chartread', {
       famSel.value = st.hintFam;
       const toggle = (label, key, after) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !!st[key], onchange: e => { st[key] = e.target.checked; persist(); if (after) after(); } }), label);
       playCard.append(
-        h('div', { class: 'row cr-transport' }, playBtn, h('div', { class: 'row cr-tempo' }, tempo, tempoLbl, tap)),
+        h('div', { class: 'row cr-transport' }, playBtn, toggle('🔁 Loop', 'loop', () => drawNow(curSlot)), h('div', { class: 'row cr-tempo' }, tempo, tempoLbl, tap)),
         h('div', { class: 'row cr-back' },
           h('div', { class: 'seg', role: 'group', 'aria-label': 'Backing' }, [['band', 'Band'], ['click', 'Click']].map(([k, t]) => h('button', { 'aria-pressed': String(st.backing === k), disabled: !!running, onclick: () => { st.backing = k; persist(); drawPlay(); } }, t))),
           st.backing === 'band' ? grooveSel : null,
-          st.backing === 'band' ? toggle('Piano too', 'piano', () => { if (running && running.band) running.band.set({ parts: { drums: true, bass: true, comp: st.piano } }); }) : null,
-          toggle('Go round again', 'loop')),
+          st.backing === 'band' ? toggle('Piano too', 'piano', () => { if (running && running.band) running.band.set({ parts: { drums: true, bass: true, comp: st.piano } }); }) : null),
         h('div', { class: 'row cr-hint' }, toggle('Show the shapes', 'hint', () => drawNow(curSlot)), st.hint ? famSel : null),
         mic.el, resultEl);
     }
@@ -343,9 +342,17 @@ tool('chartread', {
           A.hit(i === 0 ? 'clickHi' : 'click', t + i * bd, 1);
           A.later(() => countLbl(String(i + 1)), Math.max(0, (t + i * bd - A.now()) * 1000));
         }
-        const loop = A.Loop({ steps: cycleLen, stepDur: () => bd, maxSteps: st.loop ? undefined : cycleLen,
-          onStep: (i, when) => A.hit(i % 4 === 0 ? 'clickHi' : 'click', when, i % 4 === 0 ? 1 : 0.75),
-          onVisual: (i, cycle) => { nowEl.classList.remove('counting'); onBeat(i, cycle); },
+        // Loop is read as each pass ends, so switching it while playing counts from that pass
+        const loop = A.Loop({ steps: cycleLen, stepDur: () => bd,
+          onStep: (i, when, cycle) => {
+            if (running && running.endCycle == null && i === 0 && cycle > 0 && !st.loop) running.endCycle = cycle;
+            if (running && running.endCycle != null && cycle >= running.endCycle) return;
+            A.hit(i % 4 === 0 ? 'clickHi' : 'click', when, i % 4 === 0 ? 1 : 0.75);
+          },
+          onVisual: (i, cycle) => {
+            if (running && running.endCycle != null && cycle >= running.endCycle) { stop(true); return; }
+            nowEl.classList.remove('counting'); onBeat(i, cycle);
+          },
           onEnd: () => { if (running && running.loop === loop) stop(true); } });
         running.loop = loop;
         running.t0 = loop.start(t + 4 * bd);
