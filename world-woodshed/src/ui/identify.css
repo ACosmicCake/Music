@@ -18,3 +18,5 @@
 .id-list { max-height: 300px; overflow-y: auto; }
 .id-tools select { min-width: 0; }
 html.compact .id-pc { font-size: 1.05rem; padding: 1px 7px; }
+.id-pc.id-none { font-family: var(--font-body); font-weight: 400; font-size: 0.95rem; color: var(--muted); background: none; padding-inline: 0; line-height: 1.95; }
+.steady-pad { pointer-events: none; }

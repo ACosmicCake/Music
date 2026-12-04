@@ -15,6 +15,7 @@ import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, Fretboard, positionsOfPc, openTool, ui } from './core.js';
 import { MicToggle } from './mic.js';
+import { Steady } from './steady.js';
 import { keepAwake } from '../native.js';
 import { spell, keyPrefersFlats, degreeLabel } from '../theory.js';
 import { voicing } from '../voicings.js';
@@ -53,7 +54,7 @@ const S = {
 };
 const src = () => (prefs.src === 'song' && !song ? 'mic' : prefs.src);
 
-let panel = null, body = null, timer = 0, mic = null, ear = null, offs = [], lastT = -1, fb = null, btnTop = null;
+let panel = null, body = null, steady = null, timer = 0, mic = null, ear = null, offs = [], lastT = -1, fb = null, btnTop = null;
 
 /* ---------- listening ---------- */
 function stopMic() { offs.forEach(f => f()); offs = []; ear = null; keepAwake(false, 'nameit'); }
@@ -154,7 +155,9 @@ function hearChord(c) {
 let liveEl = null;
 function drawLive() { if (liveEl && song) liveEl.textContent = 'At ' + fmt(song.now()); }
 
-function draw() {
+/* every redraw keeps the panel's scroll where it was (src/ui/steady.js): it changes as chords are heard */
+function draw(anchor) { if (panel) steady.run(anchor === undefined ? null : anchor, paint); }
+function paint() {
   if (!panel) return;
   body.innerHTML = '';
   const from = src();
@@ -198,7 +201,7 @@ function chordCard(c, names, from) {
   if (c.extra && c.extra.length) out.push(h('p', { class: 'small muted', text: 'Plus ' + c.extra.map(NOTE).join(', ') + ', which isn’t in this chord.' }));
   if (names.length > 1) out.push(h('div', { class: 'stack wi-also' },
     h('span', { class: 'eyebrow', text: from === 'song' ? 'Every chord it could be (' + names.length + ')' : 'Every name for these notes (' + names.length + ')' }),
-    h('div', { class: 'chips' }, names.map((x, i) => h('button', { class: 'chip', 'aria-pressed': String(x === c), title: x.name, onclick: () => { S.pick = i; draw(); } }, x.sym)))));
+    h('div', { class: 'chips' }, names.map((x, i) => h('button', { class: 'chip', 'data-k': 'name:' + i, 'aria-pressed': String(x === c), title: x.name, onclick: () => { S.pick = i; draw('name:' + i); } }, x.sym)))));
   out.push(h('div', { class: 'row' },
     h('button', { class: 'btn small', onclick: () => hearChord(c) }, '▶ Hear it'),
     from !== 'neck' ? h('button', { class: 'btn small ghost', 'aria-pressed': String(S.hold), onclick: () => { S.hold = !S.hold; draw(); } }, S.hold ? '❚❚ Held: tap to listen again' : '❚❚ Hold this') : null));
@@ -288,11 +291,11 @@ function drawScale(from) {
           [...sc.steps, 12].forEach((x, i) => A.note(base + x, t0 + i * 0.3, 0.7, 0.6, { detune: Number.isInteger(x) ? 0 : (x - Math.round(x)) * 100 }));
         } }, '▶ Hear the scale'), h('button', { class: 'btn small ghost', onclick: () => openTool('whatscale', { returnTab: ui.tab }) }, 'Open the full page'))].filter(Boolean));
       // every scale that holds all the notes, then the ones only one note off
-      const row = (x, i) => h('button', { class: 'wi-row' + (x === r ? ' on' : ''), 'aria-pressed': String(x === r), onclick: () => { S.scaleOpen = i; draw(); } },
+      const row = (x, i) => h('button', { class: 'wi-row' + (x === r ? ' on' : ''), 'data-k': 'sc:' + i, 'aria-pressed': String(x === r), onclick: () => { S.scaleOpen = i; draw('sc:' + i); } },
         h('b', { text: scaleTitle(x) }), h('span', { class: 'small muted', text: x.scale.region + (x.missing.length ? ' · ' + x.missing.length + ' not heard' : ' · every note') + (x.outside.length ? ' · ' + x.outside.length + ' outside' : '') }));
       const SHOW = 24, shown = S.showAll ? list : list.slice(0, SHOW);
       res.append(h('div', { class: 'stack wi-also' }, h('span', { class: 'eyebrow', text: fits.length ? 'Every scale that fits (' + fits.length + ')' : 'Nothing fits every note: the closest' }),
-        h('div', { class: 'wi-list ni-list' }, shown.map((x, i) => row(x, i))),
+        h('div', { class: 'wi-list ni-list', 'data-keep': 'fits' }, shown.map((x, i) => row(x, i))),
         list.length > SHOW ? h('button', { class: 'btn small ghost', onclick: () => { S.showAll = !S.showAll; draw(); } }, S.showAll ? 'Show fewer' : 'Show all ' + list.length) : null));
       if (fits.length && close.length) res.append(h('details', { class: 'ni-close' }, h('summary', { text: 'Close fits, one note off (' + close.length + ')' }),
         h('div', { class: 'wi-list ni-list' }, close.map(x => h('div', { class: 'wi-row' }, h('b', { text: scaleTitle(x) }), h('span', { class: 'small muted', text: x.scale.region + ' · not ' + x.outside.map(p => spell(p, keyPrefersFlats(x.tonic, minorish(x.scale.steps)))).join(', ') }))))));
@@ -326,12 +329,13 @@ export function openNameIt(opts = {}) {
   mic = MicToggle({ label: 'Listen through the mic', onLabel: 'Listening', hint: '', auto: false,
     onOn: () => { startMic(); draw(); }, onOff: () => { stopMic(); draw(); } });
   body = h('div', { class: 'ni-body' });
+  steady = Steady(body);
   const sizeBtn = h('button', { class: 'btn small ghost', 'aria-label': 'Make the panel smaller or larger', onclick: () => { prefs.small = !prefs.small; savePrefs(); paintSize(); draw(); place(); } });
   const paintSize = () => { sizeBtn.textContent = prefs.small ? '▴ More' : '▾ Less'; panel.classList.toggle('small', prefs.small); };
   panel = h('div', { class: 'card ni-panel', role: 'dialog', 'aria-label': 'Name it: what chord, what scale' },
     h('div', { class: 'ni-top' }, h('span', { class: 'eyebrow', text: 'Name it' }), h('div', { class: 'row' }, sizeBtn,
       h('button', { class: 'btn small ghost', 'aria-label': 'Close Name it', 'data-back-close': '', onclick: () => closeNameIt() }, '✕'))),
-    body);
+    body, steady.pad);
   paintSize();
   document.body.append(panel);
   if (btnTop) btnTop.setAttribute('aria-pressed', 'true');
@@ -351,7 +355,7 @@ export function closeNameIt() {
   songWatch.delete(onSong);
   window.removeEventListener('resize', place);
   if (panel) panel.remove();
-  panel = body = fb = liveEl = null;
+  panel = body = steady = fb = liveEl = null;
   if (btnTop) btnTop.setAttribute('aria-pressed', 'false');
 }
 export function toggleNameIt(opts) { if (S.open) closeNameIt(); else openNameIt(opts); }
