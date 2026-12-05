@@ -129,3 +129,19 @@ html.compact .tr-deck .tr-toa { width: 36px; }
 /* Name it beside the title in full screen, where the top bar's button is covered (src/ui/nameit.js) */
 .tr-head .tr-nameit { display: none; flex: none; }
 .tr-player.tr-fs .tr-head .tr-nameit { display: inline-flex; }
+/* your songs: the list on the loading screen and the ☰ Songs sheet, to switch between songs */
+.tr-head .tr-songs-btn { flex: none; }
+@media (max-width: 379px) { .tr-songs-l { display: none; } }
+.tr-songs { display: grid; gap: 6px; }
+.tr-song { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.tr-song .confirm { grid-column: 1 / -1; }
+.tr-song-open { display: grid; gap: 2px; text-align: left; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.tr-song-open:hover { border-color: var(--brass); }
+.tr-song.on .tr-song-open { border-color: var(--brass); background: var(--sunk); cursor: default; }
+.tr-song-title { font-weight: 600; overflow-wrap: anywhere; }
+.tr-song-meta, .tr-song-where { overflow-wrap: anywhere; }
+.tr-song-where:empty { display: none; }
+.tr-songs-sheet { gap: 10px; }
+/* sheets (Your songs, the shortcuts) open over the deck and the full-screen workspace */
+body.tr-deck-on .sheet-back { z-index: 50; }
+@media (max-width: 519px) { .tr-player.tr-fs .tr-songs-l { display: none; } }

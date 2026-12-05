@@ -53,7 +53,8 @@ export default function transcribe(UI) {
     return {
       put: (id, rec) => tx('readwrite', st => st.put(rec, id)).then(() => true).catch(() => false),
       get: id => tx('readonly', st => st.get(id)).then(r => r || null).catch(() => null),
-      del: id => tx('readwrite', st => st.delete(id)).then(() => true).catch(() => false)
+      del: id => tx('readwrite', st => st.delete(id)).then(() => true).catch(() => false),
+      has: id => tx('readonly', st => st.count(id)).then(n => n > 0).catch(() => false)
     };
   })();
 
@@ -542,7 +543,7 @@ export default function transcribe(UI) {
         });
       }
       function persist(now) {
-        if (!P.setup) return;
+        if (!P.setup || !P.buffer) return; // a song whose audio isn't loaded keeps its settings as saved
         clearTimeout(saveTimer);
         const doIt = () => { snapshot(); E.saveSong(P.setup); savedLbl.textContent = 'Saved'; };
         if (now) doIt(); else { savedLbl.textContent = 'Saving…'; saveTimer = setTimeout(doIt, 700); }
@@ -560,11 +561,95 @@ export default function transcribe(UI) {
       /* ----- loading ----- */
       const savedLbl = h('span', { class: 'small muted mono' });
       const fileInput = h('input', { type: 'file', accept: 'audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.mp4,.mov,.webm', id: 'tr-file', hidden: true });
-      fileInput.addEventListener('change', () => { const f = fileInput.files && fileInput.files[0]; if (f) loadFile(f, P.setup); fileInput.value = ''; });
+      // the picker either loads a new song or gives the open (or missing) song its audio
+      let pickNew = false;
+      const pickFile = asNew => { pickNew = !!asNew; fileInput.click(); };
+      fileInput.addEventListener('change', () => { const f = fileInput.files && fileInput.files[0]; if (f) { if (pickNew) leaveSong(); loadFile(f, pickNew ? null : P.setup); } fileInput.value = ''; });
       root.append(fileInput);
+
+      /* ----- the songs loaded before: their setups sync, their audio stays on the device it was loaded on ----- */
+      const clock = t => { t = Math.max(0, +t || 0); const m = Math.floor(t / 60), sec = Math.floor(t - m * 60); return m + ':' + (sec < 10 ? '0' : '') + sec; };
+      function songMeta(sg) {
+        const nSec = sg.sections ? sg.sections.length : 0;
+        return [clock(sg.duration), nSec ? nSec + (nSec === 1 ? ' section' : ' sections') : '',
+          sg.speed && sg.speed !== 1 ? Math.round(sg.speed * 100) + '% speed' : '', sg.bpm ? Math.round(sg.bpm) + ' bpm' : '',
+          sg.lastOpened ? 'opened ' + new Date(sg.lastOpened).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ');
+      }
+      function songList(onDone) {
+        const curId = P.setup && P.buffer ? P.setup.id : null;
+        const list = h('div', { class: 'tr-songs' });
+        const songs = E.listSongs();
+        if (!songs.length) list.append(h('p', { class: 'small muted', text: 'No songs yet. A song you load stays here, with its loops, sections and speed, so you can come back to it.' }));
+        songs.forEach(sg => {
+          const cur = sg.id === curId;
+          const where = h('span', { class: 'tr-song-where small muted' });
+          const row = h('div', { class: 'tr-song' + (cur ? ' on' : '') });
+          const openB = h('button', { class: 'tr-song-open', 'aria-current': cur ? 'true' : null, onclick: () => { if (onDone) onDone(); if (!cur) openSong(sg.id); } },
+            h('span', { class: 'tr-song-title', text: sg.title || 'Untitled' }),
+            h('span', { class: 'tr-song-meta small muted', text: (cur ? 'Open now · ' : '') + songMeta(sg) }), where);
+          row.append(openB);
+          if (!cur) {
+            IDB.has(sg.id).then(ok => { if (!ok) where.textContent = 'Audio not on this device: choose the file again to open it'; });
+            row.append(h('button', { class: 'btn small ghost', 'aria-label': 'Delete ' + (sg.title || 'song'), onclick: () => {
+              if (row.querySelector('.confirm')) return;
+              const c = h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + (sg.title || 'Untitled') + '" and its loops, sections and notes?' }),
+                h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'),
+                  h('button', { class: 'btn small', style: { borderColor: 'var(--bad)', color: 'var(--bad)' }, onclick: () => {
+                    E.deleteSong(sg.id); IDB.del(sg.id); row.remove(); toast('Song deleted');
+                    if (!list.querySelector('.tr-song')) list.append(h('p', { class: 'small muted', text: 'No songs left.' }));
+                  } }, 'Delete')));
+              row.append(c);
+            } }, 'Delete'));
+          }
+          list.append(row);
+        });
+        return list;
+      }
+      let songSheet = null;
+      function showSongs() {
+        if (songSheet) { songSheet.close(); return; }
+        const close = () => { back.remove(); songSheet = null; };
+        const closeBtn = h('button', { class: 'btn small ghost', 'aria-label': 'Close', onclick: close }, '✕');
+        const back = h('div', { class: 'sheet-back tr-songs-back', 'data-back-close': '', onclick: e => { if (e.target === back) close(); } },
+          h('div', { class: 'sheet tr-songs-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Your songs' },
+            h('div', { class: 'spread' }, h('h3', { text: 'Your songs' }), closeBtn),
+            h('p', { class: 'small muted', text: 'Tap one to switch to it. Each keeps its loops, sections, speed and notes.' }),
+            songList(close),
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { close(); pickFile(true); } }, '＋ Load another song'))));
+        back.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
+        document.body.append(back);
+        songSheet = { close };
+        closeBtn.focus({ preventScroll: true });
+      }
+      // let go of the open song (saved first) before another takes its place
+      function leaveSong() {
+        if (P.setup) persist(true);
+        clearTimeout(saveTimer);
+        stop();
+        if (P.full) setFull(false);
+        P.anToken++;
+        if (vid) { vid.pause(); vid = null; }
+        if (P.videoUrl) { URL.revokeObjectURL(P.videoUrl); P.videoUrl = null; }
+        dropJobs();
+        P.buffer = P.mono = P.peaks = P.ds = P.file = null; P.est = null; P.pausePos = 0;
+        P.setup = null;
+      }
+      async function openSong(id) {
+        const st = E.getSong(id);
+        if (!st) { toast('That song is no longer here'); return; }
+        leaveSong();
+        const tok = ++openTok;
+        const rec = await IDB.get(st.id);
+        if (!P.alive || tok !== openTok) return;
+        if (rec && rec.blob) { const f = rec.blob instanceof File ? rec.blob : new File([rec.blob], rec.name || st.fileName || 'audio', { type: rec.type || '' }); loadFile(f, st); }
+        else { P.setup = st; loaderCard(st); }
+      }
+      let openTok = 0;
 
       function loaderCard(missing) {
         root.querySelectorAll('.tr-ui').forEach(n => n.remove());
+        setSongSource(null);
+        document.body.classList.remove('tr-deck-on'); document.body.style.removeProperty('--tr-deck');
         const c = h('div', { class: 'card tr-ui' });
         if (missing) {
           c.append(h('h2', { text: missing.title }),
@@ -576,8 +661,12 @@ export default function transcribe(UI) {
             h('p', { text: 'Pick an audio or video file from this device: MP3, M4A, WAV, AAC, FLAC, MP4, MOV or WebM. For video, the app uses the soundtrack and shows the picture in sync when it can.' }),
             h('p', { class: 'small muted', text: 'The app can\'t download from YouTube or other websites. Use a file you have, and paste the YouTube link into the song\'s reference field so it\'s one tap away.' }));
         }
-        c.append(h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => fileInput.click() }, missing ? 'Choose the file' : 'Choose a file')));
+        c.append(h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => pickFile(!missing) }, missing ? 'Choose the file' : 'Choose a file'),
+          missing ? h('button', { class: 'btn ghost', onclick: () => pickFile(true) }, 'Load another song') : null));
         root.append(c);
+        const others = E.listSongs().filter(sg => !missing || sg.id !== missing.id);
+        if (others.length) root.append(h('div', { class: 'card tr-ui' }, h('h2', { text: 'Your songs' }),
+          h('p', { class: 'small muted', text: 'Songs you have loaded, with their loops, sections and speed. Tap one to open it.' }), songList(null)));
       }
       async function loadFile(file, existingSetup) {
         stop();
@@ -629,7 +718,7 @@ export default function transcribe(UI) {
           status.remove();
           const c = h('div', { class: 'card tr-ui' }, h('h2', { text: 'Couldn\'t read that file' }),
             h('p', { text: 'The browser could not decode the audio in "' + file.name + '". Try an MP3, M4A or WAV export of it, or a video in MP4 (AAC audio).' }),
-            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => fileInput.click() }, 'Choose another file')));
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => pickFile(!existingSetup) }, 'Choose another file')));
           root.append(c);
         }
       }
@@ -919,7 +1008,8 @@ export default function transcribe(UI) {
         statusBar = bar(0, 'brass'); statusBar.hidden = true;
         repsLbl = h('span', { class: 'small muted mono', text: '' });
         timesEl = h('div', { class: 'spread tr-times' }, timeLbl, loopLbl);
-        player.append(h('div', { class: 'tr-head' }, titleH, nameItBtn, fsExit), ...(vid ? [vid] : []), h('div', { class: 'wave-wrap' }, canvas), ovCanvas, timesEl, wsBar, zoomRow,
+        const songsBtn = h('button', { class: 'btn small ghost tr-songs-btn', 'aria-label': 'Your songs: switch or load another', title: 'Your songs (O)', onclick: showSongs }, '☰', h('span', { class: 'tr-songs-l', text: ' Songs' }));
+        player.append(h('div', { class: 'tr-head' }, titleH, songsBtn, nameItBtn, fsExit), ...(vid ? [vid] : []), h('div', { class: 'wave-wrap' }, canvas), ovCanvas, timesEl, wsBar, zoomRow,
           h('div', { class: 'row tr-looprow' }, toA(), setA(), setB(), back(), fwd(), clearL()),
           h('div', { class: 'row tr-nudges' }, nudge('a', -0.05), nudge('a', 0.05), nudge('b', -0.05), nudge('b', 0.05)),
           wsJump, wsHide, statusEl, statusBar, repsLbl,
@@ -1107,7 +1197,7 @@ export default function transcribe(UI) {
           h('label', { class: 'stack', for: 'tr-title' }, h('span', { class: 'eyebrow', text: 'Song title' }), titleIn),
           h('label', { class: 'stack', for: 'tr-link' }, h('span', { class: 'eyebrow', text: 'Reference link' }), linkIn), linkA,
           h('div', { class: 'spread' }, h('span', { class: 'small muted mono', text: st.fileName + ' · ' + fmt(P.dur) + (P.buffer.numberOfChannels > 1 ? ' · stereo' : ' · mono') }), savedLbl),
-          h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => fileInput.click() }, 'Replace audio file'))));
+          h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => pickFile(false) }, 'Replace audio file'))));
 
         buildJump();
         setupCanvas();
@@ -1569,10 +1659,10 @@ export default function transcribe(UI) {
         drawStatic();
         placeDeck();
       }
+      let resizeOn = false; // one listener however many songs are opened
       function setupCanvas() {
         sizeCanvas();
-        window.addEventListener('resize', sizeCanvas);
-        cleanups.push(() => window.removeEventListener('resize', sizeCanvas));
+        if (!resizeOn) { resizeOn = true; window.addEventListener('resize', sizeCanvas); cleanups.push(() => window.removeEventListener('resize', sizeCanvas)); }
         if ('ResizeObserver' in window) {
           const ro = new ResizeObserver(() => { const r = canvas.getBoundingClientRect(); if (Math.round(r.width * (window.devicePixelRatio || 1)) !== canvas.width) sizeCanvas(); });
           ro.observe(canvas.parentElement); cleanups.push(() => ro.disconnect());
@@ -1856,6 +1946,7 @@ export default function transcribe(UI) {
             toggleHidden('Note'); toast(hiddenPanes().has('Note') ? 'Note at the playhead hidden in full screen' : 'Note at the playhead shown');
           } },
           { on: ['h'], keys: ['H'], label: 'Choose the panels to hide (full screen)', when: () => P.full, run: () => showHide(wsHide.hidden) },
+          { on: ['o'], keys: ['O'], label: 'Your songs: switch to another or load one', run: () => showSongs() },
           { on: ['?'], keys: ['?'], label: 'This list', run: () => showKeys() },
           { keys: ['Esc'], label: 'Leave full screen' }]]];
       let keySheet = null;
@@ -1939,12 +2030,8 @@ export default function transcribe(UI) {
         const p = ctx.params || {};
         if (p.file) { loadFile(p.file, null); return; }
         if (p.song) {
-          const st = E.getSong(p.song);
-          if (!st) { loaderCard(null); return; }
-          const rec = await IDB.get(st.id);
-          if (!P.alive) return;
-          if (rec && rec.blob) { const f = rec.blob instanceof File ? rec.blob : new File([rec.blob], rec.name || st.fileName || 'audio', { type: rec.type || '' }); loadFile(f, st); }
-          else { P.setup = st; loaderCard(st); }
+          if (!E.getSong(p.song)) { loaderCard(null); return; }
+          openSong(p.song);
           return;
         }
         loaderCard(null);
@@ -1952,6 +2039,7 @@ export default function transcribe(UI) {
 
       return () => {
         P.alive = false; P.anToken++;
+        if (songSheet) songSheet.close();
         setSongSource(null);
         persist(true);
         clearTimeout(saveTimer);
