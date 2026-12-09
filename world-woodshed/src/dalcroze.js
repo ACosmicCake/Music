@@ -6,7 +6,7 @@
      { beats, tempo: [mul at the bar's start, at its end] (times the chosen bpm, a glide across the bar),
        hold: { beat: factor } (a beat held longer, as at a phrase's end), click: [{ pos, hi }], click sounds,
        part: [pos] (your notes: the right hand with two hands), left: [pos] | null (the left hand's, or null),
-       guide: [pos] (notes the app plays with you, on the clave), extra: [{ pos, voice, vel }] (the music around you),
+       guide: [pos] (notes the app plays with you, on the clave), app: [pos] (the app's own line to draw, when not the guide), extra: [{ pos, voice, vel }] (the music around you),
        cue: { at, text, sound } | null (a sign on beat `at`: rung and shown), sw: [pos] (where a change starts,
        for "switches caught"), hands: { l, r } (what each pad plays now, when it changes), label }
    Positions are in beats from the bar's start. */
@@ -202,6 +202,71 @@ function metre(cfg) {
   };
 }
 
+/* ---------- Keep it going: the click drops out for a few beats at a time; keep every beat and land when it comes back ---------- */
+function gaps(cfg) {
+  return run => {
+    const r = rng(run * 1201 + cfg.seed);
+    let gapFrom = 6, gapTo = 6, n = 0, was = false;
+    const silent = B => {
+      while (B >= gapTo) {
+        const len = Math.min(cfg.max, 1 + Math.floor(r() * (2 + n / 2)));
+        gapFrom = gapTo + 4 + Math.floor(r() * 5); gapTo = gapFrom + len; n++;
+      }
+      return B >= gapFrom && B < gapTo;
+    };
+    return memo(k => {
+      const click = [], sw = [];
+      let quiet = 0;
+      for (let j = 0; j < 4; j++) {
+        const B = k * 4 + j;
+        if (silent(B)) { quiet++; was = true; continue; }
+        click.push({ pos: j, hi: j === 0 });
+        if (was) sw.push(j);
+        was = false;
+      }
+      return { beats: 4, tempo: [1, 1], click, part: beatsOf(4), left: null, guide: [], extra: [], cue: null, sw,
+        label: quiet ? 'The click is gone: keep every beat going' : 'Tap every beat' };
+    });
+  };
+}
+
+/* ---------- Fill the gaps: the app plays a rhythm; you play every note of the grid it leaves out (complementary rhythm) ---------- */
+function fill(cfg) {
+  return run => {
+    const r = rng(run * 7717 + cfg.seed), R = [];
+    const grid = range(4 * cfg.per, i => i / cfg.per);
+    const rh = c => {
+      while (R.length <= c) {
+        let a;
+        do a = grid.filter((x, i) => i === 0 || r() < cfg.dens); while (a.length < cfg.min || a.length > grid.length - cfg.min || (R.length && a.join() === R[R.length - 1].join()));
+        R.push(a);
+      }
+      return R[c];
+    };
+    return memo(k => {
+      const c = Math.floor(k / cfg.every), app = rh(c), mine = grid.filter(x => !app.includes(x));
+      const first = k === 0, fresh = k % cfg.every === 0 && k > 0;
+      return { beats: 4, tempo: [1, 1], click: plainClick(4, true), part: first ? [] : mine, left: null, guide: k === 1 ? mine.slice() : [], app,
+        extra: app.map(pos => ({ pos, voice: 'clave', vel: 0.7 })), cue: k % cfg.every === cfg.every - 1 ? { at: 3, text: 'A new rhythm next bar', sound: null } : null,
+        sw: fresh ? [0] : [], label: first ? 'Listen… then play every ' + cfg.unit + ' it leaves out' : 'Play only where the app is silent' };
+    });
+  };
+}
+
+/* ---------- Your bar against the band's: the band counts 4, you count n (polymetre); tap the 1 of your own bar ---------- */
+function polymetre(cfg) {
+  return () => {
+    const cyc = cfg.n;  // bars of 4 before both 1s meet again
+    return memo(k => {
+      const part = [];
+      for (let j = 0; j < 4; j++) if ((k * 4 + j) % cfg.n === 0) part.push(j);
+      const guided = Math.floor(k / cyc) % 2 === 0 && k < cyc * 4 || k < cyc;
+      return { beats: 4, tempo: [1, 1], click: plainClick(4, true), part, left: [0], guide: guided ? part.slice() : [], extra: [], cue: null, sw: k % cyc === 0 && k ? [0] : [],
+        label: (guided ? 'With you: ' : 'On your own: ') + 'your bar is ' + cfg.n + ' beats against the band’s 4, together again every ' + cyc + ' bars' };
+    });
+  };
+}
+
 /* ---------- The exercises ---------- */
 export const DALCROZE = [
   { id: 'dz-hop1', tier: 1, name: 'Hop! Quarters ↔ eighths', bpm: [60, 110], make: hop({ seed: 11, first: 8, guideBars: 2, gap: r => 8 + 4 * Math.floor(r() * 2), next: (r, mode) => ({ mode: mode === 'q' ? 'e' : 'q' }) }),
@@ -231,10 +296,21 @@ export const DALCROZE = [
   { id: 'dz-metre1', tier: 2, name: 'Metre on a sign: 2, 3 and 4', bpm: [60, 120], hands: 'may', handLabels: { l: 'every beat', r: 'the 1' }, make: metre({ seed: 31, metres: [2, 3, 4], every: r => 2 + Math.floor(r() * 2), guideNew: true }),
     desc: 'The click is even, with no accent. Tap only the 1 of every bar while the bar changes length: the bell on the last beat says the next metre. With two hands, the left taps every beat, as a conductor’s beat.' },
   { id: 'dz-metre2', tier: 4, name: 'Odd metres on a sign: 2 to 7', bpm: [60, 120], hands: 'may', handLabels: { l: 'every beat', r: 'the 1' }, make: metre({ seed: 41, metres: [2, 3, 4, 5, 6, 7], every: r => 1 + Math.floor(r() * 3), guideNew: false }),
-    desc: 'Bars of 2 to 7 beats, changing every one to three bars, an even click and no help on the new 1. Count, and land every 1.' }
+    desc: 'Bars of 2 to 7 beats, changing every one to three bars, an even click and no help on the new 1. Count, and land every 1.' },
+  { id: 'dz-gaps', tier: 2, name: 'Keep it going: the click drops out', bpm: [60, 110], make: gaps({ seed: 43, max: 6 }),
+    desc: 'Tap every beat. Without warning the click goes quiet for one beat, then longer stretches up to six. Keep the beat inside you and land right on the click when it comes back.' },
+  { id: 'dz-fill8', tier: 3, name: 'Fill the gaps: eighths', bpm: [55, 100], make: fill({ seed: 47, per: 2, dens: 0.5, min: 3, every: 4, unit: 'eighth' }),
+    desc: 'The app plays a rhythm on the eighths; you play exactly the eighths it leaves out, so together you make a steady stream. A new rhythm every four bars (complementary rhythm).' },
+  { id: 'dz-fill16', tier: 4, name: 'Fill the gaps: sixteenths', bpm: [50, 85], make: fill({ seed: 53, per: 4, dens: 0.5, min: 6, every: 4, unit: 'sixteenth' }),
+    desc: 'The same on sixteenths: the app’s rhythm and yours fit together like two hands of one drummer. A new rhythm every four bars.' },
+  { id: 'dz-poly3', tier: 3, name: 'Your bar of 3 against the band’s 4', bpm: [60, 110], hands: 'may', handLabels: { l: 'the band’s 1', r: 'your 1' }, make: polymetre({ n: 3 }),
+    desc: 'The band counts 1 2 3 4; you count 1 2 3 over the same beats and tap only your 1. The two 1s meet again every three bars (polymetre). With two hands, the left also taps the band’s 1.' },
+  { id: 'dz-poly5', tier: 4, name: 'Your bar of 5 against the band’s 4', bpm: [60, 110], hands: 'may', handLabels: { l: 'the band’s 1', r: 'your 1' }, make: polymetre({ n: 5 }),
+    desc: 'You count in 5 across the band’s 4 and tap only your 1; you meet on the band’s 1 every five bars. With two hands, the left also taps the band’s 1.' }
 ].map(x => Object.assign({ cat: 'dalcroze', dz: true, beats: 4, plan: [false], testBars: 12 }, x));
 DALCROZE.forEach(x => {
-  if (/canon|slow|fast/.test(x.id)) x.testBars = 9;
+  if (/canon|slow|fast|poly3|fill/.test(x.id)) x.testBars = 9;
+  if (x.id === 'dz-poly5') x.testBars = 10;
   if (x.id === 'dz-pickup') x.testBars = 8;
 });
 

@@ -34,7 +34,7 @@ function Timeline() {
       if (bar.cue) marks.append(s('rect', { class: 'dz-cue', x: x(bar.cue.at) - 5, y: 2, width: 10, height: 10, rx: 2, transform: `rotate(45 ${x(bar.cue.at)} 7)` }));
       // the app's own line, on top, when it is not yours (a canon, a rhythm to hear before you play it)
       const near = (a, p) => a.some(q => Math.abs(q - p) < 1e-6);
-      const own = bar.guide.filter(p => !near(bar.part, p));
+      const own = (bar.app || bar.guide).filter(p => !near(bar.part, p));
       if (own.length) own.forEach(p => marks.append(s('circle', { class: 'dz-app', cx: x(p), cy: 25, r: 4.5 })));
       if (!o.hide) bar.part.forEach(p => marks.append(s('circle', { class: 'gnote' + (near(bar.guide, p) ? '' : ' silent'), cx: x(p), cy: two ? 40 : 48, r: two ? 6 : 7 })));
       if (two && bar.left && !o.hide) bar.left.forEach(p => marks.append(s('circle', { class: 'gnote l' + (near(bar.guide, p) ? '' : ' silent'), cx: x(p), cy: 60, r: 6 })));

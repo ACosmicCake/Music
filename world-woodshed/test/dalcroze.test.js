@@ -129,3 +129,41 @@ describe('Dalcroze timing', () => {
     expect(switchesCaught([{ e: e(2, 0, true), d: 0.01 }, { e: e(2, 0, true), d: 0 }, { e: e(5, 1, true), d: 0 }, { e: e(5, 1, true), d: null }, { e: e(5, 2, false), d: null }])).toEqual({ caught: 1, of: 2 });
   });
 });
+
+describe('more Dalcroze exercises', () => {
+  it('Keep it going drops the click, never your beat, and marks the landing', () => {
+    const bar = DALCROZE.find(x => x.id === 'dz-gaps').make(4);
+    let quiet = 0, landings = 0;
+    for (let k = 0; k < 40; k++) {
+      const b = bar(k);
+      expect(b.part).toEqual([0, 1, 2, 3]);
+      quiet += 4 - b.click.length;
+      b.sw.forEach(j => { expect(b.click.map(c => c.pos)).toContain(j); landings++; });
+    }
+    expect(quiet).toBeGreaterThan(10); expect(landings).toBeGreaterThan(5);
+    expect(bar(0).click.length).toBe(4);
+  });
+
+  it('Fill the gaps: yours and the app’s make the whole grid, never overlapping', () => {
+    [['dz-fill8', 2], ['dz-fill16', 4]].forEach(([id, per]) => {
+      const bar = DALCROZE.find(x => x.id === id).make(9);
+      expect(bar(0).part).toEqual([]);
+      for (let k = 1; k < 20; k++) {
+        const b = bar(k), all = b.part.concat(b.app).sort((x, y) => x - y);
+        expect(all).toEqual([...Array(4 * per).keys()].map(i => i / per));
+        expect(b.part.length).toBeGreaterThan(1); expect(b.app[0]).toBe(0);
+        expect(b.extra.map(e => e.pos)).toEqual(b.app);
+      }
+    });
+  });
+
+  it('Your bar against the band’s taps every n beats across the bar lines', () => {
+    [3, 5].forEach(n => {
+      const bar = DALCROZE.find(x => x.id === 'dz-poly' + n).make(1), ones = [];
+      for (let k = 0; k < n * 2; k++) bar(k).part.forEach(j => ones.push(k * 4 + j));
+      expect(ones).toEqual([...Array(Math.ceil(8 * n / n)).keys()].map(i => i * n).filter(b => b < n * 8));
+      expect(bar(n).part).toContain(0);
+      expect(bar(n).sw).toEqual([0]);
+    });
+  });
+});
