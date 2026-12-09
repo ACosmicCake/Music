@@ -1,5 +1,5 @@
-/* World Woodshed — Rhythm gym exercises: tuplets, polyrhythms, the 16th-note grid, displaced clicks, echo.
-   Each exercise gives, per bar, where the player's notes fall (in beats from the bar start), what the click
+/* World Woodshed — Rhythm gym exercises: tuplets, polyrhythms, the 16th-note grid, displaced clicks, echo, Dalcroze.
+   Each exercise (but the Dalcroze ones, which make their own bars) gives, per bar, where the player's notes fall (in beats from the bar start), what the click
    plays, and which bars are guided (the app plays the part) or silent. No imports: the engine reads it too. */
 const SYL = { 1: ['ta'], 2: ['ta', 'ka'], 3: ['ta', 'ki', 'ta'], 4: ['ta', 'ka', 'di', 'mi'], 5: ['ta', 'di', 'ki', 'na', 'tom'], 6: ['ta', 'ka', 'di', 'mi', 'ta', 'ka'], 7: ['ta', 'ki', 'ta', 'ta', 'ka', 'di', 'mi'] };
 const NAME = { 1: 'quarters', 2: 'eighths', 3: 'triplets', 4: 'sixteenths', 5: 'quintuplets', 6: 'sextuplets', 7: 'septuplets' };
@@ -7,6 +7,8 @@ const perBeat = (n, beats) => { const o = []; for (let b = 0; b < beats; b++) fo
 const overSpan = (n, span, beats) => { const o = []; for (let b0 = 0; b0 < beats; b0 += span) for (let k = 0; k < n; k++) o.push(b0 + k * span / n); return o; };
 export const beatsClick = beats => Array.from({ length: beats }, (_, b) => ({ pos: b, hi: b === 0 }));
 const sixteenths = (idx, beats = 4) => idx.filter(i => i < beats * 4).map(i => i / 4);
+
+import { DALCROZE } from '../dalcroze.js';
 
 export const GYM = [];
 const add = (cat, x) => GYM.push(Object.assign({ cat, beats: 4, bpm: [50, 100], plan: [true, true, false, false] }, x));
@@ -144,6 +146,9 @@ export function handsOf(ex) {
   if (!ex || (ex.cat !== 'poly' && ex.cat !== 'tuplets')) return null;
   return { left: perBeat(1, ex.beats), l: 'the beat', r: ex.poly ? ex.poly[0] + ' against ' + ex.poly[1] : 'your part' };
 }
+// Dalcroze: react at once to music that changes (src/dalcroze.js; played by src/tools/dalcroze.js, beat by beat)
+GYM.push(...DALCROZE);
+
 export const gymItems = () => GYM.map(x => ({ id: x.id, label: x.name, tier: x.tier }));
-export const CATS = { tuplets: 'Subdivisions & tuplets', feel: 'Feel changes', poly: 'Polyrhythms', grid16: 'The 16th-note grid', displace: 'Displaced click', echo: 'Echo' };
+export const CATS = { tuplets: 'Subdivisions & tuplets', feel: 'Feel changes', poly: 'Polyrhythms', grid16: 'The 16th-note grid', displace: 'Displaced click', echo: 'Echo', dalcroze: 'Dalcroze: react to the music' };
 

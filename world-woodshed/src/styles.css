@@ -841,6 +841,8 @@ html.compact .td-pad { min-height: 96px; font-size: 0.9rem; }
 .gym-tl .gnote.l.silent { fill: none; }
 .gym-tl .gym-head { stroke: var(--patina); stroke-width: 2; opacity: 0.7; }
 .gym-label { font-size: 1.15rem; }
+.gym-tl .dz-app { fill: var(--muted); opacity: 0.8; }
+.gym-tl .dz-cue { fill: var(--brass); }
 .gym-label.cue { color: var(--brass); }
 .gym-build { gap: 6px; margin: 4px 0 8px; }
 .gym-row { align-items: center; gap: 6px; flex-wrap: wrap; }
