@@ -83,10 +83,41 @@ describe('Dalcroze exercises', () => {
 
   it('Walk and clap swaps the hands after the sign', () => {
     const bar = DALCROZE.find(x => x.id === 'dz-hands').make(6);
-    for (let k = 1; k < 20; k++) {
+    let swaps = 0;
+    for (let k = 1; k < 30; k++) {
       const a = bar(k - 1), b = bar(k);
-      if (a.cue) { expect(b.part).toEqual(a.left); expect(b.left).toEqual(a.part); } else expect(b.part).toEqual(a.part);
+      const rhythmHand = x => (x.hands.r === 'the rhythm' ? 'r' : 'l');
+      if (a.cue && a.cue.sound) { expect(rhythmHand(b)).not.toBe(rhythmHand(a)); swaps++; } else expect(rhythmHand(b)).toBe(rhythmHand(a));
     }
+    expect(swaps).toBeGreaterThan(5);
+  });
+
+  it('Walk and clap plays each new rhythm first, then you play it back, every n bars or on request', () => {
+    const ex = DALCROZE.find(x => x.id === 'dz-hands');
+    const rh = b => (b.hands.r === 'the rhythm' ? b.part : b.left), beat = b => (b.hands.r === 'the rhythm' ? b.left : b.part);
+    [2, 4, 8].forEach(every => {
+      const bar = ex.make(3, { every });
+      const listens = [];
+      for (let k = 0; k < 40; k++) {
+        const b = bar(k);
+        expect(beat(b)).toEqual([0, 1, 2, 3]);
+        if (b.app) { listens.push(k); expect(rh(b)).toEqual([]); expect(b.extra.map(e => e.pos)).toEqual(b.app); }
+        else { expect(rh(b)).toEqual(b.rhythm); expect(b.extra).toEqual([]); }
+      }
+      expect(listens).toEqual([...Array(listens.length).keys()].map(i => i * (every + 1)));
+      // a listening bar's rhythm is the one played back in the bars after it, and each new one differs
+      listens.forEach((k, i) => { expect(rh(bar(k + 1))).toEqual(bar(k).app); if (i) expect(bar(k).app).not.toEqual(bar(listens[i - 1]).app); });
+    });
+    // never: one rhythm all run
+    const one = ex.make(3, { every: 0 });
+    for (let k = 1; k < 30; k++) { expect(one(k).app).toBe(null); expect(one(k).rhythm).toEqual(one(0).rhythm); }
+    // asked for: the next bar made listens again, or brings a new one
+    const ctl = {}, asked = ex.make(5, { every: 0, ctl });
+    for (let k = 0; k < 5; k++) asked(k);
+    ctl.again = true;
+    expect(asked(5).app).toEqual(asked(0).rhythm); expect(asked(6).app).toBe(null); expect(ctl.again).toBe(false);
+    ctl.fresh = true;
+    expect(asked(7).app).not.toEqual(asked(0).rhythm); expect(asked(8).rhythm).toEqual(asked(7).app);
   });
 });
 
