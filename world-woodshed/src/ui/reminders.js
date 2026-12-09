@@ -1,6 +1,6 @@
 /* World Woodshed — the reminders in the top bar (rules in src/reminders.js), at Pan's request: a line under the
    top bar saying to sing what you play, and every few minutes (2 to 60, Pan's choice) a nudge to sit up straight,
-   on every page. The button beside the tuner opens the switches and the rate. Time counts only while the app is
+   on every page; the nudge is a big card over the page. The button beside the tuner opens the switches and the rate. Time counts only while the app is
    on screen. */
 import { h, s } from './core.js';
 import E from '../engine.js';
@@ -19,6 +19,25 @@ function paint(show) {
   line.textContent = show === 'posture' ? POSTURE : SING;
   line.classList.toggle('posture', show === 'posture');
   document.body.classList.toggle('remind-on', !!show);
+  big(show === 'posture');
+}
+
+/* the posture nudge, big and hard to miss (Pan asked for it "big and semi intrusive"): a card over the page that
+   leaves the page working under it and the sound playing, gone at a tap or after SHOW_SECS */
+let bigEl = null;
+function big(on) {
+  if (!on) { if (bigEl) { bigEl.remove(); bigEl = null; } return; }
+  if (bigEl) return;
+  const done = () => { count = { sec: 0, left: 0 }; paint(get().sing ? 'sing' : null); };
+  const sing = get().sing;
+  bigEl = h('div', { class: 'remind-big', role: 'status', 'aria-live': 'assertive' },
+    h('div', { class: 'card remind-card' },
+      h('div', { class: 'remind-emoji', 'aria-hidden': 'true', text: '🧍' }),
+      h('h2', { text: 'Straight back' }),
+      h('p', { class: 'remind-sub', text: 'Sit tall, shoulders down, feet flat, breathe out.' }),
+      ...(sing ? [h('p', { class: 'remind-sing', text: '🎤 And sing what you hear before you play it.' })] : []),
+      h('button', { class: 'btn primary remind-ok', onclick: done }, '✓ I’m sitting straight')));
+  document.body.append(bigEl);
 }
 
 function closePop() {
@@ -82,5 +101,8 @@ export function bootReminders() {
   }, 1000);
   E.onChange(refresh);
   document.addEventListener('click', ev => { if (pop && !pop.contains(ev.target) && ev.target !== btn && document.body.contains(ev.target)) closePop(); });
-  document.addEventListener('keydown', ev => { if (pop && ev.key === 'Escape') { ev.stopPropagation(); closePop(); btn.focus(); } }, true);
+  document.addEventListener('keydown', ev => {
+    if (pop && ev.key === 'Escape') { ev.stopPropagation(); closePop(); btn.focus(); }
+    else if (bigEl && ev.key === 'Escape') { ev.stopPropagation(); count = { sec: 0, left: 0 }; paint(get().sing ? 'sing' : null); }
+  }, true);
 }
