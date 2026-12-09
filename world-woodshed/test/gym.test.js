@@ -5,7 +5,7 @@ import * as GYM_HANDS from '../src/content/gym.js';
 describe('rhythm gym', () => {
   it('has unique ids and patterns inside the bar', () => {
     expect(new Set(GYM.map(x => x.id)).size).toBe(GYM.length);
-    for (const ex of GYM) for (let bar = 0; bar < 24; bar++) {
+    for (const ex of GYM.filter(x => !x.dz)) for (let bar = 0; bar < 24; bar++) {
       const p = ex.pattern(bar, 7, { seg: 2 });
       expect(p.length).toBeGreaterThan(0);
       p.forEach(x => { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThan(ex.beats); });

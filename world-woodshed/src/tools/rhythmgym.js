@@ -3,6 +3,7 @@ import E from '../engine.js';
 import { h, s, tool, hooks, pickFor, openTool, TOOLS } from '../ui/core.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset, feel16On } from './rhythm.js';
 import { withStar, favStar } from '../ui/favs.js';
+import { dalcrozeView } from './dalcroze.js';
 import { GYM, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf } from '../content/gym.js';
 
 /* ======================================================
@@ -73,7 +74,7 @@ function TwoPads(onTap, labels) {
   };
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   document.addEventListener('keydown', key);
-  return { el: h('div', { class: 'stack' }, h('div', { class: 'td-pads' }, pads.l, pads.r), h('p', { class: 'small muted', text: 'Left thumb on the left pad, right thumb on the right. On a keyboard: F and J, or ← and →.' })),
+  return { pads, el: h('div', { class: 'stack' }, h('div', { class: 'td-pads' }, pads.l, pads.r), h('p', { class: 'small muted', text: 'Left thumb on the left pad, right thumb on the right. On a keyboard: F and J, or ← and →.' })),
     cleanup: () => document.removeEventListener('keydown', key) };
 }
 
@@ -87,7 +88,7 @@ function gameBtn(ex, ctx) {
 
 tool('gym', {
   tab: 'rhythm', skill: 'tuplets', title: 'Rhythm gym', eyebrow: 'Rhythm · tuplets, polyrhythms, 16ths',
-  desc: 'Tuplets from triplets to septuplets, polyrhythms, every spot in the 16th grid, displaced clicks and echo. Guided bars alternate with silent ones, all over a felt 16th pulse.',
+  desc: 'Tuplets from triplets to septuplets, polyrhythms, every spot in the 16th grid, displaced clicks, echo and Dalcroze exercises that change under you. Guided bars alternate with silent ones, all over a felt 16th pulse.',
   render(body, ctx) {
     const holder = h('div', { class: 'section' }); body.append(holder);
     let stopFn = null;
@@ -105,6 +106,7 @@ tool('gym', {
     }
     function open(ex) {
       stop(); holder.innerHTML = '';
+      if (ex.dz) return dalcrozeView(holder, ex, ctx, { back: list, setStop: fn => { stopFn = fn; }, TwoPads });
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
       const card = h('div', { class: 'card' }); holder.append(card);

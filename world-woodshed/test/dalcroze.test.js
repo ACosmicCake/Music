@@ -1,0 +1,131 @@
+import { describe, it, expect } from 'vitest';
+import { DALCROZE, MODES, PICKUPS, Beats, beatDur, beatNotes, expectedOf, windowFor, switchesCaught } from '../src/dalcroze.js';
+import { GYM, CATS } from '../src/content/gym.js';
+
+const VOICES = ['low', 'mid', 'high', 'clave', 'bell', 'shaker', 'clap', 'chick', 'hat', 'ride', 'click', 'clickHi'];
+const sorted = a => a.every((x, i) => !i || x > a[i - 1] - 1e-9);
+
+describe('Dalcroze exercises', () => {
+  it('are in the Rhythm gym under their own heading, with unique ids', () => {
+    expect(CATS.dalcroze).toBeTruthy();
+    DALCROZE.forEach(x => { expect(GYM).toContain(x); expect(x.cat).toBe('dalcroze'); });
+    expect(new Set(GYM.map(x => x.id)).size).toBe(GYM.length);
+  });
+
+  it('make well-formed bars that stay the same once made', () => {
+    for (const ex of DALCROZE) for (const run of [0, 7, 999]) {
+      const bar = ex.make(run), again = ex.make(run);
+      let notes = 0;
+      for (let k = 0; k < 40; k++) {
+        const b = bar(k);
+        expect(b.beats).toBeGreaterThanOrEqual(2); expect(b.beats).toBeLessThanOrEqual(7);
+        expect(b.tempo[0]).toBeGreaterThan(0.6); expect(b.tempo[1]).toBeLessThan(1.4);
+        [b.part, b.guide, b.left || [], b.click.map(c => c.pos), (b.extra || []).map(e => e.pos)].forEach(line =>
+          line.forEach(p => { expect(p).toBeGreaterThanOrEqual(0); expect(p).toBeLessThan(b.beats); }));
+        expect(sorted(b.part)).toBe(true);
+        (b.extra || []).forEach(e => expect(VOICES).toContain(e.voice));
+        if (b.cue) { expect(b.cue.at).toBeLessThan(b.beats); expect(typeof b.cue.text).toBe('string'); if (b.cue.sound) expect(VOICES).toContain(b.cue.sound); }
+        expect(typeof b.label).toBe('string');
+        notes += b.part.length;
+        expect(again(k)).toEqual(b);
+      }
+      expect(notes).toBeGreaterThan(20);
+    }
+  });
+
+  it('Hop! changes on the beat after the sign, and catches every change', () => {
+    const ex = DALCROZE.find(x => x.id === 'dz-hop1'), bar = ex.make(3);
+    // the first change comes at bar 2 (beat 8): the sign rings on beat 4 of bar 1
+    expect(bar(1).cue.at).toBe(3);
+    expect(bar(0).part).toEqual([0, 1, 2, 3]);
+    expect(bar(2).part).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+    expect(bar(2).sw).toEqual([0]);
+    // a change anywhere in the bar: the sign is the beat before the switch
+    const hop3 = DALCROZE.find(x => x.id === 'dz-hop3').make(5);
+    let flat = [];
+    for (let k = 0; k < 30; k++) { const b = hop3(k); flat.push(b); }
+    flat.forEach((b, k) => { if (!b.cue) return; const B = k * 4 + b.cue.at + 1, nb = flat[Math.floor(B / 4)]; if (nb) expect(nb.sw).toContain(B % 4); });
+    expect(MODES.half.at(0)).toEqual([0]); expect(MODES.half.at(1)).toEqual([]);
+  });
+
+  it('Canon plays each bar one bar later', () => {
+    const bar = DALCROZE.find(x => x.id === 'dz-canon1').make(4);
+    expect(bar(0).part).toEqual([]);
+    for (let k = 1; k < 10; k++) expect(bar(k).part).toEqual(bar(k - 1).guide);
+  });
+
+  it('twice as slow doubles and twice as fast halves what you heard', () => {
+    const slow = DALCROZE.find(x => x.id === 'dz-slow').make(2), fast = DALCROZE.find(x => x.id === 'dz-fast').make(2);
+    const heard = slow(0).guide, mine = slow(1).part.concat(slow(2).part.map(x => x + 4));
+    expect(mine).toEqual(heard.map(x => x * 2));
+    const heard2 = fast(0).guide.concat(fast(1).guide.map(x => x + 4));
+    expect(fast(2).part).toEqual(heard2.map(x => x / 2));
+  });
+
+  it('pickups land on 1 of the next bar', () => {
+    PICKUPS.forEach(p => p.at.forEach(x => { expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(4); }));
+    const bar = DALCROZE.find(x => x.id === 'dz-pickup').make(1);
+    for (let k = 0; k < 10; k += 2) { expect(bar(k).part.length).toBeGreaterThan(0); expect(bar(k + 1).part).toEqual([0]); }
+  });
+
+  it('metre changes come after a sign on the last beat, and with two hands the left beats every beat', () => {
+    const bar = DALCROZE.find(x => x.id === 'dz-metre2').make(8);
+    let changes = 0;
+    for (let k = 1; k < 40; k++) {
+      const a = bar(k - 1), b = bar(k);
+      if (a.cue) { expect(a.cue.at).toBe(a.beats - 1); expect(b.beats).not.toBe(a.beats); changes++; }
+      else expect(b.beats).toBe(a.beats);
+      expect(b.left).toEqual([...Array(b.beats).keys()]);
+      expect(b.part).toEqual([0]);
+    }
+    expect(changes).toBeGreaterThan(8);
+  });
+
+  it('Walk and clap swaps the hands after the sign', () => {
+    const bar = DALCROZE.find(x => x.id === 'dz-hands').make(6);
+    for (let k = 1; k < 20; k++) {
+      const a = bar(k - 1), b = bar(k);
+      if (a.cue) { expect(b.part).toEqual(a.left); expect(b.left).toEqual(a.part); } else expect(b.part).toEqual(a.part);
+    }
+  });
+});
+
+describe('Dalcroze timing', () => {
+  it('Follow me glides the tempo and holds the last beat of a phrase', () => {
+    const bar = DALCROZE.find(x => x.id === 'dz-follow2').make(11);
+    let moved = false;
+    for (let k = 0; k < 24; k++) {
+      const b = bar(k);
+      if (Math.abs(b.tempo[1] - b.tempo[0]) > 0.02) moved = true;
+      if (k % 4 === 3) { expect(b.hold[3]).toBe(1.5); expect(b.tempo[1]).toBeLessThan(b.tempo[0]); }
+      if (k) expect(bar(k).tempo[0]).toBeGreaterThan(0.6);
+    }
+    expect(moved).toBe(true);
+    // a beat lasts 60/bpm at tempo 1, and its tempo is read at its middle
+    expect(beatDur({ beats: 4, tempo: [1, 1] }, 0, 120)).toBeCloseTo(0.5);
+    expect(beatDur({ beats: 4, tempo: [1, 2] }, 0, 60)).toBeCloseTo(60 / (60 * 1.125));
+    expect(beatDur({ beats: 4, tempo: [1, 1], hold: { 3: 1.5 } }, 3, 60)).toBeCloseTo(1.5);
+  });
+
+  it('lays out the count-in and every note in time', () => {
+    const ex = DALCROZE.find(x => x.id === 'dz-metre1'), bar = ex.make(2);
+    const B = Beats(bar, () => 120);
+    expect(B.beat(0).k).toBe(-1);
+    expect(B.beat(4).k).toBe(0);
+    expect(B.beat(4).t).toBeCloseTo(2);
+    expect(B.count(3)).toBe(4 + bar(0).beats + bar(1).beats + bar(2).beats);
+    const exp = expectedOf(bar, 120, 6);
+    expect(exp.length).toBe(6);
+    expect(exp[0].t).toBeCloseTo(2);
+    const two = expectedOf(bar, 120, 6, true);
+    expect(two.filter(e => e.hand === 'l').length).toBe(B.count(6) - 4);
+    expect(beatNotes(B.beat(0), true)).toEqual([]);
+    const w = windowFor(DALCROZE.find(x => x.id === 'dz-canon2').make(1), 90);
+    expect(w).toBeGreaterThanOrEqual(0.035); expect(w).toBeLessThanOrEqual(0.09);
+  });
+
+  it('counts a change caught only when its first beat is all on time', () => {
+    const e = (k, beat, sw) => ({ k, beat, hand: 'r', sw });
+    expect(switchesCaught([{ e: e(2, 0, true), d: 0.01 }, { e: e(2, 0, true), d: 0 }, { e: e(5, 1, true), d: 0 }, { e: e(5, 1, true), d: null }, { e: e(5, 2, false), d: null }])).toEqual({ caught: 1, of: 2 });
+  });
+});
