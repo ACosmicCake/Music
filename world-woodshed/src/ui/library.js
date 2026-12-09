@@ -121,9 +121,15 @@ PAGES.library = function () {
     toast('Added to your library');
     go('library');
   });
+  // the song open last in Transcribe on this device (src/tools/transcribe.js keeps it), one tap back to it
+  let lastId = null;
+  try { lastId = localStorage.getItem('ww-tr-last'); } catch (e) { /* ignore */ }
+  const lastSg = TOOLS.transcribe && lastId ? E.getSong(lastId) : null;
   view.append(cam, any, rec, h('div', { class: 'card' },
+    lastSg ? h('button', { class: 'btn brass lib-resume', onclick: () => openTool('transcribe', { params: { song: lastSg.id }, returnTab: 'library' }) },
+      '▶ Back to "' + (lastSg.title || 'Untitled') + '" in Transcribe') : null,
     h('div', { class: 'row lib-add' },
-      h('button', { class: 'btn brass', onclick: () => cam.click() }, 'Photograph a score'),
+      h('button', { class: lastSg ? 'btn' : 'btn brass', onclick: () => cam.click() }, 'Photograph a score'),
       h('button', { class: 'btn', onclick: () => any.click() }, 'Add score files'),
       TOOLS.transcribe ? h('button', { class: 'btn', onclick: () => rec.click() }, 'Transcribe a recording') : null,
       h('button', { class: 'btn', onclick: () => { songForm.hidden = false; tIn.focus(); } }, 'Add a song'),

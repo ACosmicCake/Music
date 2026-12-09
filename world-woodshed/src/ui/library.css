@@ -1,5 +1,6 @@
 /* The Library tab (src/ui/library.js): the list, an entry's pages and files, and the photo viewer */
 .lib-add .btn { flex: 1 1 auto; justify-content: center; }
+.lib-resume { width: 100%; justify-content: center; margin-bottom: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .lib-songform { border-top: 1px solid var(--line); padding-top: 12px; }
 .lib-filter { flex-wrap: wrap; }
 .lib-kind { display: flex; width: 100%; margin-top: 16px; }

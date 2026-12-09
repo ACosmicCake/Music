@@ -539,7 +539,8 @@ export default function transcribe(UI) {
         Object.assign(P.setup, {
           speed: P.speed, semis: P.semis, mode: P.mode, eq: Object.assign({}, P.eq),
           loop: { a: P.a, b: P.b, on: P.loopOn }, gap: P.gap, countIn: P.countIn, bpm: P.bpm, bpmSrc: P.bpmSrc,
-          grid: Object.assign({}, P.grid), trainer: Object.assign({}, P.trainer), duration: P.dur
+          grid: Object.assign({}, P.grid), trainer: Object.assign({}, P.trainer), duration: P.dur,
+          pos: Math.round(curPos() * 100) / 100, view: P.view ? P.view.map(v => Math.round(v * 100) / 100) : null
         });
       }
       function persist(now) {
@@ -556,6 +557,23 @@ export default function transcribe(UI) {
         P.bpmSrc = P.bpm ? (st.bpmSrc || 'tap') : null;
         P.grid = Object.assign({}, GRID0, st.grid || {});
         P.trainer = Object.assign({ on: false, start: 60, step: 5, every: 3, target: 100 }, st.trainer || {});
+        // where you were: the playhead (back to the start when it was at the very end) and the zoom
+        const pos = +st.pos || 0;
+        P.pausePos = pos > 0 && pos < P.dur - 0.5 ? pos : 0;
+        const v = st.view;
+        if (Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1]) && v[0] >= 0 && v[1] <= P.dur + 0.01 && v[1] - v[0] >= Math.min(P.dur, 0.1)) P.view = [v[0], Math.min(v[1], P.dur)];
+      }
+      /* The song open last on this device comes back when Transcribe opens with nothing asked for
+         (Pan's request). Kept per device, as the audio is. */
+      const LAST_KEY = 'ww-tr-last';
+      const rememberLast = id => { try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* ignore */ } };
+      async function lastSong() {
+        let id = null;
+        try { id = localStorage.getItem(LAST_KEY); } catch (e) { /* ignore */ }
+        if (id && E.getSong(id) && await IDB.has(id)) return id;
+        // none kept yet (or deleted): the most recently opened song whose audio is on this device
+        for (const sg of E.listSongs().slice(0, 12)) if (await IDB.has(sg.id)) return sg.id;
+        return null;
       }
 
       /* ----- loading ----- */
@@ -707,7 +725,9 @@ export default function transcribe(UI) {
           P.est = null; P.ds = null;
           Object.assign(P.setup, { fileName: file.name, fileSize: file.size, fileType: file.type, lastOpened: Date.now(), channels: buf.numberOfChannels });
           if (P.a !== null && (P.a >= P.dur || P.b > P.dur + 0.01)) { P.a = P.b = null; P.loopOn = false; }
+          if (P.loopOn && (P.pausePos < P.a || P.pausePos >= P.b)) P.pausePos = P.a;
           persist(true);
+          rememberLast(P.setup.id);
           if (file.size < 250 * 1024 * 1024) IDB.put(P.setup.id, { blob: file, name: file.name, type: file.type, size: file.size }).then(ok => { if (!ok) toast('This device would not store the audio. Reopening will ask for the file.'); });
           if (P.videoUrl) { URL.revokeObjectURL(P.videoUrl); P.videoUrl = null; }
           if ((file.type || '').startsWith('video/')) { try { P.videoUrl = URL.createObjectURL(file); } catch (e) { P.videoUrl = null; } }
@@ -821,7 +841,9 @@ export default function transcribe(UI) {
       function stop() {
         if (P.playing) P.pausePos = curPos();
         stopSource();
+        const was = P.wantPlay;
         P.wantPlay = false;
+        if (was) persist();
         setStatus('');
         if (vid) vid.pause();
         ctx.setActive(false);
@@ -966,6 +988,7 @@ export default function transcribe(UI) {
           vid.muted = true;
           vid.addEventListener('error', () => { if (vid) { vid.remove(); vid = null; } });
           vid.src = P.videoUrl;
+          if (P.pausePos > 0) { const at = P.pausePos; vid.addEventListener('loadedmetadata', () => { if (vid && !P.wantPlay) { try { vid.currentTime = at; } catch (e) { /* ignore */ } } }, { once: true }); }
         } else vid = null;
         canvas = h('canvas', { class: 'wave', 'aria-label': 'Waveform. Tap to move the playhead, drag to select a loop, pinch to zoom.' });
         wctx = canvas.getContext('2d');
@@ -1466,7 +1489,7 @@ export default function transcribe(UI) {
       function seek(t) {
         t = clamp(t, 0, P.dur);
         P.pausePos = t;
-        if (P.wantPlay) play(t); else { if (vid) vid.currentTime = t; refreshTransport(); prefetch(); }
+        if (P.wantPlay) play(t); else { if (vid) vid.currentTime = t; refreshTransport(); prefetch(); persist(); }
       }
       const MIN_SPAN = 0.1; // seconds across the waveform at the deepest zoom
       const minSpan = () => Math.min(P.dur, MIN_SPAN);
@@ -2034,6 +2057,9 @@ export default function transcribe(UI) {
           openSong(p.song);
           return;
         }
+        const last = await lastSong();
+        if (!P.alive) return;
+        if (last && !P.setup) { openSong(last); return; }
         loaderCard(null);
       })();
 
