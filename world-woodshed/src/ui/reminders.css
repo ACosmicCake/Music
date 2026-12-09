@@ -1,10 +1,10 @@
 /* the reminders: the line under the top bar and the switches (src/ui/reminders.js) */
 .remind-btn.off { opacity: 0.55; }
-.remind-line { max-width: 760px; margin: 0 auto; padding: 3px max(16px, env(safe-area-inset-right, 0px)) 4px max(16px, env(safe-area-inset-left, 0px)); font-size: 0.8rem; line-height: 1.3; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 0.4s, color 0.4s; }
+.remind-line { max-width: 760px; margin: 0 auto; padding: 3px max(16px, env(safe-area-inset-right, 0px)) 4px max(16px, env(safe-area-inset-left, 0px)); font-size: 0.95rem; line-height: 1.35; font-weight: 600; color: var(--ink); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 0.4s, color 0.4s; }
 .remind-line.posture { max-width: none; background: var(--brass-soft); color: var(--ink); font-weight: 600; animation: remind-in 0.6s ease-out 2; }
 @keyframes remind-in { 50% { letter-spacing: 0.02em; } }
 @media (prefers-reduced-motion: reduce) { .remind-line.posture { animation: none; } }
-html.compact .remind-line { font-size: 0.72rem; padding-block: 2px 3px; }
+html.compact .remind-line { font-size: 0.82rem; padding-block: 2px 3px; }
 /* Transcribe's full screen covers the top bar: the line sits just above its deck instead */
 body.tr-fs-on .remind-line:not([hidden]) { position: fixed; z-index: 47; left: 50%; transform: translateX(-50%); bottom: calc(var(--tr-deck, 80px) + 6px); width: max-content; max-width: calc(100% - 24px); border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 4px 12px; }
 body.tr-fs-on .remind-line.posture { background: var(--brass-soft); }
@@ -17,3 +17,16 @@ body.tr-fs-on .remind-line.posture { background: var(--brass-soft); }
 .rem-every { display: grid; gap: 6px; }
 .rem-every.off { opacity: 0.5; }
 .rem-every .chips { gap: 4px; }
+/* the big posture nudge: a dimmed screen that still lets taps through, and one large card */
+.remind-big { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.35); pointer-events: none; animation: remind-fade 0.3s ease-out; }
+.remind-card { pointer-events: auto; width: min(520px, 100%); text-align: center; display: grid; gap: 10px; justify-items: center; padding: 28px 22px; border: 3px solid var(--brass); box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); animation: remind-pop 0.5s cubic-bezier(.2,1.4,.4,1); }
+.remind-big .remind-card h2 { margin: 0; font-size: clamp(2rem, 9vw, 3.2rem); line-height: 1.05; }
+.remind-emoji { font-size: clamp(3.5rem, 18vw, 6rem); line-height: 1; animation: remind-tall 1.6s ease-in-out 3; transform-origin: bottom center; }
+.remind-sub { margin: 0; font-size: clamp(1.05rem, 4.5vw, 1.35rem); }
+.remind-sing { margin: 0; color: var(--muted); font-size: 1rem; }
+.remind-ok { margin-top: 6px; font-size: 1.05rem; padding-inline: 22px; }
+@keyframes remind-fade { from { opacity: 0; } }
+@keyframes remind-pop { from { transform: scale(0.85); opacity: 0; } }
+@keyframes remind-tall { 50% { transform: scaleY(1.12); } }
+@media (prefers-reduced-motion: reduce) { .remind-big, .remind-card, .remind-emoji { animation: none; } }
+html.compact .remind-card { padding: 18px 14px; gap: 8px; }
