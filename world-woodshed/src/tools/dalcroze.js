@@ -3,7 +3,7 @@ import E from '../engine.js';
 import { h, s, hooks } from '../ui/core.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset } from './rhythm.js';
 import { favStar } from '../ui/favs.js';
-import { Beats, beatNotes, windowFor, switchesCaught } from '../dalcroze.js';
+import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
 
 /* ======================================================
    DALCROZE in the Rhythm gym: react at once to music that changes (src/dalcroze.js makes the bars).
@@ -62,6 +62,13 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
   const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
   const padHolder = h('div'), result = h('div', { class: 'stack' });
+  let ctl = {};
+  const mkOpts = () => { const o = E.state.settings.dzHands || {}; return { every: HANDS_EVERY.includes(o.every) ? o.every : 4, ctl }; };
+  const asked = h('span', { class: 'small muted', 'aria-live': 'polite' });
+  const ask = (key, text) => () => { if (running !== 'practice') return; ctl[key] = true; asked.textContent = text; };
+  const ctlBtns = ex.rhythmCtl ? h('span', { class: 'row', hidden: true },
+    h('button', { class: 'btn small', onclick: ask('again', 'Next bar: listen again') }, '↻ Hear it again'),
+    h('button', { class: 'btn small', onclick: ask('fresh', 'Next bar: a new rhythm') }, '✦ New rhythm now'), asked) : '';
   const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); bpmLbl.textContent = bpm + ' bpm'; const m = Object.assign({}, E.state.settings.gymBpm || {}); m[ex.id] = bpm; E.setSetting('gymBpm', m); };
   const twoOn = () => ex.hands === 'need' || (ex.hands === 'may' && !!E.state.settings.gymHands);
   const labels = ex.handLabels || { l: 'left hand', r: 'right hand' };
@@ -77,13 +84,32 @@ export function dalcrozeView(holder, ex, ctx, o) {
     h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('gym', ex.id, ex.name)), h('p', { class: 'small', text: ex.desc }),
     label, tl.el, status, stats,
     h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'), bpmLbl, h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'), handsBox),
-    h('div', { class: 'row' }, practiceBtn, testBtn), padHolder, result, how);
-  tl.draw(ex.make(run)(0), { two: twoOn(), hide: ex.hide });
+    ex.rhythmCtl ? rhythmRow() : '',
+    h('div', { class: 'row' }, practiceBtn, testBtn, ctlBtns), padHolder, result, how);
+  tl.draw(ex.make(run, mkOpts())(0), { two: twoOn(), hide: ex.hide });
+
+  /* Walk and clap: how often a new rhythm comes (settings.dzHands.every, in bars; 0 keeps one), and while practising
+     Hear it again and New rhythm now, which turn the next bar into a listening bar (ctl, read as the bar is made) */
+  function rhythmRow() {
+    const row = h('div', { class: 'chips gym-row' });
+    const draw = () => {
+      row.innerHTML = '';
+      const cur = mkOpts().every;
+      row.append(h('span', { class: 'small muted', text: 'New rhythm every' }), ...HANDS_EVERY.map(n => h('button', { class: 'chip', 'aria-pressed': n === cur ? 'true' : 'false', onclick: () => {
+        E.setSetting('dzHands', Object.assign({}, E.state.settings.dzHands || {}, { every: n })); draw();
+        if (running) go(running);
+      } }, n ? n + ' bars' : 'Never')));
+    };
+    draw();
+    return row;
+  }
 
   function go(mode) {
     stop(); result.innerHTML = ''; A.ensure(); run++;
-    const two = twoOn(), barFn = ex.make(run), B = Beats(barFn, () => bpm);
-    const w = windowFor(barFn, bpm, two);
+    ctl = {};
+    const two = twoOn(), barFn = ex.make(run, mkOpts()), B = Beats(barFn, () => bpm);
+    // the window from a copy of the run, so looking ahead doesn't make bars before Hear it again can change them
+    const w = windowFor(ex.make(run, Object.assign(mkOpts(), { ctl: {} })), bpm, two);
     const total = mode === 'test' ? B.count(ex.testBars) : 0;
     const lat = (E.state.settings.latencyMs || 0) / 1000;
     const expected = [], taps = [], tapsBy = { l: [], r: [] };
@@ -118,6 +144,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
           const hd = x.bar.hands || (x.k < 0 && barFn(0).hands);
           if (two && pad.pads && hd) { pad.pads.l.textContent = 'Left: ' + hd.l; pad.pads.r.textContent = 'Right: ' + hd.r; }
           label.textContent = x.bar.label; label.classList.remove('cue');
+          if (ex.rhythmCtl && x.bar.app) asked.textContent = '';
           status.textContent = x.k < 0 ? 'Count-in' : (mode === 'test' ? 'Test · bar ' + (x.k + 1) + ' of ' + ex.testBars : 'Bar ' + (x.k + 1)) + (ex.id.startsWith('dz-follow') ? ' · ♩ = ' + Math.round(60 / x.dur) : '');
           status.className = 'phase' + (x.k >= 0 && !x.bar.guide.length ? ' ghost' : '');
           if (mode !== 'test') liveStats();
@@ -142,7 +169,8 @@ export function dalcrozeView(holder, ex, ctx, o) {
     running = mode;
     practiceBtn.textContent = mode === 'practice' ? '■ Stop' : '▶ Practise';
     testBtn.disabled = mode === 'test';
-    stopFn = () => { loop.stop(); cancelAnimationFrame(rafId); pad.cleanup(); padHolder.innerHTML = ''; running = null; practiceBtn.textContent = '▶ Practise'; testBtn.disabled = false; };
+    if (ctlBtns) ctlBtns.hidden = mode !== 'practice';
+    stopFn = () => { if (ctlBtns) { ctlBtns.hidden = true; asked.textContent = ''; } loop.stop(); cancelAnimationFrame(rafId); pad.cleanup(); padHolder.innerHTML = ''; running = null; practiceBtn.textContent = '▶ Practise'; testBtn.disabled = false; };
 
     function finish() {
       if (mode !== 'test') return;

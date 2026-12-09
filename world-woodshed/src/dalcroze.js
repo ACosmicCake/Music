@@ -115,19 +115,38 @@ function canon(cfg) {
 }
 
 /* ---------- Walk and clap: left hand the beat, right hand the rhythm; on hop they swap ---------- */
+/* o: { every: bars of playing before a new rhythm (0 keeps one for the run), ctl: { again, fresh } set by the page's
+   Hear it again and New rhythm now; either makes the next bar made a listening bar }. A new rhythm (or one asked
+   for again) is first played by the app for a bar while the beat hand walks on and the rhythm hand waits; then
+   you play it back. */
+export const HANDS_EVERY = [2, 4, 8, 16, 0];
 function hands(cfg) {
-  return run => {
-    const r = rng(run * 3301 + cfg.seed);
-    let R = rhythmBar(r, CELLS.sixteenths);
-    for (let n = 0; n < 20 && (R.length < 4 || R.every(x => x % 1 === 0)); n++) R = rhythmBar(r, CELLS.sixteenths);
-    let swapped = false, next = 3;
+  return (run, o = {}) => {
+    const r = rng(run * 3301 + cfg.seed), every = HANDS_EVERY.includes(o.every) ? o.every : 4, ctl = o.ctl || {};
+    let prev = null;
+    const fresh = () => {
+      let R = null;
+      for (let n = 0; n < 40 && (!R || R.length < 4 || R.every(x => x % 1 === 0) || (prev && R.join() === prev.join())); n++) R = rhythmBar(r, CELLS.sixteenths);
+      prev = R;
+      return R;
+    };
+    let R = fresh(), swapped = false, nextSwap = 4, nextNew = every ? 1 + every : Infinity, heard = false;
     return memo(k => {
-      const changed = k === next;
-      if (changed) { swapped = !swapped; next = k + 2 + Math.floor(r() * 2); }
-      const cue = k === next - 1 ? { at: 3, text: 'Hop! Swap hands', sound: 'bell' } : null;
-      const beat = beatsOf(4);
-      return { beats: 4, tempo: [1, 1], click: plainClick(4, true), part: swapped ? beat : R.slice(), left: swapped ? R.slice() : beat, guide: k < 2 ? R.slice() : [], extra: [], cue, sw: changed ? [0] : [],
-        hands: swapped ? { l: 'the rhythm', r: 'the beat' } : { l: 'the beat', r: 'the rhythm' }, label: swapped ? 'Left hand: the rhythm · right hand: the beat' : 'Left hand: the beat · right hand: the rhythm' };
+      let listen = k === 0, isNew = k === 0;
+      if (k > 0 && ctl.fresh) { ctl.fresh = false; R = fresh(); listen = isNew = true; }
+      else if (k > 0 && ctl.again) { ctl.again = false; listen = true; }
+      else if (k === nextNew) { R = fresh(); listen = isNew = true; }
+      if (listen && every) nextNew = k + 1 + every;
+      const changed = k === nextSwap;
+      if (changed) { swapped = !swapped; nextSwap = k + 2 + Math.floor(r() * 2); }
+      const beat = beatsOf(4), rh = listen ? [] : R.slice();
+      const swapNext = k + 1 === nextSwap, newNext = k + 1 === nextNew;
+      const cue = swapNext || newNext ? { at: 3, text: [swapNext ? 'Hop! Swap hands' : '', newNext ? 'A new rhythm next bar: listen' : ''].filter(Boolean).join(' · '), sound: swapNext ? 'bell' : null } : null;
+      const after = heard; heard = listen;
+      const who = swapped ? { l: 'the rhythm', r: 'the beat' } : { l: 'the beat', r: 'the rhythm' };
+      return { beats: 4, tempo: [1, 1], click: plainClick(4, true), part: swapped ? beat : rh, left: swapped ? rh : beat, guide: [], app: listen ? R.slice() : null,
+        extra: listen ? R.map(pos => ({ pos, voice: 'clave', vel: 0.8 })) : [], cue, sw: changed || after ? [0] : [], rhythm: R, hands: who,
+        label: listen ? (isNew ? 'Listen: a new rhythm. Keep walking the beat' : 'Listen again. Keep walking the beat') : 'Left hand: ' + who.l + ' · right hand: ' + who.r };
     });
   };
 }
@@ -285,8 +304,8 @@ export const DALCROZE = [
     desc: 'The app plays a new rhythm every bar without stopping. Play each one a bar later, while you are already hearing the next. Quarters and eighths.' },
   { id: 'dz-canon2', tier: 4, name: 'Canon by ear: sixteenths', bpm: [55, 90], hide: true, make: canon({ seed: 7, cells: CELLS.sixteenths }),
     desc: 'The canon with sixteenth rhythms and no dots to read: remember each bar by ear and play it back one bar behind while the next one plays.' },
-  { id: 'dz-hands', tier: 2, name: 'Walk and clap: hands swap on hop', bpm: [55, 95], hands: 'need', make: hands({ seed: 13 }), handLabels: { l: 'the beat, then the rhythm', r: 'the rhythm, then the beat' },
-    desc: 'Your left hand walks the beat while your right hand claps a short rhythm. When the bell rings, the hands swap on the next bar: the left takes the rhythm, the right the beat.' },
+  { id: 'dz-hands', tier: 2, name: 'Walk and clap: hands swap on hop', bpm: [55, 95], hands: 'need', make: hands({ seed: 13 }), rhythmCtl: true, handLabels: { l: 'the beat, then the rhythm', r: 'the rhythm, then the beat' },
+    desc: 'Your left hand walks the beat while your right hand claps a short rhythm. The app plays each new rhythm for a bar first, then you play it back; pick how often a new one comes, or ask to hear it again. When the bell rings, the hands swap on the next bar: the left takes the rhythm, the right the beat.' },
   { id: 'dz-slow', tier: 2, name: 'Twice as slow (augmentation)', bpm: [60, 110], make: stretch({ seed: 17, slow: true }),
     desc: 'Hear a one-bar rhythm, then play it twice as slow across the next two bars: every eighth becomes a quarter.' },
   { id: 'dz-fast', tier: 3, name: 'Twice as fast (diminution)', bpm: [55, 90], make: stretch({ seed: 19, slow: false }),
