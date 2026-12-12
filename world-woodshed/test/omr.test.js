@@ -164,6 +164,21 @@ describe('putting a score together', () => {
     expect(s.parts[0].bars[2][0][0].map(e => (e.rest ? 'r' : 'n') + e.q)).toEqual(['n4', 'r4', 'r4', 'r4']);
     expect(s.warnings).toHaveLength(0);
   });
+  it('gives a bar the time its notes hold when every row agrees and the printed time was misread', () => {
+    // Pan's Finale page drawn by Chrome on Windows: its 6/4 read as 5/4, or not read at all
+    const qs = n => Array.from({ length: n }, (_, i) => Object.assign(note(1, 4 + (i % 3)), { x: i }));
+    const bar = (n, time) => Object.assign({ events: qs(n) }, time ? { time } : {});
+    const row = () => ({ clef: 'G', time: { num: 5, den: 4 }, bars: [bar(6, { num: 5, den: 4 }), bar(5, { num: 5, den: 4 }), bar(6)] });
+    const s = buildScore([[{ staves: [row(), row()] }]]);
+    expect(s.times.map(t => t.num + '/' + t.den)).toEqual(['6/4', '5/4', '6/4']);
+    expect(s.warnings).toHaveLength(0);
+    expect(s.parts[0].bars[2][0][0]).toHaveLength(6);
+    // rows that disagree keep the printed time (one of them is misread)
+    const odd = { clef: 'G', time: { num: 5, den: 4 }, bars: [bar(5, { num: 5, den: 4 }), bar(5), bar(7)] };
+    const s2 = buildScore([[{ staves: [row(), odd] }]]);
+    expect(s2.times).toBe(null);
+    expect(s2.time.num).toBe(5);
+  });
   it('keeps the extra staves of a first system when later systems show fewer (empty staves hidden)', () => {
     const four = () => [note(1, 4), note(1, 5), note(1, 6), note(1, 7)].map((e, i) => Object.assign(e, { x: i }));
     const three = { staves: [staff(four()), staff(four()), staff(four())] };
