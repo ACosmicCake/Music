@@ -274,7 +274,7 @@ export function buildScore(pages, opts = {}) {
   // a time that changes from bar to bar: each bar keeps the last one printed
   const sameTime = (a, b) => a.num === b.num && a.den === b.den;
   const printed = marks.map(m => m.time).filter(Boolean);
-  const varies = printed.some(t => !sameTime(t, printed[0]));
+  let varies = printed.some(t => !sameTime(t, printed[0]));
   if (varies) time = marks[0] && marks[0].time || printed[0];
   // a time signature misread (a 3 taken for an 8) shows as bars that all add up to something else
   if (time && !varies) {
@@ -286,6 +286,32 @@ export function buildScore(pages, opts = {}) {
   const times = [];
   for (let b = 0, cur = time; b < nBars; b++) { if (varies && marks[b] && marks[b].time) cur = marks[b].time; times.push(cur); }
   const qOf = t => t.num * 4 / t.den;
+  // a time signature misread or missed in a text font (a 6 taken for a 5, or for nothing when a staff line
+  // closes its loop: Pan's Finale page drawn by Chrome on Windows) shows as a bar whose rows all hold one other
+  // whole number of beats: that bar takes the time its notes say (with one row, only a time printed elsewhere)
+  for (let b = 0; b < nBars; b++) {
+    const lens = rowBars.map(bars => {
+      const ev = (bars[b] || []).filter(e => !e.wholeRest);
+      if (!ev.some(e => !e.rest)) return null;
+      // (a bar in two voices holds about twice its length, as splitVoices reads it)
+      let q = sum(ev);
+      const two = q > qOf(times[b]) * 1.45 && partition(ev);
+      if (two) { const [a, c] = two.map(sum); if (a > 0 && c > 0 && Math.abs(a - c) <= Math.max(a, c) * 0.34) q = Math.max(a, c); }
+      return q;
+    }).filter(q => q != null);
+    if (!lens.length || lens.some(q => Math.abs(q - lens[0]) > EPS)) continue;
+    const q = lens[0], t = times[b];
+    if (Math.abs(q - qOf(t)) < EPS) continue;
+    // (in a guessed time, whole beats are quarters)
+    const den = t.guessed && Math.abs(q - Math.round(q)) < EPS ? 4 : t.den, num = q * den / 4;
+    if (Math.abs(num - Math.round(num)) > EPS || num < 1 || num > 16) continue;
+    const alt = { num: Math.round(num), den };
+    if (lens.length < 2 && !printed.some(p => sameTime(p, alt))) continue;
+    times[b] = alt;
+    varies = true;
+  }
+  // (a guessed 12/8 among bars of quarters is 6/4)
+  if (varies && time.guessed && time.alt && times.some(t => t.den === 4)) times.forEach((t, b) => { if (t === time) times[b] = { num: time.alt[0], den: time.alt[1] }; });
   const warnings = [];
   let fixed = 0, noteCount = 0;
   // a first bar shorter than the rest, in every row, is a pickup
