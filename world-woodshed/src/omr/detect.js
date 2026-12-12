@@ -511,6 +511,7 @@ export function detect(R, staves, metrics, classify, bin = R) {
     if (hd) { y.staff = hd.staff; y.pos = staffPos(staves[hd.staff], yc, y.x); }
   });
   const tuplets = findTuplets(bin, labels, w, comps, kind, staves, notes, sp, onStaff);
+  tuplets.push(...findBrackets(bin, staves, sp, tuplets));
   return { notes, syms, bars, heads, stems, dots, endings, tuplets, labels, comps, ink: R };
 }
 
@@ -550,6 +551,101 @@ function findTuplets(bin, labels, w, comps, kind, staves, notes, sp, onStaff) {
     out.push({ staff: at.staff, n, x0, x1, x: c.cx });
   });
   return out;
+}
+/* Tuplet brackets whose number findTuplets could not read: a number touching a staff line or a note head
+   (taking the lines out cut it, or it is one piece of ink with the head). Two thin level arms outside the staff
+   at one height, a gap between them for the number, each with a hook at its outer end pointing at the notes
+   (down above the staff, up below it). The number in the gap is read with the lines in, cut at a few heights
+   (it may run into a head); a bracket like that with no number read is a 3, much the most common.
+   → [{ staff, n, x0, x1 }] for brackets not already in found */
+function findBrackets(bin, staves, sp, found) {
+  const { w, h, d } = bin;
+  const ink = (x, y) => x >= 0 && x < w && y >= 0 && y < h && d[y * w + x];
+  const thick = Math.max(3, Math.round(sp * 0.2)), out = [];
+  // the height of the ink in a column through (x, y)
+  const colRun = (x, y) => { let a = y, b = y; while (a > y - thick - 2 && ink(x, a - 1)) a--; while (b < y + thick + 2 && ink(x, b + 1)) b++; return b - a + 1; };
+  // a hook: ink running on from the arm's end toward the notes, for a third of a space to a space and a half
+  // (a stem runs on further)
+  const hook = (x, y, dir) => {
+    for (let dx = -2; dx <= 2; dx++) {
+      let k = 1;
+      while (k < sp * 2 && ink(x + dx, y + dir * k)) k++;
+      if (k >= sp * 0.3 + 2 && k < sp * 1.6) return true;
+    }
+    return false;
+  };
+  // nothing on the far side of an arm (a beam in a stack of beams has more beams and stems there)
+  const clear = (a, dir) => {
+    let n = 0;
+    for (let x = a.x0; x <= a.x1; x++) for (let k = thick + 1; k <= sp * 0.5; k++) if (ink(x, a.y - dir * k)) { n++; break; }
+    return n <= (a.x1 - a.x0 + 1) * 0.2;
+  };
+  staves.forEach((st, si) => {
+    if (st.tab) return;
+    for (const side of [-1, 1]) {
+      const arms = [];
+      const xa = Math.round(st.x0 + sp * 4), xb = Math.round(st.x1);
+      for (let k = 0.5; k <= 4.5; k += 1 / sp) {
+        const xm = (xa + xb) / 2;
+        const y0 = Math.round(side < 0 ? lineY(st, 0, xm) - k * sp : lineY(st, st.nLines - 1, xm) + k * sp);
+        let run = 0, gap = 0, start = -1;
+        const close = x => {
+          if (start >= 0 && run >= sp * 1.2) {
+            const a = { x0: start, x1: x, y: y0 };
+            if (!arms.some(b => Math.abs(b.y - a.y) <= thick && b.x0 < a.x1 && a.x0 < b.x1)) arms.push(a);
+          }
+          run = 0; gap = 0; start = -1;
+        };
+        for (let x = xa; x <= xb; x++) {
+          if (ink(x, y0) && colRun(x, y0) <= thick) { if (start < 0) start = x; run += 1 + gap; gap = 0; }
+          else if (start >= 0 && ++gap > 3) close(x - gap);
+        }
+        close(xb);
+      }
+      // hooks point at the staff: down above it, up below it
+      const dir = -side;
+      arms.sort((a, b) => a.x0 - b.x0);
+      arms.forEach(L => {
+        if (!hook(L.x0, L.y, dir) || !clear(L, dir)) return;
+        const R = arms.find(r => r !== L && Math.abs(r.y - L.y) <= 2 && r.x0 - L.x1 > sp * 0.6 && r.x0 - L.x1 < sp * 2.5 && hook(r.x1, r.y, dir) && clear(r, dir));
+        if (!R) return;
+        if (found.concat(out).some(t => t.staff === si && t.x0 < R.x1 && L.x0 < t.x1)) return;
+        // the number: the ink in the gap, read with the lines in, cut at a few heights
+        const gx0 = L.x1 + 2, gx1 = R.x0 - 2;
+        let n = 3, best = 0.35;
+        const rows = [];
+        for (let y = Math.round(L.y - sp * 1.6); y <= L.y + sp * 1.6; y++) { let c = 0; for (let x = gx0; x <= gx1; x++) if (ink(x, y)) c++; rows.push([y, c]); }
+        const inked = rows.filter(r => r[1]).map(r => r[0]);
+        if (inked.length && gx1 > gx0) {
+          // from the end of the number nearest the arm's middle, away from the notes
+          const near = inked.reduce((a, y) => (Math.abs(y - L.y) < Math.abs(a - L.y) ? y : a), inked[0]);
+          let t = near, b = near;
+          while (rows.some(r => r[0] === t - 1 && r[1])) t--;
+          while (rows.some(r => r[0] === b + 1 && r[1])) b++;
+          for (let hgt = sp * 0.8; hgt <= sp * 1.5; hgt += sp * 0.05) {
+            const y0 = dir > 0 ? t : Math.round(b - hgt), y1 = dir > 0 ? Math.round(t + hgt) : b;
+            const f = cropFeatures(bin, gx0, Math.max(y0, t), gx1, Math.min(y1, b), sp);
+            if (!f) continue;
+            const r = classifyDigit(f, 'tuplet');
+            if (r && /^t\d$/.test(r.cls) && r.d < best) { best = r.d; n = +r.cls.slice(1); }
+          }
+        }
+
+        out.push({ staff: si, n, x0: L.x0, x1: R.x1, x: (L.x1 + R.x0) / 2, bracket: true });
+      });
+    }
+  });
+  return out;
+}
+/* features() of the ink of an image in a box, trimmed to the ink, or null when it is empty */
+function cropFeatures(img, x0, y0, x1, y1, sp) {
+  const { w, d } = img;
+  let a = Infinity, b = -1, c = Infinity, e = -1;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (d[y * w + x]) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); e = Math.max(e, y); }
+  if (b < 0) return null;
+  const W = b - a + 1, H = e - c + 1, lab = new Uint8Array(W * H);
+  for (let y = c; y <= e; y++) for (let x = a; x <= b; x++) lab[(y - c) * W + (x - a)] = d[y * w + x] ? 1 : 0;
+  return features(lab, W, { x0: 0, y0: 0, x1: W - 1, y1: H - 1, id: 1 }, sp);
 }
 /* From beside a tuplet number, follow its bracket's arm along the page (with the lines in) to where it ends:
    its x, or null when there is no arm. The arm may slope; it never runs into the staff. */

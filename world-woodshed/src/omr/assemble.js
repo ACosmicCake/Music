@@ -229,7 +229,12 @@ export function buildScore(pages, opts = {}) {
   const systems = pages.flat();
   if (!systems.length) return null;
   // staff rows: the usual number of staves in a system
-  const nRows = mode(systems.map(s => s.staves.length));
+  // (a score that hides empty staves shows them all in its first system and fewer after: when the first
+  // system has more staves than most, each with a clef and notes, those rows are kept, the later systems'
+  // staves taken as its first rows, in order, and the rows they leave out rest)
+  let nRows = mode(systems.map(s => s.staves.length));
+  const first = systems[0].staves;
+  if (first.length > nRows && first.slice(nRows).every(s => s.clef && s.bars.some(b => b.events.some(e => !e.rest)))) nRows = first.length;
   const rowsOf = sys => (sys.staves.length === nRows ? sys.staves : sys.staves.slice(0, nRows));
   // clef, key, time: per row, the most common reading across systems (each system repeats clef and key)
   const clefs = [], keys = [];
