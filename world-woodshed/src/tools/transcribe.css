@@ -145,3 +145,10 @@ html.compact .tr-deck .tr-toa { width: 36px; }
 /* sheets (Your songs, the shortcuts) open over the deck and the full-screen workspace */
 body.tr-deck-on .sheet-back { z-index: 50; }
 @media (max-width: 519px) { .tr-player.tr-fs .tr-songs-l { display: none; } }
+
+/* Load what's playing */
+.tr-fetch-row { flex-wrap: nowrap; }
+.tr-fetch-in { flex: 1; min-width: 0; }
+.tr-fetch-cmd { background: var(--sunk); padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; user-select: all; margin: 6px 0 0; }
+.tr-fetch-steps { display: grid; gap: 8px; padding-left: 1.3em; margin: 0; }
+.tr-fetch-now { display: grid; gap: 2px; }

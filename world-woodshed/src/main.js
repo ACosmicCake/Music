@@ -96,7 +96,7 @@ const startHash = location.hash;
 go(hashTab() || 'today');
 if (startHash === '#go') openTool('commute', { returnTab: 'today' }); // the 'On the go' shortcut
 // coming back from the Spotify login (Settings → Your music taste): finish it, then show what it found
-if (!isNative() && /[?&](code|error)=/.test(location.search)) bootSpotify(settingsPage);
+if (!isNative() && /[?&](code|error)=/.test(location.search)) bootSpotify(settingsPage, () => openTool('transcribe', { returnTab: 'library', params: { fetch: true } }));
 // a scanned Link another device code (#link=ww1.…): take the token out of the address bar and history, then ask to join
 function takeLink(hash = location.hash) {
   if (!isLinkHash(hash)) return false;

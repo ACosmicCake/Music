@@ -13,6 +13,7 @@ import E from '../engine.js';
 import { shareBlob, openBlob, isNative } from '../native.js';
 import * as LS from '../libsync.js';
 import { isAutoRec } from '../recorder.js';
+import { isLaptop } from './recorder.js';
 
 ICONS.library = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><circle cx="10.5" cy="16.5" r="1.8"/><path d="M12.3 16.5V10l3 1"/></svg>';
 TABS.push(['library', 'Library']);
@@ -132,10 +133,11 @@ PAGES.library = function () {
       h('button', { class: lastSg ? 'btn' : 'btn brass', onclick: () => cam.click() }, 'Photograph a score'),
       h('button', { class: 'btn', onclick: () => any.click() }, 'Add score files'),
       TOOLS.transcribe ? h('button', { class: 'btn', onclick: () => rec.click() }, 'Transcribe a recording') : null,
+      TOOLS.transcribe && isLaptop() ? h('button', { class: 'btn', onclick: () => openTool('transcribe', { params: { fetch: true }, returnTab: 'library' }) }, '♫ Load what\'s playing') : null,
       h('button', { class: 'btn', onclick: () => { songForm.hidden = false; tIn.focus(); } }, 'Add a song'),
       writeButton('btn')),
     songForm,
-    h('p', { class: 'small muted', text: 'PDF, MusicXML, MuseScore, Guitar Pro, MIDI, photos and audio. To transcribe, load a recording you have: the app can\'t download from YouTube or other sites.' }), syncLine()));
+    h('p', { class: 'small muted', text: 'PDF, MusicXML, MuseScore, Guitar Pro, MIDI, photos and audio. ' + (TOOLS.transcribe && isLaptop() ? 'To transcribe, load a recording you have, or the song playing on Spotify or a YouTube link with Load what\'s playing (it needs a small helper on this laptop).' : 'To transcribe, load a recording you have: the app can\'t download from YouTube or other sites.') }), syncLine()));
   if (LS.isOn()) LS.syncFiles();
 
   // what the laptop's last 20 minutes saved has its own section, out of the scores and songs
