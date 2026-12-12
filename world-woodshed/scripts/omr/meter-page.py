@@ -1,6 +1,7 @@
 """The test page for a time that changes from bar to bar (test/omr.test.js): drawn notes on two staves, time
 signatures in a bold text font (as Finale and Sibelius print them) before bars of 4/4, 5/4 and 7/4, a courtesy
-4/4 after the last bar line, a triplet under an italic 3 with its bracket, and a sharp that a flag runs into.
+4/4 after the last bar line, a triplet under an italic 3 with its bracket, a sharp that a flag runs into, and
+two more bracketed triplets whose 3 touches the top staff line or a note head (as Finale prints them close).
 
     python3 scripts/omr/meter-page.py test/fixtures/omr/meter
 
@@ -9,7 +10,7 @@ import gzip, sys
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = sys.argv[1]
-SP, W, H = 20, 1800, 520
+SP, W, H = 20, 1800, 740
 FONT = '/usr/share/fonts/truetype/liberation/LiberationSerif-'
 im = Image.new('L', (W, H), 255)
 dr = ImageDraw.Draw(im)
@@ -108,7 +109,30 @@ for p in (3, 3, 4):
     note(t, x, p); x += 60
 bar(t, x - 20)
 
+# staff 3: 4/4, two triplets of quarters whose 3 runs into the top line, then into a note head above it
+t = 580
+staff(t)
+x = time(t, 90, '4', '4') + 40
+
+
+def triplet(ps, by, num_y):
+    global x
+    first = x
+    for p in ps:
+        note(t, x, p, up=False); x += 60
+    last = x - 60
+    dr.rectangle([first - 12, by, first - 11, by + 8], fill=0)
+    dr.rectangle([first - 12, by, (first + last) / 2 - 14, by + 1], fill=0)
+    dr.rectangle([(first + last) / 2 + 14, by, last + 12, by + 1], fill=0)
+    dr.rectangle([last + 11, by, last + 12, by + 8], fill=0)
+    paste(glyph('BoldItalic', '3', SP * 0.95), (first + last) / 2 - 7, num_y)
+
+
+triplet((4, 6, 5), t - SP * 1.1, t - SP * 0.95 + 1)          # its foot on the top line
+triplet((7, 9, 8), t - SP * 2.6, y_of(t, 9) - 9 - SP * 0.95 + 1)  # its foot on the middle head
+bar(t, x - 20)
+
 with gzip.open(OUT + '.pgm.gz', 'wb') as f:
     f.write(b'P5\n%d %d\n255\n' % (W, H) + im.tobytes())
 with open(OUT + '.json', 'w') as f:
-    f.write('{ "meta": { "times": ["4/4", "5/4", "7/4", "4/4", "3/4"], "made": "scripts/omr/meter-page.py" } }\n')
+    f.write('{ "meta": { "times": ["4/4", "5/4", "7/4", "4/4", "3/4", "4/4"], "made": "scripts/omr/meter-page.py" } }\n')

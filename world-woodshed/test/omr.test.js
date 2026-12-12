@@ -164,6 +164,21 @@ describe('putting a score together', () => {
     expect(s.parts[0].bars[2][0][0].map(e => (e.rest ? 'r' : 'n') + e.q)).toEqual(['n4', 'r4', 'r4', 'r4']);
     expect(s.warnings).toHaveLength(0);
   });
+  it('keeps the extra staves of a first system when later systems show fewer (empty staves hidden)', () => {
+    const four = () => [note(1, 4), note(1, 5), note(1, 6), note(1, 7)].map((e, i) => Object.assign(e, { x: i }));
+    const three = { staves: [staff(four()), staff(four()), staff(four())] };
+    const two = () => ({ staves: [staff(four()), staff(four())] });
+    const s = buildScore([[three, two(), two()]]);
+    expect(s.parts).toHaveLength(3);
+    expect(s.counts.bars).toBe(3);
+    // the third row is in the first bar and rests after it
+    expect(s.parts[2].bars[0][0][0].map(e => (e.rest ? 'r' : 'n') + e.q)).toEqual(['n1', 'n1', 'n1', 'n1']);
+    expect(s.parts[2].bars[1][0][0].every(e => e.rest)).toBe(true);
+    expect(s.parts[1].bars[2][0][0].every(e => !e.rest)).toBe(true);
+    // a stray extra staff with no clef read is still left out
+    const stray = { staves: [staff(four()), staff(four()), Object.assign(staff(four()), { clef: null })] };
+    expect(buildScore([[stray, two(), two()]]).parts).toHaveLength(2);
+  });
   it('puts a whole note under a tune with its stems up in a voice of its own', () => {
     const bar = [note(1, 8), note(1, 8), note(1, 9), { x: 0, q: 4, base: 4, dots: 0, whole: true, heads: [{ pos: -2 }] }, note(1, 10)];
     bar.forEach((e, i) => { e.x = i; });
@@ -215,12 +230,13 @@ describe('half-note chords and ledger lines, drawn', () => {
 describe('a time that changes from bar to bar, drawn', () => {
   // made by scripts/omr/meter-page.py: time signatures in a bold text font (as Finale prints them) before bars
   // of 4/4, 5/4 and 7/4, a courtesy 4/4 after the last bar line, three quarters under a bracketed 3, and on a
-  // second staff an eighth whose flag runs into the next note's sharp, then 3/4
+  // second staff an eighth whose flag runs into the next note's sharp, then 3/4; on a third, two bracketed
+  // triplets whose 3 touches the top line, then a note head (Pan's Finale page "rough hue" prints them so)
   const page = () => fixture('meter').gray;
   it('reads each bar\'s time signature, and the courtesy one at the end of a line is not a bar', () => {
     const s = recognize([page()]);
-    expect(s.times.map(t => t.num + '/' + t.den)).toEqual(['4/4', '5/4', '7/4', '4/4', '3/4']);
-    expect(s.counts.bars).toBe(5);
+    expect(s.times.map(t => t.num + '/' + t.den)).toEqual(['4/4', '5/4', '7/4', '4/4', '3/4', '4/4']);
+    expect(s.counts.bars).toBe(6);
     expect(s.warnings).toHaveLength(0);
     const bars = s.parts[0].bars.map(b => b[0][0].map(e => (e.rest ? 'r' : midiOf(e.pitches[0])) + ':' + +e.q.toFixed(3)));
     expect(bars[1]).toEqual(['67:1', '69:1', '71:1', '72:1', '74:1']);
@@ -229,10 +245,12 @@ describe('a time that changes from bar to bar, drawn', () => {
     expect(s.parts[0].bars[2][0][0].slice(0, 3).map(e => e.tuplet)).toEqual(['start', 'mid', 'stop']);
     // the sharp the flag touches is still read
     expect(bars[3]).toEqual(['67:0.5', '70:0.5', '71:1', '72:1', '74:1']);
+    // a 3 touching the staff line or a note head: its bracket still makes the triplet
+    expect(bars[5]).toEqual(['71:0.667', '74:0.667', '72:0.667', '76:0.667', '79:0.667', '77:0.667']);
     const xml = scoreToMusicXML(s);
-    expect(xml.match(/<time>/g)).toHaveLength(5);
+    expect(xml.match(/<time>/g)).toHaveLength(6);
     expect(xml).toContain('<time><beats>7</beats><beat-type>4</beat-type></time>');
-    expect(xml.match(/<time-modification>/g)).toHaveLength(3);
+    expect(xml.match(/<time-modification>/g)).toHaveLength(9);
   });
 });
 
