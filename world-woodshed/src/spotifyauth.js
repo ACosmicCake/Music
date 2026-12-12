@@ -1,7 +1,8 @@
 /* World Woodshed — connect your Spotify account to read your top artists (opt-in, the web app only).
    Spotify's Authorization Code flow with PKCE: no secret in the app, only a public client ID. The tokens stay in
    this device's localStorage (key `ww-spotify`) like the GitHub sync token, never in the state, sync files or
-   backups. The app asks only for `user-top-read` and talks only to accounts.spotify.com and api.spotify.com,
+   backups. The app asks for `user-top-read` and `user-read-currently-playing` (for Transcribe's Load what's
+   playing, src/fetchsong.js; a connection made before asks to connect again) and talks only to accounts.spotify.com and api.spotify.com,
    and only after you connect. What it learns (your top artists and the styles and players they point to) is
    kept in your learning plan (Cur.prefs().taste) so your other devices get it too.
 
@@ -10,7 +11,8 @@
 
 const KEY = 'ww-spotify', PEND = 'ww-spotify-pending';
 const AUTH = 'https://accounts.spotify.com/authorize', TOKEN = 'https://accounts.spotify.com/api/token', API = 'https://api.spotify.com/v1';
-export const SCOPE = 'user-top-read';
+export const SCOPE = 'user-top-read user-read-currently-playing';
+const PLAYING = 'user-read-currently-playing';
 // the app's own Spotify app (a client ID is public: PKCE needs no secret); VITE_SPOTIFY_CLIENT_ID overrides it
 const APP_ID = 'f2bfc00c38f349beb5aa3dcfba6198b8';
 const BUILT_ID = (import.meta.env && import.meta.env.VITE_SPOTIFY_CLIENT_ID) || APP_ID;
@@ -56,6 +58,7 @@ function keep(j) {
   cfg.access = j.access_token;
   cfg.expires = Date.now() + (j.expires_in || 3600) * 1000 - 60000;
   if (j.refresh_token) cfg.refresh = j.refresh_token;
+  if (typeof j.scope === 'string') cfg.scope = j.scope;
   cfg.lastError = null;
   save(cfg);
 }
@@ -102,6 +105,37 @@ export async function topArtists() {
     const cfg = load(); cfg.lastError = e.message; save(cfg);
     throw e;
   }
+}
+
+/* Whether this connection may see what's playing (one made before the app asked for it may not) */
+export const canSeePlaying = () => { const c = load(); return !!c.refresh && String(c.scope || '').split(/\s+/).includes(PLAYING); };
+
+const asTrack = t => (t && t.type !== 'episode' && t.name ? {
+  id: String(t.id || ''), name: String(t.name), artists: (Array.isArray(t.artists) ? t.artists : []).map(a => String((a && a.name) || '')).filter(Boolean),
+  album: String((t.album && t.album.name) || ''), duration: t.duration_ms ? Math.round(t.duration_ms / 1000) : null
+} : null);
+async function apiGet(path) {
+  const tok = await accessToken();
+  const res = await fetch(API + path, { headers: { Authorization: 'Bearer ' + tok } });
+  if (res.status === 401) { const cfg = load(); delete cfg.access; save(cfg); throw new Error('Spotify sign-in ran out. Connect again.'); }
+  if (res.status === 403) throw new Error('Spotify refused. Connect Spotify again to let the app see what is playing.');
+  return res;
+}
+/* The track playing on your Spotify now (any device): { id, name, artists, album, duration (s), at (s), playing }, or null */
+export async function nowPlaying() {
+  const res = await apiGet('/me/player/currently-playing');
+  if (res.status === 204) return null;
+  if (!res.ok) throw new Error('Spotify said ' + res.status);
+  const j = await res.json().catch(() => null);
+  const t = asTrack(j && j.item);
+  return t ? Object.assign(t, { at: j.progress_ms ? Math.round(j.progress_ms / 1000) : 0, playing: !!j.is_playing }) : null;
+}
+/* One track by its id (a pasted Spotify link) */
+export async function track(id) {
+  if (!/^[A-Za-z0-9]{22}$/.test(id)) throw new Error('That is not a Spotify track link.');
+  const res = await apiGet('/tracks/' + id);
+  if (!res.ok) throw new Error('Spotify said ' + res.status);
+  return asTrack(await res.json().catch(() => null));
 }
 
 export function disconnect() { const cfg = load(); const keepId = cfg.clientId; try { localStorage.removeItem(KEY); } catch (e) { /* blocked */ } if (keepId) save({ clientId: keepId }); else listeners.forEach(fn => fn(status())); }

@@ -9,6 +9,9 @@ import { TRANSCRIBE_META } from './transcribe-lazy.js';
 import TN from '../mytunes.js';
 import { keepAwake, isNative } from '../native.js';
 import { setSongSource, toggleNameIt } from '../ui/nameit.js';
+import { isLaptop } from '../ui/recorder.js';
+import FS from '../fetchsong.js';
+import * as Sp from '../spotifyauth.js';
 
 export default function transcribe(UI) {
   const { h, s, toast, bar, Fretboard, positionsOfPc } = UI;
@@ -633,12 +636,145 @@ export default function transcribe(UI) {
             h('div', { class: 'spread' }, h('h3', { text: 'Your songs' }), closeBtn),
             h('p', { class: 'small muted', text: 'Tap one to switch to it. Each keeps its loops, sections, speed and notes.' }),
             songList(close),
-            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { close(); pickFile(true); } }, '＋ Load another song'))));
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { close(); pickFile(true); } }, '＋ Load another song'),
+              canFetch() ? h('button', { class: 'btn', onclick: () => { close(); showFetch(); } }, '♫ Load what\'s playing') : null)));
         back.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
         document.body.append(back);
         songSheet = { close };
         closeBtn.focus({ preventScroll: true });
       }
+      /* ----- Load what's playing (laptop only): the song on Spotify, a link or a search, found on YouTube and
+         downloaded as an MP3 by the helper on this laptop (src/fetchsong.js, public/helper/) ----- */
+      const canFetch = () => isLaptop() && !isNative();
+      const helperFile = n => ((import.meta.env && import.meta.env.BASE_URL) || '/') + 'helper/' + n;
+      let fetchSheet = null;
+      function showFetch() {
+        if (fetchSheet) { fetchSheet.close(); return; }
+        if (songSheet) songSheet.close();
+        let alive = true, busy = false;
+        const close = () => { alive = false; back.remove(); fetchSheet = null; };
+        const closeBtn = h('button', { class: 'btn small ghost', 'aria-label': 'Close', onclick: close }, '✕');
+        const body = h('div', { class: 'stack tr-fetch' });
+        const back = h('div', { class: 'sheet-back tr-songs-back', 'data-back-close': '', onclick: e => { if (e.target === back && !busy) close(); } },
+          h('div', { class: 'sheet tr-songs-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Load what\'s playing' },
+            h('div', { class: 'spread' }, h('h3', { text: '♫ Load what\'s playing' }), closeBtn), body));
+        back.addEventListener('keydown', e => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); close(); } });
+        document.body.append(back);
+        fetchSheet = { close };
+        closeBtn.focus({ preventScroll: true });
+        const say = (cls, text) => h('p', { class: cls, text });
+
+        function setup(info) {
+          body.replaceChildren(
+            say('', info ? 'The helper is running, but ' + (!info.ytdlp ? 'yt-dlp' : 'ffmpeg') + ' isn\'t installed. In a terminal, run the line below, then close the helper\'s window and start it again.' :
+              'This needs the helper, a small program that runs yt-dlp on this laptop for the app. Set it up once:'),
+            info ? h('pre', { class: 'tr-fetch-cmd mono small', text: !info.ytdlp ? 'winget install yt-dlp.yt-dlp' : 'winget install Gyan.FFmpeg' }) :
+              h('ol', { class: 'small tr-fetch-steps' },
+                h('li', null, 'Open Terminal (or PowerShell) and run these two lines:', h('pre', { class: 'tr-fetch-cmd mono', text: 'winget install yt-dlp.yt-dlp\nwinget install Gyan.FFmpeg' })),
+                h('li', null, 'Download ', h('a', { href: helperFile('ww-helper.ps1'), download: 'ww-helper.ps1' }, 'ww-helper.ps1'), ' and ',
+                  h('a', { href: helperFile('start-helper.cmd'), download: 'start-helper.cmd' }, 'start-helper.cmd'), ' into one folder.'),
+                h('li', null, 'Double-click start-helper.cmd. Leave its window open while you transcribe.'),
+                h('li', null, 'Come back here and press Try again. If Chrome asks whether this site may reach devices on your network, allow it.')),
+            say('small muted', 'Downloading from YouTube is against YouTube\'s terms of service, so this is your choice. The helper listens only on this laptop, answers only this app and keeps no copies.'),
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: start }, 'Try again')));
+        }
+        async function start() {
+          body.replaceChildren(say('small muted', 'Looking for the helper…'));
+          const info = await FS.ping();
+          if (!alive) return;
+          if (!info || !info.ytdlp || !info.ffmpeg) { setup(info); return; }
+          ask();
+        }
+        function ask() {
+          const input = h('input', { type: 'text', class: 'tr-fetch-in', placeholder: 'A YouTube or Spotify link, or the song and artist', 'aria-label': 'Song, YouTube link or Spotify link' });
+          const go = () => { const a = FS.parseAsk(input.value); if (!a) { input.focus(); return; } if (a.bad) { toast('That link is not YouTube or a Spotify track'); return; } find(a); };
+          input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+          const spBox = h('div', { class: 'stack' });
+          body.replaceChildren(spBox,
+            h('div', { class: 'stack' }, h('div', { class: 'row tr-fetch-row' }, input, h('button', { class: 'btn', onclick: go }, 'Find'))));
+          spotifyBox(spBox);
+          if (!Sp.canSeePlaying()) input.focus({ preventScroll: true });
+        }
+        async function spotifyBox(box) {
+          if (!Sp.canSeePlaying()) {
+            box.replaceChildren(say('small muted', Sp.status().on ? 'Connect Spotify again to let the app see what\'s playing. It asks for one new permission.' : 'Connect Spotify to load the song playing there. Or paste a link below.'),
+              h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: async ev => {
+                try { sessionStorage.setItem('ww-sp-then', 'fetch'); } catch (e) { /* blocked */ }
+                ev.target.disabled = true;
+                try { await Sp.connect(); } catch (e) { ev.target.disabled = false; toast(e.message); }
+              } }, Sp.status().on ? 'Connect Spotify again' : 'Connect Spotify')));
+            return;
+          }
+          box.replaceChildren(say('small muted', 'Asking Spotify what\'s playing…'));
+          let t = null;
+          try { t = await Sp.nowPlaying(); } catch (e) { if (alive) box.replaceChildren(say('small', e.message), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => spotifyBox(box) }, 'Ask again'))); return; }
+          if (!alive) return;
+          if (!t) { box.replaceChildren(say('small muted', 'Nothing is playing on Spotify. Start the song there, or type it below.'), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => spotifyBox(box) }, 'Ask again'))); return; }
+          box.replaceChildren(h('div', { class: 'tr-fetch-now' },
+            h('span', { class: 'small muted', text: t.playing ? 'Playing on Spotify' : 'Paused on Spotify' }),
+            h('strong', { text: t.name }), h('span', { class: 'small', text: t.artists.join(', ') + (t.album ? ' · ' + t.album : '') })),
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => find({ track: t }) }, 'Find it on YouTube'),
+              h('button', { class: 'btn small ghost', onclick: () => spotifyBox(box) }, '↻')));
+        }
+        async function find(a) {
+          body.replaceChildren(say('small muted', 'Searching YouTube…'));
+          let track = a.track || null;
+          try {
+            if (a.spotify) {
+              if (!Sp.status().on) throw new Error('Connect Spotify first to open a Spotify link, or type the song instead.');
+              track = await Sp.track(a.spotify);
+              if (!track) throw new Error('Spotify has no track for that link.');
+            }
+            if (a.yt) { if (alive) fetchIt({ id: a.yt, title: '', duration: null, channel: '' }, null); return; }
+            const q = track ? FS.searchText(track) : a.q;
+            const cands = FS.rank(await FS.search(q), track);
+            if (!alive) return;
+            if (!cands.length) { body.replaceChildren(say('', 'YouTube found nothing for "' + q + '".'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: ask }, 'Back'))); return; }
+            pick(cands, track);
+          } catch (e) {
+            if (!alive) return;
+            if (e.offline) { setup(null); return; }
+            body.replaceChildren(say('', e.message), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: ask }, 'Back')));
+          }
+        }
+        function pick(cands, track) {
+          const row = (c, best) => h('div', { class: 'tr-song' + (best ? ' on' : '') },
+            h('button', { class: 'tr-song-open', onclick: () => fetchIt(c, track) },
+              h('span', { class: 'tr-song-title', text: c.title || c.id }),
+              h('span', { class: 'tr-song-meta small muted', text: [c.channel, c.duration ? FS.clock(c.duration) : '',
+                track && track.duration && c.duration ? (Math.abs(c.duration - track.duration) <= 3 ? 'same length as the record' : FS.clock(track.duration) + ' on Spotify') : ''].filter(Boolean).join(' · ') })),
+            h('a', { class: 'btn small ghost', href: FS.watchUrl(c.id), target: '_blank', rel: 'noopener', 'aria-label': 'Watch on YouTube' }, '↗'));
+          const more = h('div', { class: 'tr-songs', hidden: true }, ...cands.slice(1, 6).map(c => row(c, false)));
+          body.replaceChildren(
+            say('small muted', track ? 'The best match for ' + (FS.cleanTitle(track.name) || track.name) + ' (tap to load it):' : 'Tap one to load it:'),
+            h('div', { class: 'tr-songs' }, row(cands[0], true)),
+            cands.length > 1 ? h('button', { class: 'btn small ghost', onclick: ev => { more.hidden = false; ev.target.remove(); } }, 'Not this one? ' + Math.min(5, cands.length - 1) + ' more') : null,
+            more,
+            h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: ask }, 'Back')));
+        }
+        async function fetchIt(c, track) {
+          busy = true;
+          closeBtn.disabled = true;
+          body.replaceChildren(say('', 'Downloading ' + (c.title || 'the video') + '…'), say('small muted', 'yt-dlp is getting the audio and ffmpeg is making the MP3. A song takes about half a minute.'));
+          try {
+            const blob = await FS.download(c.id);
+            if (!alive) return;
+            busy = false;
+            close();
+            const file = new File([blob], FS.fileName(track, c), { type: 'audio/mpeg' });
+            leaveSong();
+            await loadFile(file, null);
+            if (P.setup && P.setup.fileName === file.name) { P.setup.link = FS.watchUrl(c.id); persist(true); }
+          } catch (e) {
+            busy = false; closeBtn.disabled = false;
+            if (!alive) return;
+            if (e.offline) { setup(null); return; }
+            body.replaceChildren(say('', 'Couldn\'t download it: ' + e.message), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: ask }, 'Back')));
+          }
+        }
+        start();
+      }
+
       // let go of the open song (saved first) before another takes its place
       function leaveSong() {
         if (P.setup) persist(true);
@@ -677,10 +813,12 @@ export default function transcribe(UI) {
         } else {
           c.append(h('h2', { text: 'Load a song' }),
             h('p', { text: 'Pick an audio or video file from this device: MP3, M4A, WAV, AAC, FLAC, MP4, MOV or WebM. For video, the app uses the soundtrack and shows the picture in sync when it can.' }),
-            h('p', { class: 'small muted', text: 'The app can\'t download from YouTube or other websites. Use a file you have, and paste the YouTube link into the song\'s reference field so it\'s one tap away.' }));
+            h('p', { class: 'small muted', text: canFetch() ? 'Or load the song playing on Spotify, a YouTube link or a song you search for, with ♫ Load what\'s playing (it needs a small helper on this laptop).' :
+              'The app can\'t download from YouTube or other websites. Use a file you have, and paste the YouTube link into the song\'s reference field so it\'s one tap away.' }));
         }
         c.append(h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => pickFile(!missing) }, missing ? 'Choose the file' : 'Choose a file'),
-          missing ? h('button', { class: 'btn ghost', onclick: () => pickFile(true) }, 'Load another song') : null));
+          missing ? h('button', { class: 'btn ghost', onclick: () => pickFile(true) }, 'Load another song') : null,
+          canFetch() ? h('button', { class: missing ? 'btn ghost' : 'btn', onclick: showFetch }, '♫ Load what\'s playing') : null));
         root.append(c);
         const others = E.listSongs().filter(sg => !missing || sg.id !== missing.id);
         if (others.length) root.append(h('div', { class: 'card tr-ui' }, h('h2', { text: 'Your songs' }),
@@ -2052,6 +2190,7 @@ export default function transcribe(UI) {
       (async () => {
         const p = ctx.params || {};
         if (p.file) { loadFile(p.file, null); return; }
+        if (p.fetch && canFetch()) { loaderCard(null); showFetch(); return; }
         if (p.song) {
           if (!E.getSong(p.song)) { loaderCard(null); return; }
           openSong(p.song);
@@ -2066,6 +2205,7 @@ export default function transcribe(UI) {
       return () => {
         P.alive = false; P.anToken++;
         if (songSheet) songSheet.close();
+        if (fetchSheet) fetchSheet.close();
         setSongSource(null);
         persist(true);
         clearTimeout(saveTimer);

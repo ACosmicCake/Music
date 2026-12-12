@@ -30,8 +30,17 @@ export async function refreshTaste() {
 }
 
 /* At start: finish a Spotify login we just came back from, read the top artists and show what changed */
-export async function bootSpotify(openSettings) {
+export async function bootSpotify(openSettings, openFetch) {
   let fresh = false;
+  // a login started from Transcribe's Load what's playing goes back there
+  let then = null;
+  try { then = sessionStorage.getItem('ww-sp-then'); sessionStorage.removeItem('ww-sp-then'); } catch (e) { /* blocked */ }
+  if (then === 'fetch' && openFetch) {
+    try { fresh = await Sp.finishLogin(); } catch (e) { toast('Spotify could not connect: ' + e.message); }
+    if (fresh) { toast('Spotify connected'); refreshTaste().catch(() => {}); }
+    openFetch();
+    return;
+  }
   try { fresh = await Sp.finishLogin(); } catch (e) { toast('Spotify could not connect: ' + e.message); if (openSettings) openSettings(); return; }
   if (!fresh) return;
   try {
