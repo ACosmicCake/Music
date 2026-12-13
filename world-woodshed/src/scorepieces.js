@@ -5,10 +5,15 @@
 import { quantize, guessKey, okTime, cleanDraft } from './notate.js';
 import { writtenUp, readMelodyFile } from './melody.js';
 import { parseMidi, midiToDraft, midiLines, clefFor } from './midiread.js';
+import { layoutFromXML } from './pagelayout.js';
+
+export const ROWS_LINE = 'rows';
 
 /* A score file → { notes: [{ s, e, midi }] (quarters, sounding or written pitch), title, bpm, time, clef,
    lines: [{ id, name, clef }] (every staff of a MusicXML score, every track of a MIDI file), line (the one
-   read) }. `line` picks one ('part:staff' for MusicXML, 'track:channel' for MIDI); the top line otherwise. */
+   read) }. `line` picks one ('part:staff' for MusicXML, 'track:channel' for MIDI, ROWS_LINE for the rows of a
+   first line printed with more staves than the rest, in turn, which such a score reads by default); the top
+   line otherwise. */
 export async function readScoreMelody(name, blob, line = null) {
   if (/\.midi?$/i.test(name)) {
     const m = parseMidi(new Uint8Array(await blob.arrayBuffer()));
@@ -18,13 +23,63 @@ export async function readScoreMelody(name, blob, line = null) {
     return { notes: d.notes, title: d.title, bpm: d.bpm, time: d.time, clef: clefFor(d.notes.map(n => n.midi)),
       lines: lines.map(l => ({ id: l.id, name: l.name, clef: l.low < 50 ? 'bass' : 'treble' })), line: pick };
   }
-  const [part, staff] = String(line || '').split(':');
-  const mel = await readMelodyFile(name, blob, line ? { part: +part, staff } : null);
+  const opening = /\.(musicxml|xml)$/i.test(name) ? openingRows(layoutFromXML(await blob.text())) : null;
+  // (such a score is read row by row unless another line is picked)
+  if (opening && (line === ROWS_LINE || line == null)) {
+    const mels = [];
+    for (let r = 0; r < opening.rows; r++) mels.push(await readMelodyFile(name, blob, { part: opening.parts[r], staff: '1' }));
+    const mel = rowsInTurn(mels, opening.bars);
+    if (mel) return Object.assign(mel, { lines: linesOf(mel, opening), line: ROWS_LINE });
+  }
+  const [part, staff] = String(line === ROWS_LINE ? '' : line || '').split(':');
+  const mel = await readMelodyFile(name, blob, line && line !== ROWS_LINE ? { part: +part, staff } : null);
   if (mel.staves) {
-    mel.lines = mel.staves.map(x => ({ id: x.part + ':' + x.staff, name: x.name, clef: x.clef }));
+    mel.lines = linesOf(mel, opening);
     mel.line = mel.part + ':' + mel.staff;
   }
   return mel;
+}
+const linesOf = (mel, opening) => (mel.staves || []).map(x => ({ id: x.part + ':' + x.staff, name: x.name, clef: x.clef }))
+  .concat(opening ? [{ id: ROWS_LINE, name: 'Rows 1 to ' + opening.rows + ' of the first line in turn, then Part 1', clef: 'treble' }] : []);
+
+/* A score read from a page whose first line has more staves than the rest (Pan's "rough hue": a three-row
+   matrix over a duet): { rows, bars (how many bars that line holds), parts (the part of each row) }, or null.
+   Each row there is a part of one staff (layout.rows: the rows of each part). */
+export function openingRows(layout) {
+  if (!layout || !layout.bars || !layout.bars.length || !layout.bars[0]) return null;
+  const n = layout.bars[0].rows.length, p0 = layout.bars[0].p;
+  let k = 0;
+  while (k < layout.bars.length && layout.bars[k] && layout.bars[k].rows.length === n && layout.bars[k].p === p0 && (k === 0 || layout.bars[k].x0 > layout.bars[k - 1].x0)) k++;
+  if (n < 2 || k >= layout.bars.length || !layout.bars.slice(k).every(b => !b || b.rows.length < n)) return null;
+  const parts = [];
+  (layout.rows || []).forEach((rs, pi) => { if (rs.length === 1 && rs[0] < n) parts[rs[0]] = pi; });
+  for (let r = 0; r < n; r++) if (!Number.isInteger(parts[r])) return null;
+  return { rows: n, bars: k, parts };
+}
+
+/* The first `k` bars of each row in turn (row 1, then 2, then 3), then the rest of row 1: one melody, read as
+   written. Each bar keeps where it came from in `from` ({ b: the score bar, row }) for the cursor on the page. */
+export function rowsInTurn(mels, k) {
+  const top = mels[0];
+  if (!top || !top.written || !mels.every(m => m.written && m.written.bars.length >= k)) return null;
+  const order = [];
+  mels.forEach((m, row) => { for (let b = 0; b < k; b++) order.push({ m, b, row }); });
+  for (let b = k; b < top.written.bars.length; b++) order.push({ m: top, b, row: 0 });
+  const startOf = (m, b) => m.written.starts[b], endOf = (m, b) => (b + 1 < m.written.starts.length ? m.written.starts[b + 1] : Infinity);
+  const notes = [], starts = [], times = [];
+  let pos = 0;
+  order.forEach(({ m, b }) => {
+    const s0 = startOf(m, b), len = (b + 1 < m.written.starts.length ? m.written.starts[b + 1] : m.notes.reduce((a, n) => Math.max(a, n.e), s0)) - s0;
+    starts.push(pos);
+    m.notes.filter(n => n.s >= s0 - 1e-6 && n.s < endOf(m, b) - 1e-6).forEach(n => notes.push({ s: n.s - s0 + pos, e: n.e - s0 + pos, midi: n.midi }));
+    if (Array.isArray(m.times)) times.push(m.times[b]);
+    pos += len;
+  });
+  return Object.assign({}, top, {
+    notes, repeats: [], times: times.length === order.length ? times : top.times,
+    written: { bars: order.map(({ m, b }) => m.written.bars[b]), starts },
+    from: order.map(({ b, row }) => ({ b, row }))
+  });
 }
 
 /* The melody cut into sections of `per` bars: [{ from, to (bar numbers from 1), piece }]. per = Infinity (or 0)
@@ -107,6 +162,8 @@ export function sections(melody, per = 4) {
     if (slice.every(bar => bar.every(n => n.midi == null))) return; // nothing to read
     // src: the score bar each bar is (from 0, as written), for reading from the printed page (src/pagelayout.js)
     const piece = { key, time, bars: slice, src: x.idx.slice() };
+    // rows read in turn (rowsInTurn): each bar's own place on the page and staff row
+    if (melody.from && wr) { piece.src = x.idx.map(b => melody.from[b].b); piece.rows = x.idx.map(b => melody.from[b].row); }
     // a time that changes from bar to bar: each bar's (notation.js draws a new signature where it changes)
     if (barTimes) { piece.times = x.idx.map(b => barTimes[b]); piece.time = piece.times[0]; }
     if (bass) piece.clef = 'bass';

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sections, readScoreMelody } from '../src/scorepieces.js';
+import { sections, readScoreMelody, openingRows, ROWS_LINE } from '../src/scorepieces.js';
+import { encodeLayout, layoutFromXML, spots } from '../src/pagelayout.js';
 import { toMusicXML, toMidi } from '../src/notate.js';
 import { pieceLength, playLength, attacks, eventStarts } from '../src/content/reading.js';
 
@@ -211,5 +212,51 @@ describe('a MusicXML score is read as it is written', () => {
     const p = await read(score([[N('G4', 'quarter')], [N('C5', 'half'), N('D5', 'half')]], true));
     expect(p.bars[0].map(n => n.midi)).toEqual([null, null, 67]);
     expect(p.bars[1].map(n => n.midi)).toEqual([72, 74]);
+  });
+});
+
+describe('a first line with more rows than the rest (a matrix over a duet), read row by row', () => {
+  const note = (p, d) => `<note><pitch><step>${p[0]}</step><octave>${p[1]}</octave></pitch><duration>${d}</duration><voice>1</voice><type>${d === 4 ? 'whole' : 'half'}</type></note>`;
+  const rest = '<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>';
+  // three parts of one staff; parts 2 and 3 play only the first two bars, then rest
+  const part = (id, bars) => `<part id="${id}">` + bars.map((b, i) => `<measure number="${i + 1}">${i === 0 ? '<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes>' : ''}${b}</measure>`).join('') + '</part>';
+  const row = (y, xs) => ({ y0: y, y1: y + 0.04, xs });
+  const layout = { rows: [[0], [1], [2]], bars: [
+    { p: 0, x0: 0.1, x1: 0.5, rows: [row(0.1, [0.2]), row(0.2, [0.2]), row(0.3, [0.2])] },
+    { p: 0, x0: 0.5, x1: 0.9, rows: [row(0.1, [0.6]), row(0.2, [0.6]), row(0.3, [0.6])] },
+    { p: 0, x0: 0.1, x1: 0.5, rows: [row(0.5, [0.2]), row(0.6, [])] },
+    { p: 0, x0: 0.5, x1: 0.9, rows: [row(0.5, [0.6]), row(0.6, [])] }
+  ] };
+  const xml = `<?xml version="1.0"?><score-partwise><identification><miscellaneous><miscellaneous-field name="ww-page-layout">${encodeLayout(layout, 1).replace(/"/g, '&quot;')}</miscellaneous-field></miscellaneous></identification>` +
+    '<part-list><score-part id="P1"><part-name>1</part-name></score-part><score-part id="P2"><part-name>2</part-name></score-part><score-part id="P3"><part-name>3</part-name></score-part></part-list>' +
+    part('P1', [note('C5', 4), note('D5', 4), note('E5', 4), note('F5', 4)]) +
+    part('P2', [note('G4', 4), note('A4', 4), rest, rest]) +
+    part('P3', [note('B4', 4), note('C5', 4), rest, rest]) + '</score-partwise>';
+  const first = bars => bars.map(b => b[0].midi);
+
+  it('finds the rows of the first line only when it has more than every later line', () => {
+    expect(openingRows(layout)).toEqual({ rows: 3, bars: 2, parts: [0, 1, 2] });
+    expect(openingRows({ rows: [[0], [1]], bars: layout.bars.slice(2) })).toBe(null);
+    expect(openingRows({ rows: layout.rows, bars: layout.bars.slice(0, 2) })).toBe(null);
+    expect(openingRows(null)).toBe(null);
+  });
+
+  it('reads rows 1, 2 and 3 of the first line in turn, then the rest, with each bar on its own row of the page', async () => {
+    const m = await readScoreMelody('m (notes read).musicxml', new Blob([xml]));
+    expect(m.line).toBe(ROWS_LINE);
+    expect(m.lines.map(l => l.id)).toContain(ROWS_LINE);
+    const p = sections(m, 0)[0].piece;
+    expect(first(p.bars)).toEqual([72, 74, 67, 69, 71, 72, 76, 77]);
+    expect(p.src).toEqual([0, 1, 0, 1, 0, 1, 2, 3]);
+    expect(p.rows).toEqual([0, 0, 1, 1, 2, 2, 0, 0]);
+    expect(spots(p, layoutFromXML(xml)).map(s => s.y0)).toEqual([0.1, 0.1, 0.2, 0.2, 0.3, 0.3, 0.5, 0.5]);
+    // sections of a few bars keep it
+    expect(sections(m, 4).map(x => x.piece.rows)).toEqual([[0, 0, 1, 1], [2, 2, 0, 0]]);
+  });
+
+  it('another line picked reads that part alone', async () => {
+    const m = await readScoreMelody('m (notes read).musicxml', new Blob([xml]), '1:1');
+    expect(first(sections(m, 0)[0].piece.bars).slice(0, 2)).toEqual([67, 69]);
+    expect(sections(m, 0)[0].piece.rows).toBeUndefined();
   });
 });
