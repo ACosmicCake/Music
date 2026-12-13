@@ -52,14 +52,14 @@ export function rowOf(layout, line) {
 
 /* Where each note of a reading piece sits on the page: one spot per note of piece.bars.flat(), or null.
    piece.src gives the score bar each of its bars is (sections() in src/scorepieces.js), else bar for bar.
-   A spot is { p (page from 0), b (score bar), bi (the piece's bar), x, y0, y1 (the staff row's top and bottom line) }: x is the
+   piece.rows gives each bar's staff row when it is not `row` (rows read in turn). A spot is { p (page from 0), b (score bar), bi (the piece's bar), x, y0, y1 (the staff row's top and bottom line) }: x is the
    printed note's own place when the bar holds as many as were read from the page, else its place by time. */
 export function spots(piece, layout, row = 0) {
   const out = [];
   if (!piece || !layout) return out;
   piece.bars.forEach((bar, bi) => {
     const b = piece.src ? piece.src[bi] : bi, L = layout.bars[b];
-    const R = L && (L.rows[row] || L.rows[0]);
+    const R = L && (L.rows[piece.rows ? piece.rows[bi] : row] || L.rows[0]);
     if (!R) { bar.forEach(() => out.push(null)); return; }
     const len = bar.reduce((a, n) => a + durOf(n), 0) || 1;
     // a bar's first notes come after the clef and key at a line's start: by time, within the notes read
