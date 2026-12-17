@@ -147,6 +147,7 @@ function moveLevels(s, map, top, fill) {
       }
     });
     rd.items = items;
+    if (rd.top && map[rd.top]) rd.top = +map[rd.top]; // the highest level opened moves with its level
   }
   const bpm = s.settings && s.settings.readingBpm;
   if (isObj(bpm)) {
@@ -195,7 +196,9 @@ export function rebuildHistory(s, prev = {}) {
 function mergeSkills(a = {}, b = {}) {
   return byKey(a, b, (x, y) => {
     if (!x) return y; if (!y) return x;
-    return { items: byKey(x.items, y.items), conf: byKey(x.conf, y.conf, maxNum), last: maxNum(x.last, y.last) };
+    const m = { items: byKey(x.items, y.items), conf: byKey(x.conf, y.conf, maxNum), last: maxNum(x.last, y.last) };
+    if (x.top || y.top) m.top = maxNum(x.top, y.top); // the highest level opened stays open on every device
+    return m;
   });
 }
 function mergeHdev(a = {}, b = {}) {

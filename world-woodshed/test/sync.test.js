@@ -400,4 +400,11 @@ describe('erase every device', () => {
   it('an erase is part of what syncs', () => {
     expect(digest(st({ resetAt: 5 }))).not.toBe(digest(st({})));
   });
+  it('keeps the highest level opened on either device', () => {
+    const base = x => Object.assign({ v: 1, created: 1, updatedAt: 1, skills: {}, history: {}, hdev: {}, tomb: {}, settings: {}, cur: {} }, x);
+    const a = base({ skills: { chords: { items: {}, conf: {}, last: 1, top: 3 } } });
+    const b = base({ skills: { chords: { items: {}, conf: {}, last: 2, top: 2 } } });
+    expect(merge(a, b).skills.chords.top).toBe(3);
+    expect(merge(b, a).skills.chords.top).toBe(3);
+  });
 });
