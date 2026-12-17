@@ -472,7 +472,9 @@ function unlockedTier(skill) {
     const avg = seen.length ? seen.reduce((a, x) => a + ss.items[x.id].ema, 0) / seen.length : 0;
     if (coverage >= 0.8 && avg >= 0.75) tier++; else break;
   }
-  return tier;
+  // a level once opened stays open: a dip in accuracy later never closes it again (ss.top, merged by max)
+  if (tier > (ss.top || 0)) { ss.top = tier; scheduleSave(); }
+  return Math.max(1, Math.min(maxTier, Math.max(tier, ss.top || 1)));
 }
 /* What stands between you and the next level of a skill, in plain words */
 function levelProgress(skill) {

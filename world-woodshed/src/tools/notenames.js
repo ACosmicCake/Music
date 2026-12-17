@@ -21,6 +21,12 @@ const TIPS = {
 const prefs = () => Object.assign({ kind: 'notes', staff: 't', answer: 'name', levels: {} }, (E.state.settings || {}).staffNames || {});
 const savePrefs = v => E.setSetting('staffNames', Object.assign(prefs(), v));
 const seen = () => (E.skillState(SKILL) || {}).items || {};
+/* the highest level open for a staff and kind: once opened it stays open (prefs().opened), however accuracy dips later */
+function openNow(staff, kind) {
+  const key = kind + ':' + staff, was = (prefs().opened || {})[key] || 1, now = openLevel(staff, kind, seen());
+  if (now > was) savePrefs({ opened: Object.assign({}, prefs().opened, { [key]: now }) });
+  return Math.min(LEVELS.length, Math.max(now, was));
+}
 
 tool('notenames', {
   tab: 'train', skill: SKILL, title: 'Note names', eyebrow: 'Reading · treble, bass and grand staff',
@@ -32,7 +38,7 @@ tool('notenames', {
     if (STAVES[p.staff]) staff = p.staff;
     const lvKey = () => kind + ':' + staff;
     let level = 1;
-    const pickLevel = () => { const s = prefs().levels[lvKey()]; level = s >= 1 && s <= LEVELS.length ? s : openLevel(staff, kind, seen()); };
+    const pickLevel = () => { const s = prefs().levels[lvKey()]; level = s >= 1 && s <= LEVELS.length ? s : openNow(staff, kind); };
     pickLevel();
 
     const wrap = h('div', { class: 'stack nn-wrap' });
@@ -49,7 +55,7 @@ tool('notenames', {
     }
     function renderSetup() {
       setup.innerHTML = '';
-      const open = openLevel(staff, kind, seen());
+      const open = openNow(staff, kind);
       const lv = LEVELS[level - 1];
       const levels = h('div', { class: 'seg nn-levels', role: 'group', 'aria-label': 'Level' }, LEVELS.map(L => h('button', {
         'aria-pressed': L.id === level ? 'true' : 'false', title: L.id > open ? 'Not open yet: you can still try it' : '',

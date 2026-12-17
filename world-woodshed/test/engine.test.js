@@ -68,6 +68,15 @@ describe('mastery and levels', () => {
     expect(E.unlockedTier('chords')).toBeGreaterThanOrEqual(2);
     expect(E.unlocked('chords').some(x => x.tier === 2)).toBe(true);
   });
+  it('keeps a level open once opened, even when accuracy dips later', () => {
+    const tier1 = E.universe('chords').filter(x => x.tier === 1);
+    tier1.forEach(x => E.record('chords', x.id, true));
+    const open = E.unlockedTier('chords');
+    expect(open).toBeGreaterThanOrEqual(2);
+    tier1.forEach(x => { for (let i = 0; i < 6; i++) E.record('chords', x.id, false); });
+    expect(E.unlockedTier('chords')).toBe(open);
+    expect(E.unlocked('chords').some(x => x.tier === 2)).toBe(true);
+  });
   it('does not open a level while accuracy is low', () => {
     E.universe('chords').filter(x => x.tier === 1).forEach(x => { E.record('chords', x.id, true); E.record('chords', x.id, false); E.record('chords', x.id, false); });
     expect(E.unlockedTier('chords')).toBe(1);
