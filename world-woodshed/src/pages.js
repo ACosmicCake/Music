@@ -1,7 +1,7 @@
 import D from './data.js';
 import E from './engine.js';
 import { practiceDate } from './day.js';
-import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView } from './ui/core.js';
+import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES } from './ui/core.js';
 import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
 import { ribbon, awayButton } from './ui/routine.js';
@@ -275,11 +275,11 @@ function settingsLink(what) {
    ====================================================== */
 export function settingsPage() {
   const from = ui.runner ? null : ui.tab; // opened from inside a tool: Back goes to the tab, as a tool's own Back does
-  teardown(); ui.runner = { id: 'settings', opts: {} }; renderTabs();
+  teardown(); ui.runner = { id: 'settings', opts: {} }; remember('#settings', settingsPage); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   const st = E.state;
   view.append(h('div', { class: 'pagehead' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => go(from || ui.tab || 'today') }, '← Back'), h('span', { class: 'eyebrow', text: 'This device and your progress' })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => back(() => go(from || ui.tab || 'today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'This device and your progress' })),
     h('h1', { text: 'Settings' })));
   const danger = h('div', { class: 'card' });
   danger.append(h('h3', { text: 'Reset progress' }), h('div', { class: 'spread' }, h('span', { class: 'small muted', text: E.storageNote() + '. Timing correction: ' + (st.settings.latencyMs || 0) + ' ms.' }),
@@ -290,6 +290,7 @@ export function settingsPage() {
   focusView();
 }
 
+ROUTES.settings = () => settingsPage();
 const CONTRAST_SKILLS = ['intervals', 'chords', 'degrees', 'scales', 'rhythmId'];
 /* A link from another device (Link another device), opened from a scanned code: Settings asks to join it */
 let pendingLink = null;
@@ -663,10 +664,8 @@ function updateBox() {
   return h('div', { class: 'stack update-box' }, h('span', { class: 'eyebrow', text: 'App updates' }), h('div', { class: 'row' }, btn, ver), status, get);
 }
 
-// the gear in the top bar opens Settings from anywhere
+// Settings is in the toolbox in the top bar (src/ui/toolbox.js)
 const FINDERS = ['whatchord', 'whatscale', 'chordbook'];
-const gear = document.getElementById('settings-btn');
-if (gear) gear.addEventListener('click', () => settingsPage());
 // the tuning fork beside it opens the tuner from anywhere; Back returns to the tab you were on
 const fork = document.getElementById('tuner-btn');
 if (fork) fork.addEventListener('click', () => { if (!(ui.runner && ui.runner.id === 'tuner')) openTool('tuner', { returnTab: ui.tab }); });

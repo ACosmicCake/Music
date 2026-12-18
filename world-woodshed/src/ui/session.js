@@ -1,7 +1,7 @@
 /* World Woodshed — practice session runner: timer, session bar, time-up chime, finish screen */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS } from './core.js';
+import { h, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS, remember } from './core.js';
 import { paramsFor, blockTitle, describe, fmtClock, fmtMin, totalOf, blockDef } from '../routines.js';
 import Cur from '../curriculum.js';
 import D from '../data.js';
@@ -290,7 +290,7 @@ function render() {
 /* ---------- finish ---------- */
 export function finishScreen() {
   const s = E.session(); if (!s) { go('routine'); return; }
-  teardown(); ui.runner = { id: 'session-end', opts: {} }; ui.tab = 'routine'; renderTabs();
+  teardown(); ui.runner = { id: 'session-end', opts: {} }; ui.tab = 'routine'; remember('#routine', () => go('routine')); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   const sec = s.blocks.reduce((a, b) => a + (b.elapsed || 0), 0) / 1000;
   const done = s.blocks.filter(b => b.done).length;

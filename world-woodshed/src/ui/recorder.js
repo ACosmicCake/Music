@@ -132,7 +132,7 @@ function rollingPanel() {
   return { el, cleanup: () => { off(); clearInterval(tick); } };
 }
 
-/* ---------- the top bar's ⏺ (laptops only) ---------- */
+/* ---------- the top bar's ⏺ (laptops only, shown while it records; the toolbox opens it otherwise) ---------- */
 let pop = null, popPanel = null;
 function closePop() {
   if (!pop) return;
@@ -155,6 +155,9 @@ function openPop(btn) {
   document.body.append(pop);
   btn.setAttribute('aria-expanded', 'true');
 }
+/* the panel from the toolbox (src/ui/toolbox.js), laptops only */
+export function openRolling(anchor) { if (isLaptop()) openPop(anchor); }
+export const canRoll = () => isLaptop();
 function topBarButton() {
   const end = document.querySelector('.topbar-end'), fork = document.getElementById('finder-btn') || document.getElementById('tuner-btn');
   if (!end || document.getElementById('rec-btn')) return;
@@ -168,6 +171,8 @@ function topBarButton() {
     btn.classList.toggle('waiting', R.state === 'waiting');
     const t = on ? 'Keeping the last 20 minutes (' + clock(Rolling.seconds) + '): click to save' : R.state === 'waiting' ? 'The last 20 minutes: starts at your first click' : 'Keep the last 20 minutes';
     btn.title = t; btn.setAttribute('aria-label', t);
+    // shown only while it keeps (or waits to keep) the last 20 minutes; the toolbox switches it on
+    btn.hidden = !on && R.state !== 'waiting';
   };
   paint(); Rolling.on(paint); setInterval(() => { if (R.state === 'on') paint(); }, 5000);
   // a download's link click (a failed save's fallback) isn't you clicking away

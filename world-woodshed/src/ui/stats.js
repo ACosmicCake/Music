@@ -6,7 +6,7 @@ import E from '../engine.js';
 import Cur from '../curriculum.js';
 import St from '../stats.js';
 import { practiceDate } from '../day.js';
-import { view, h, s, ui, go, renderTabs, teardown, focusView } from './core.js';
+import { view, h, s, ui, go, renderTabs, teardown, focusView, remember, back, ROUTES } from './core.js';
 import { fmtMin } from '../routines.js';
 import { weekReviewCard } from './weekreview.js';
 import { spell, keyPrefersFlats } from '../theory.js';
@@ -19,11 +19,12 @@ const pct = x => Math.round(x * 100) + '%';
 const hm = m => { m = Math.round(m); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + m % 60 + 'm' : ''); }; // short, for the narrow column
 let span = 8; // weeks shown; kept while the app is open
 
+ROUTES.stats = () => statsPage();
 export function statsPage(opts = {}) {
-  teardown(); ui.runner = { id: 'stats', opts: {} }; renderTabs();
+  teardown(); ui.runner = { id: 'stats', opts: {} }; remember('#stats', () => statsPage(opts)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   view.append(h('div', { class: 'hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => go(ui.tab || 'today') }, '← Back'), h('span', { class: 'eyebrow', text: 'Statistics' })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => back(() => go(ui.tab || 'today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'Statistics' })),
     h('h1', { text: 'Your practice in numbers' }),
     h('p', { class: 'lede', text: 'Where your time went, how your accuracy is moving, and what comes up for review tomorrow. Every device you practise on is counted.' })));
   const body = h('div', { class: 'stack', style: { gap: '18px' } });

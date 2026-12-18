@@ -13,7 +13,7 @@ import A from './audio.js';
 import Cur from './curriculum.js';
 import './drumkit.js';
 import Guitars from './guitars.js';
-import { h, s, tool, openTool, go, Fretboard, positionsOfPc, toast, bar, noteName, TOOLS, PAGES, TABS, TAB_ALIASES, ICONS, renderTabs, ui, paintSync, applyDisplay, watchErrors } from './ui/core.js';
+import { h, s, tool, openTool, go, Fretboard, positionsOfPc, toast, bar, noteName, TOOLS, PAGES, TABS, ICONS, renderTabs, ui, paintSync, applyDisplay, watchErrors, openRoute, canGoBack } from './ui/core.js';
 import './tools/ear.js';
 import './tools/dictation.js';
 import './tools/rhythm.js';
@@ -51,6 +51,7 @@ import './ui/library.js';
 import { bootRecorder } from './ui/recorder.js';
 import { bootNameIt } from './ui/nameit.js';
 import { bootReminders } from './ui/reminders.js';
+import { bootToolbox } from './ui/toolbox.js';
 import transcribe from './tools/transcribe-lazy.js';
 import { registerApp } from './pwa.js';
 import { isNative, onBack, backgroundSound } from './native.js';
@@ -79,6 +80,7 @@ initReminder();
 bootRecorder();
 bootNameIt();
 bootReminders();
+bootToolbox();
 let resizeT = null;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(applyDisplay, 150); });
 E.onChange(applyDisplay);
@@ -91,9 +93,9 @@ E.onChange(st => Guitars.setVoice(st.settings.guitarSound));
 Cur.migrate();
 bootSession();
 paintSync();
-const hashTab = () => { const t = (location.hash || '').replace('#', ''); return TABS.some(x => x[0] === t) || TAB_ALIASES[t] ? t : null; };
 const startHash = location.hash;
-go(hashTab() || 'today');
+// every screen has an address (#train/rhythm, #tool/intervals, #learn/style/cuba…): a reload or a saved link opens it
+if (startHash === '#go' || !openRoute(startHash)) go('today');
 if (startHash === '#go') openTool('commute', { returnTab: 'today' }); // the 'On the go' shortcut
 // coming back from the Spotify login (Settings → Your music taste): finish it, then show what it found
 if (!isNative() && /[?&](code|error)=/.test(location.search)) bootSpotify(settingsPage, () => openTool('transcribe', { returnTab: 'library', params: { fetch: true } }));
@@ -101,13 +103,19 @@ if (!isNative() && /[?&](code|error)=/.test(location.search)) bootSpotify(settin
 function takeLink(hash = location.hash) {
   if (!isLinkHash(hash)) return false;
   const cfg = decodeLink(hash);
-  history.replaceState(null, '', location.pathname + location.search + '#' + (ui.tab || 'today'));
+  history.replaceState(history.state, '', location.pathname + location.search + '#' + (ui.tab || 'today'));
   if (cfg) offerLink(cfg); else toast('That link is broken. Copy it again on the device that syncs.');
   return true;
 }
 takeLink(startHash); // go() above already put #today in the address bar
 // Links and app shortcuts like #transcribe switch tabs without a reload.
-window.addEventListener('hashchange', () => { if (takeLink()) return; if (location.hash === '#go') { openTool('commute', { returnTab: 'today' }); return; } const t = hashTab(); if (t && (t !== ui.tab || ui.runner)) go(t); });
+// Back and Forward between the app's own screens are handled by popstate in src/ui/core.js (their entries carry ww).
+window.addEventListener('hashchange', () => {
+  if (history.state && typeof history.state.ww === 'number') return;
+  if (takeLink()) return;
+  if (location.hash === '#go') { openTool('commute', { returnTab: 'today' }); return; }
+  openRoute(location.hash);
+});
 // The Android app has no service worker (it is already offline); its back button closes tools first.
 if (!isNative()) registerApp(toast);
 // the Android app: a "playing" notification while a rhythm, the metronome, the band or a drone plays, so
@@ -115,4 +123,4 @@ if (!isNative()) registerApp(toast);
 A.onPlaying(on => backgroundSound(on, (ui.runner && TOOLS[ui.runner.id] && TOOLS[ui.runner.id].title) || 'Playing', () => A.haltLoops()));
 // a full-screen view inside a tool marks its close button with data-back-close: back closes that first
 // (the last one: a panel opened over a full-screen view, such as Name it over Transcribe, closes before it)
-onBack(() => { const x = [...document.querySelectorAll('[data-back-close]')].pop(); if (x) { x.click(); return true; } if (ui.runner) { go(ui.tab || 'today'); return true; } if (ui.tab !== 'today') { go('today'); return true; } return false; });
+onBack(() => { const x = [...document.querySelectorAll('[data-back-close]')].pop(); if (x) { x.click(); return true; } if (canGoBack()) { history.back(); return true; } if (ui.runner) { go(ui.tab || 'today'); return true; } if (ui.tab !== 'today') { go('today'); return true; } return false; });

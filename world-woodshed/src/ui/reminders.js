@@ -1,8 +1,9 @@
 /* World Woodshed — the reminders in the top bar (rules in src/reminders.js), at Pan's request: a line under the
    top bar saying to sing what you play, and every few minutes (2 to 60, Pan's choice) a nudge to sit up straight,
-   on every page; the nudge is a big card over the page. The button beside the tuner opens the switches and the rate. Time counts only while the app is
+   on Practice and inside tools (the nudge, a big card over the page, on every page). The toolbox in the top bar
+   (src/ui/toolbox.js) opens the switches and the rate. Time counts only while the app is
    on screen. */
-import { h, s } from './core.js';
+import { h } from './core.js';
 import E from '../engine.js';
 import { remindersOf, tick, EVERY, SING, POSTURE } from '../reminders.js';
 import './reminders.css';
@@ -44,9 +45,12 @@ function closePop() {
   if (!pop) return;
   pop.remove(); pop = null;
   if (btn) btn.setAttribute('aria-expanded', 'false');
+  btn = null;
 }
-function openPop() {
+/* the switches and the rate, under the button that opened them (the toolbox) */
+export function openReminders(anchor) {
   if (pop) { closePop(); return; }
+  btn = anchor;
   const body = h('div', { class: 'rem-body' });
   const draw = () => {
     const r = get();
@@ -76,17 +80,11 @@ function openPop() {
 function refresh() {
   const r = get();
   paint(r.posture && count.left > 0 ? 'posture' : r.sing ? 'sing' : null);
-  if (btn) btn.classList.toggle('off', !r.sing && !r.posture);
 }
 
 export function bootReminders() {
-  const end = document.querySelector('.topbar-end'), bar = document.querySelector('.topbar');
-  if (!end || !bar || document.getElementById('remind-btn')) return;
-  btn = h('button', { class: 'gear remind-btn', id: 'remind-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': 'Reminders: sing it, straight back', title: 'Reminders: sing it, straight back' });
-  // someone sitting up straight
-  btn.append(s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('circle', { cx: 12, cy: 4.5, r: 2.2 }), s('path', { d: 'M12 8v8M7.5 11h9M9 21l3-5 3 5' })));
-  btn.addEventListener('click', ev => { ev.stopPropagation(); openPop(); });
-  end.insertBefore(btn, document.getElementById('tuner-btn') || end.firstChild);
+  const bar = document.querySelector('.topbar');
+  if (!bar || line) return;
   line = h('div', { class: 'remind-line', role: 'status', 'aria-live': 'polite', hidden: true });
   bar.append(line);
   // Transcribe's full screen covers the top bar: the line moves out of it (its stacking) to sit above the deck
@@ -100,9 +98,9 @@ export function bootReminders() {
     if (t.show !== showing) paint(t.show);
   }, 1000);
   E.onChange(refresh);
-  document.addEventListener('click', ev => { if (pop && !pop.contains(ev.target) && ev.target !== btn && document.body.contains(ev.target)) closePop(); });
+  document.addEventListener('click', ev => { if (pop && !pop.contains(ev.target) && !(btn && btn.contains(ev.target)) && document.body.contains(ev.target)) closePop(); });
   document.addEventListener('keydown', ev => {
-    if (pop && ev.key === 'Escape') { ev.stopPropagation(); closePop(); btn.focus(); }
+    if (pop && ev.key === 'Escape') { ev.stopPropagation(); const b = btn; closePop(); if (b && b.isConnected) b.focus(); }
     else if (bigEl && ev.key === 'Escape') { ev.stopPropagation(); count = { sec: 0, left: 0 }; paint(get().sing ? 'sing' : null); }
   }, true);
 }

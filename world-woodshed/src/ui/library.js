@@ -7,7 +7,7 @@
 import './library.css';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
-import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool } from './core.js';
+import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, ROUTES } from './core.js';
 import Cur from '../curriculum.js';
 import E from '../engine.js';
 import { shareBlob, openBlob, isNative } from '../native.js';
@@ -290,8 +290,9 @@ function syncLine() {
 }
 
 /* ---------- one entry: status, pages and files, details ---------- */
+ROUTES.library = ([what, id]) => { if (what !== 'entry') return false; if (id && L.getEntry(id)) entryPage(id); else go('library'); };
 export function entryPage(id, opts = {}) {
-  teardown(); ui.runner = { id: 'library-entry', opts: {} }; renderTabs();
+  teardown(); ui.runner = { id: 'library-entry', opts: {} }; ui.tab = 'library'; remember('#library/entry/' + encodeURIComponent(id), () => entryPage(id)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   leave();
   ui.cleanup = leave;
