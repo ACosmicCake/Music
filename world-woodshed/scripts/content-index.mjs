@@ -15,7 +15,7 @@ const FILES = {
 export const INDEX_FIELDS = {
   techniques: ['id', 'name', 'family', 'styles', 'summary'],
   drills: ['id', 'style', 'players', 'name', 'focus', 'level', 'minutes', 'goal', 'tempo', 'backing'],
-  lessons: ['id', 'level', 'minutes', 'title', 'summary', 'tier', 'styles']
+  lessons: ['id', 'level', 'minutes', 'title', 'summary', 'tier', 'styles', 'practice']
 };
 const dir = new URL('../src/content/', import.meta.url);
 
