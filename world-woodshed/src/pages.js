@@ -6,7 +6,7 @@ import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
 import { ribbon, awayButton } from './ui/routine.js';
 import { startSession, runCurrent, discardSession } from './ui/session.js';
-import { blockTitle, totalOf, fmtMin } from './routines.js';
+import { blockTitle, totalOf, fmtMin, describe, blockDef } from './routines.js';
 import { micSettingsCard } from './ui/mic.js';
 import Cur from './curriculum.js';
 import { shareFile, isNative } from './native.js';
@@ -233,11 +233,17 @@ Object.assign(PAGES, {
         const shown = mine.slice(0, 4);
         pc.append(h('section', { class: 'card stack my-routines' },
           h('div', { class: 'spread' }, h('h2', { text: 'Your routines' }), h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'Edit →')),
-          ...shown.map(r => h('div', { class: 'stack my-routine', style: { gap: '6px' } },
+          ...shown.map((r, ri) => h('div', { class: 'stack my-routine', style: { gap: '6px' } },
             h('div', { class: 'mr-head' },
               h('div', { class: 'stack', style: { gap: '2px', minWidth: 0 } }, h('b', { text: r.name }), h('span', { class: 'small muted', text: fmtMin(totalOf(r.blocks)) + ' · ' + r.blocks.length + ' block' + (r.blocks.length === 1 ? '' : 's') })),
               h('button', { class: 'btn small brass', onclick: () => { E.setActiveRoutine(r.id); startSession(r); } }, '▶ Start')),
             ribbon(r.blocks, { small: true }),
+            // what is in it, block by block (Pan's request); open for the routine on top
+            h('details', { class: 'mr-what', open: ri === 0 }, h('summary', { class: 'small', text: 'What\'s in it' }),
+              h('ol', { class: 'mr-blocks' }, r.blocks.map(b => { const d = describe(b); return h('li', {},
+                h('span', { class: 'mr-dot rseg cat-' + blockDef(b.type).cat, 'aria-hidden': 'true' }),
+                h('span', { class: 'mr-name' }, h('span', { text: blockTitle(b) }), d ? h('span', { class: 'small muted', text: d }) : null),
+                h('span', { class: 'mono small muted mr-min', text: fmtMin(b.minutes) })); }))),
             awayButton(r, 'btn small ghost mr-away'))),
           mine.length > shown.length ? h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'All ' + mine.length + ' routines →') : null));
         const plan = h('details', { class: 'card slim plan-fold' }, h('summary', {}, h('b', { text: 'Or let the app plan a session' }), h('span', { class: 'small muted', text: ' · the smart plan, for the minutes you have' })), smartPlanner({ compact: true }));
