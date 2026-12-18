@@ -225,19 +225,30 @@ Object.assign(PAGES, {
         h('div', { class: 'row' }, h('button', { class: 'btn brass big', onclick: () => runCurrent() }, (ses.parked ? '▶ Pick up: ' : '▶ Resume: ') + (b ? blockTitle(b) : 'finish')), h('button', { class: 'btn ghost', onclick: () => go('routine') }, 'See the plan'),
           h('button', { class: 'btn ghost', onclick: () => { discardSession(); toast('Session ended'); } }, 'End it')));
     } else {
-      // the smart plan is the main way in; your own routines are one tap away
+      // your own routines first (Pan's choice: they use them more than the smart plan), the planner under them
       pc.className = 'stack';
-      pc.append(smartPlanner({ compact: true }));
       const aid = E.activeRoutineId();
-      const r = aid !== 'smart' ? E.getRoutine(aid) : null;
-      if (r) pc.append(h('div', { class: 'card slim' }, h('div', { class: 'spread' },
-        h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: 'Or run your routine' }), h('b', { text: r.name + ' · ' + fmtMin(totalOf(r.blocks)) })),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => startSession(r) }, '▶ Start'), awayButton(r, 'btn small ghost'))), ribbon(r.blocks, { small: true })));
+      const mine = E.routines().slice().sort((a, b) => (b.id === aid) - (a.id === aid));
+      if (mine.length) {
+        const shown = mine.slice(0, 4);
+        pc.append(h('section', { class: 'card stack my-routines' },
+          h('div', { class: 'spread' }, h('h2', { text: 'Your routines' }), h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'Edit →')),
+          ...shown.map(r => h('div', { class: 'stack my-routine', style: { gap: '6px' } },
+            h('div', { class: 'mr-head' },
+              h('div', { class: 'stack', style: { gap: '2px', minWidth: 0 } }, h('b', { text: r.name }), h('span', { class: 'small muted', text: fmtMin(totalOf(r.blocks)) + ' · ' + r.blocks.length + ' block' + (r.blocks.length === 1 ? '' : 's') })),
+              h('button', { class: 'btn small brass', onclick: () => { E.setActiveRoutine(r.id); startSession(r); } }, '▶ Start')),
+            ribbon(r.blocks, { small: true }),
+            awayButton(r, 'btn small ghost mr-away'))),
+          mine.length > shown.length ? h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'All ' + mine.length + ' routines →') : null));
+        const plan = h('details', { class: 'card slim plan-fold' }, h('summary', {}, h('b', { text: 'Or let the app plan a session' }), h('span', { class: 'small muted', text: ' · the smart plan, for the minutes you have' })), smartPlanner({ compact: true }));
+        if (aid === 'smart') plan.open = true;
+        pc.append(plan);
+      } else pc.append(smartPlanner({ compact: true }));
     }
     view.append(pc);
     // the ways in besides the planner, on one row
     view.append(h('div', { class: 'row practice-ways' },
-      h('button', { class: 'btn small', onclick: () => go('routine') }, E.routines().length ? 'Your routines →' : 'Build your own routine →'),
+      h('button', { class: 'btn small', onclick: () => go('routine') }, E.routines().length ? 'New or edit routines →' : 'Build your own routine →'),
       h('button', { class: 'btn small', onclick: () => openTool('commute', { returnTab: 'today' }) }, 'On the go, no guitar →')));
 
     // last week, from Monday until you put it away
