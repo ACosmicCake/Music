@@ -1,7 +1,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks } from '../ui/core.js';
+import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, ROUTES } from '../ui/core.js';
 import { parseChord, prettySym, degreeLabel, spell, keyPrefersFlats } from '../theory.js';
 import { RhythmGrid, playRhythmStep, stepDurFn } from './rhythm.js';
 import { CircleWidget } from './practice.js';
@@ -89,8 +89,11 @@ function tile(id, params) {
 }
 
 /* ---------- Style page ---------- */
+ROUTES.style = ([id]) => { const r = D.REGIONS.find(x => x.id === id); if (!r) return false; stylePage(r); };
+ROUTES.lesson = ([id]) => { const l = D.LESSONS.find(x => x.id === id); if (!l) return false; lessonPage(l); };
+ROUTES.guide = ([id]) => { const t = (D.TECHNIQUES || []).find(x => x.id === id); if (!t) return false; techniquePage(t); };
 export function stylePage(r) {
-  teardown(); ui.runner = { id: 'style', opts: {} }; ui.tab = 'learn'; renderTabs();
+  teardown(); ui.runner = { id: 'style', opts: {} }; ui.tab = 'learn'; remember('#style/' + r.id, () => stylePage(r)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   whenLoaded(loadEssays, ui, view, toast, () => drawStylePage(r));
 }
@@ -244,7 +247,7 @@ function theoryIndex() {
   });
 }
 export function lessonPage(l) {
-  teardown(); ui.runner = { id: 'lesson', opts: {} }; ui.tab = 'learn'; renderTabs();
+  teardown(); ui.runner = { id: 'lesson', opts: {} }; ui.tab = 'learn'; remember('#lesson/' + l.id, () => lessonPage(l)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   view.append(h('div', { class: 'runner-head' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => go('learn', 'theory') }, '← Course'), h('span', { class: 'eyebrow', text: l.level + ' · ' + l.minutes + ' min' }))));
   const body = h('div', { class: 'section' }); view.append(body);
@@ -437,7 +440,7 @@ function techniqueIndex() {
   });
 }
 export function techniquePage(t, back) {
-  teardown(); ui.runner = { id: 'technique-guide', opts: {} }; ui.tab = 'learn'; renderTabs();
+  teardown(); ui.runner = { id: 'technique-guide', opts: {} }; ui.tab = 'learn'; remember('#guide/' + t.id, () => techniquePage(t, back)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   whenLoaded(loadGuides, ui, view, toast, () => drawTechniquePage(t, back), false);
 }
@@ -446,7 +449,7 @@ function drawTechniquePage(t, back) {
   const sections = [];
   const sec = (id, title, ...kids) => { const el = h('section', { class: 'card', id: 'st-' + id }, h('h2', { text: title }), ...kids); sections.push([id, title, el]); return el; };
   view.append(h('div', { class: 'hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => back ? back() : go('learn', 'techniques') }, '← Back'), h('span', { class: 'eyebrow', text: t.family })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => goBack(() => (back ? back() : go('learn', 'techniques'))) }, '← Back'), h('span', { class: 'eyebrow', text: t.family })),
     h('h1', { text: t.name }), h('p', { class: 'lede', text: t.summary }),
     h('div', { class: 'row' },
       ex ? h('button', { class: 'btn brass small', onclick: () => openTool('technique', { params: { exercise: ex.id }, returnTab: 'learn' }) }, '▶ Practise on the tempo ladder') : null,

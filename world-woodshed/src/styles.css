@@ -66,6 +66,12 @@ a { color: var(--patina); }
 .brand-mark { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--brass); position: relative; flex: none; }
 .brand-mark::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--patina); }
 .sync { font-size: 0.75rem; color: var(--muted); font-family: var(--font-mono); }
+/* on a phone the save state is a dot (green when saved, brass otherwise; the words on hover and for screen
+   readers), so the app's name has room */
+@media (max-width: 600px) {
+  .topbar-end .sync { font-size: 0; width: 8px; height: 8px; min-width: 8px; border-radius: 50%; background: var(--patina); flex: none; margin-right: 4px; }
+  .topbar-end .sync.warn { background: var(--brass); }
+}
 .topbar-end { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* the top bar keeps its buttons whole; the save note gives way first, then a running session's pill, then the name */
 .brand { white-space: nowrap; min-width: 0; flex: 0 100 auto; }  /* the name gives way before the buttons do */
@@ -971,6 +977,7 @@ html.compact .brand { font-size: 0.92rem; gap: 6px; }
 html.compact .brand-mark { width: 15px; height: 15px; border-width: 2px; }
 html.compact .brand-mark::after { inset: 3px; }
 html.compact .sync { display: none; }
+html.compact .topbar-end .sync.warn { display: block; }
 html.compact .gear { width: 44px; height: 44px; margin: -10px -10px -10px 0; }
 
 html.compact main { padding-block: 10px 64px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); gap: 10px; }

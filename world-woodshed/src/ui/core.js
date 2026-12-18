@@ -17,6 +17,7 @@ export function paintSync() {
   const note = E.storageNote();
   syncEl.textContent = /synced/i.test(note) ? 'Synced' : /saved/i.test(note) ? 'Saved' : note;
   syncEl.title = note;
+  syncEl.classList.toggle('warn', !/synced|saved/i.test(note));
   syncEl.setAttribute('aria-label', note);
 }
 
@@ -110,6 +111,54 @@ export const TABS = [['today', 'Today'], ['routine', 'Routine'], ['train', 'Trai
 export const TAB_ALIASES = { ear: ['train', 'ear'], rhythm: ['train', 'rhythm'], play: ['train', 'play'], atlas: ['learn', 'styles'], transcribe: ['library', 'recordings'] };
 export const ui = { tab: 'today', cleanup: null, runner: null, plan: null, section: {} };
 
+/* ---------- history: every screen has its own address, so Back steps back one screen ----------
+   Each page, tool and sub-page calls remember(hash, restore) as it draws. A new screen is a new history entry;
+   drawing the same address again (a redraw), switching sections of one tab, or one tab page to another,
+   replaces it, so the tab bar doesn't pile up entries. Browser Back, the Android back button and the in-app
+   ← Back all go through history. An entry this page load didn't make (after a reload) opens by its address
+   through ROUTES. */
+export const ROUTES = {}; // first part of the address → fn(rest, hash): draws that screen, or returns false
+const navStack = [];
+let navIdx = (history.state && typeof history.state.ww === 'number') ? history.state.ww : 0, restoring = false;
+const tabPage = hash => /^#[a-z]+(\/[a-z]+)?$/.test(hash) && TABS.some(t => '#' + t[0] === hash.split('/')[0]);
+export function remember(hash, restore) {
+  const cur = navStack[navIdx], st = history.state;
+  const fresh = !(st && typeof st.ww === 'number'); // an entry the browser made itself: a typed or followed link
+  const same = !!cur && (cur.hash === hash || (tabPage(cur.hash) && tabPage(hash)));
+  let push = false;
+  if (!restoring && navStack.length) {
+    if (fresh) { navIdx++; navStack.length = navIdx; }
+    else if (!same) { navIdx++; navStack.length = navIdx; push = true; }
+  }
+  navStack[navIdx] = { hash, restore };
+  try { history[push ? 'pushState' : 'replaceState']({ ww: navIdx, hash }, '', hash); } catch (e) { /* ignore */ }
+}
+export const canGoBack = () => navIdx > 0;
+/* the in-app ← Back: one screen back, or to fallback when this is the first screen of the visit */
+export function back(fallback) {
+  if (navIdx > 0) history.back(); else if (fallback) fallback(); else go('today');
+}
+export function openRoute(hash) {
+  const raw = (hash || '').replace(/^#/, ''), [head, ...rest] = raw.split('/');
+  try {
+    if (ROUTES[head] && ROUTES[head](rest.map(decodeURIComponent), '#' + raw) !== false) return true;
+  } catch (e) { console.error(e); }
+  if (TABS.some(t => t[0] === head) || TAB_ALIASES[head]) { go(head, rest[0] || undefined); return true; }
+  return false;
+}
+ROUTES.tool = ([id]) => { if (!TOOLS[id]) return false; openTool(id, { returnTab: TOOLS[id].tab }); };
+window.addEventListener('popstate', e => {
+  const st = e.state;
+  if (!st || typeof st.ww !== 'number') return; // a typed link: the hashchange listener in main.js opens it
+  navIdx = st.ww;
+  restoring = true;
+  try {
+    const entry = navStack[navIdx];
+    if (entry && entry.hash === st.hash) entry.restore();
+    else if (!openRoute(st.hash || location.hash)) go('today');
+  } finally { restoring = false; }
+});
+
 /* Compact layout for small phones (e.g. 3-inch screens): automatic below 380 x 640 CSS px, or chosen in
    Settings → Display. Text size is separate. Both are per device. */
 export function isCompact() { return document.documentElement.classList.contains('compact'); }
@@ -122,8 +171,8 @@ export function applyDisplay() {
 export function renderTabs() {
   document.body.classList.toggle('in-tool', !!ui.runner);
   document.body.classList.toggle('in-settings', !!ui.runner && ui.runner.id === 'settings');
-  const gear = document.getElementById('settings-btn');
-  if (gear) gear.setAttribute('aria-pressed', String(!!ui.runner && ui.runner.id === 'settings'));
+  // the Sing it line shows on the practice pages and inside tools, not on Learn, Library or Settings
+  document.body.classList.toggle('remind-here', ui.runner ? !!TOOLS[ui.runner.id] && ui.runner.id !== 'lesson' : ui.tab === 'today' || ui.tab === 'routine');
   const fork = document.getElementById('tuner-btn');
   if (fork) fork.setAttribute('aria-pressed', String(!!ui.runner && ui.runner.id === 'tuner'));
   const finder = document.getElementById('finder-btn');
@@ -170,7 +219,8 @@ export function go(tab, section) {
   if (section) ui.section[tab] = section;
   teardown();
   ui.tab = tab; ui.runner = null;
-  try { history.replaceState(null, '', '#' + tab); } catch (e) { /* ignore */ }
+  const sec = ui.section[tab];
+  remember('#' + tab + (sec ? '/' + sec : ''), () => go(tab, sec));
   renderTabs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
@@ -225,6 +275,7 @@ export function openTool(id, opts = {}) {
   teardown();
   const t = TOOLS[id];
   ui.runner = { id, opts };
+  remember('#tool/' + id, () => openTool(id, opts));
   renderTabs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
@@ -232,7 +283,9 @@ export function openTool(id, opts = {}) {
   // back, eyebrow, title, description; the compact layout puts back, title and an ⓘ (for the description) on one row
   const head = h('div', { class: 'runner-head' });
   const backLabel = opts.session ? 'Plan' : opts.block ? 'Routine' : 'Back';
-  const backBtn = h('button', { class: 'btn ghost small rh-back', 'aria-label': backLabel, onclick: () => go(opts.returnTab || t.tab || 'today') }, '← ', h('span', { class: 'rh-lbl', text: backLabel }));
+  const home = () => go(opts.returnTab || t.tab || 'today');
+  // a session's block goes back to the plan; anything else goes back one screen
+  const backBtn = h('button', { class: 'btn ghost small rh-back', 'aria-label': backLabel, onclick: () => (opts.session || opts.block ? home() : back(home)) }, '← ', h('span', { class: 'rh-lbl', text: backLabel }));
   const desc = t.desc && !block && !opts.session ? h('p', { class: 'muted rh-desc', text: t.desc }) : null;
   const info = desc ? h('button', { class: 'btn ghost small rh-info', 'aria-label': 'About this tool', 'aria-expanded': 'false', onclick: () => { const open = head.classList.toggle('desc-open'); info.setAttribute('aria-expanded', String(open)); } }, 'ⓘ') : null;
   head.append(backBtn, h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), info || '', h('h1', { class: 'rh-title', text: t.title }));

@@ -1,0 +1,9 @@
+/* the toolbox menu under its button in the top bar (src/ui/toolbox.js) */
+.tb-menu { position: fixed; z-index: 60; width: min(300px, calc(100vw - 16px)); padding: 6px; display: grid; gap: 2px; box-shadow: var(--shadow); }
+.tb-item { display: grid; gap: 1px; text-align: left; border: 0; background: none; color: var(--ink); padding: 9px 12px; border-radius: 10px; cursor: pointer; font: inherit; }
+.tb-item:hover, .tb-item:focus-visible { background: var(--sunk); outline: none; }
+.tb-item b { font-size: 0.98rem; }
+.tb-item[data-k="settings"] { border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 4px; padding-top: 11px; }
+html.compact .tb-item { padding: 8px 10px; }
+html.compact .tb-item .small { display: none; }
+#tools-btn[aria-expanded="true"], body.in-settings #tools-btn { color: var(--ink); background: var(--sunk); }

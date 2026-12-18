@@ -30,3 +30,8 @@ body.tr-fs-on .remind-line.posture { background: var(--brass-soft); }
 @keyframes remind-tall { 50% { transform: scaleY(1.12); } }
 @media (prefers-reduced-motion: reduce) { .remind-big, .remind-card, .remind-emoji { animation: none; } }
 html.compact .remind-card { padding: 18px 14px; gap: 8px; }
+/* the Sing it line only on the practice pages and inside tools (body.remind-here, set by renderTabs); the
+   posture nudge shows wherever you are */
+body:not(.remind-here) .remind-line:not(.posture) { display: none; }
+/* on the smallest screens the line wraps instead of being cut off */
+@media (max-width: 340px) { .remind-line { white-space: normal; } }
