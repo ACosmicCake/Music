@@ -2,10 +2,10 @@
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
-import { view, h, toast, go, PAGES, hooks } from './core.js';
+import { view, h, toast, go, PAGES, hooks, back } from './core.js';
 import { BLOCKS, BLOCK_ORDER, CATS, PATTERNS, DRILLS, TEMPLATES, awayBlocks, needsGuitar, warmScales, describe, blockTitle, newBlock, fromTemplate, setTotal, syncWeights, totalOf, fmtMin, fmtClock, placeBreaks, blockDef } from '../routines.js';
 import { startSession, runCurrent, jump, finishScreen, finishEarly, discardSession, togglePause, autoAdvanceToggle } from './session.js';
-import { smartPlanner, learningPrefsCard } from './smart.js';
+import { learningPrefsCard } from './smart.js';
 
 const PRESETS = [15, 30, 45, 60, 90, 120, 180, 240];
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -38,15 +38,22 @@ function legend(blocks) {
 
 PAGES.routine = function () {
   const active = E.activeRoutineId();
-  view.append(h('div', { class: 'pagehead' }, h('span', { class: 'eyebrow', text: 'Routine' }), h('h1', { text: 'Plan your practice' }),
-    h('p', { class: 'muted', text: 'Smart practice chooses what to work on for the time you have. Or build your own routine: line up blocks and the smart plan fills them with the right scale, technique, rhythm and tune each time. The timer keeps going while you play and chimes when a block is over.' })));
+  // a page of Practice: the session in progress, your own routines and the templates
+  view.append(h('div', { class: 'pagehead' },
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => back(() => go('today')) }, '← Practice'), h('span', { class: 'eyebrow', text: 'Practice' })),
+    h('h1', { text: 'Your routines' }),
+    h('p', { class: 'muted', text: 'Build your own routine: line up blocks and the smart plan fills them with the right scale, technique, rhythm and tune each time. The timer keeps going while you play and chimes when a block is over.' })));
   if (E.session()) view.append(sessionCard());
   view.append(picker(active));
   // the learning plan and the templates are folded, so the page is the planner (or your routine) first:
   // unfolded, a small phone scrolled through about twenty screens to reach the end
   if (active === 'smart') {
     const chosen = (Cur.prefs().styles || []).map(id => (D.REGIONS.find(r => r.id === id) || {}).name).filter(Boolean);
-    view.append(smartPlanner(), fold('Your learning plan', chosen.length ? chosen.join(', ') : 'Styles first, pace, the daily goal and what you have learned', learningPrefsCard()));
+    // the planner itself lives on Practice; here it is one tap away
+    view.append(h('div', { class: 'card slim' }, h('div', { class: 'spread' },
+      h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: 'Smart practice' }), h('b', { text: 'Picks what to practise for the time you have' })),
+      h('button', { class: 'btn small brass', onclick: () => go('today') }, 'Plan a session →'))),
+    fold('Your learning plan', chosen.length ? chosen.join(', ') : 'Styles first, pace, the daily goal and what you have learned', learningPrefsCard()));
   } else view.append(editor(E.getRoutine(active)));
   view.append(fold('Start from a template', TEMPLATES.length + ' ready-made routines, from a quick daily to a deep session', templatesCard(), 'tpl-fold'));
 };

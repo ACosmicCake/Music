@@ -160,7 +160,7 @@ export function finishEarly() {
   if (b) b.askRating = false;
   s.autoAt = null; s.paused = true; s.parked = Date.now();
   E.sessionChanged(); updateWake();
-  toast('Session saved for later. Pick it up from Today.');
+  toast('Session saved for later. Pick it up from Practice.');
   go('today');
 }
 export function stay() { const s = E.session(); if (s) { s.autoAt = null; render(); } }
@@ -290,7 +290,7 @@ function render() {
 /* ---------- finish ---------- */
 export function finishScreen() {
   const s = E.session(); if (!s) { go('routine'); return; }
-  teardown(); ui.runner = { id: 'session-end', opts: {} }; ui.tab = 'routine'; remember('#routine', () => go('routine')); renderTabs();
+  teardown(); ui.runner = { id: 'session-end', opts: {} }; ui.tab = 'today'; remember('#routine', () => go('routine')); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   const sec = s.blocks.reduce((a, b) => a + (b.elapsed || 0), 0) / 1000;
   const done = s.blocks.filter(b => b.done).length;

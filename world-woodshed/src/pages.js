@@ -84,7 +84,7 @@ const TRAIN = {
   play: { name: 'Guitar', title: 'From the ear to the hands', tools: ['tuner', 'frets', 'scalewarm', 'arpwarm', 'arpchanges', 'technique', 'drill', 'sightread', 'notenames', 'fretboard', 'callresp', 'constraint', 'phrases', 'repertoire', 'notate', 'recorder', 'explorer', 'chordbook', 'chartread'],
     groups: [['Hands and the neck', ['tuner', 'frets', 'scalewarm', 'arpwarm', 'arpchanges', 'technique', 'fretboard', 'explorer']], ['Name it', ['chordbook']], ['Styles and tunes', ['drill', 'repertoire', 'callresp', 'constraint', 'phrases']], ['Reading and writing', ['sightread', 'chartread', 'notenames', 'notate']], ['Record yourself', ['recorder']]], tip: 'Scale warm-up and Technique ladders raise the tempo only when you play clean. Be honest with yourself.' },
   games: { name: 'Games', title: 'Practice as a game', tools: ['tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot'], tip: 'Every game counts as practice: its time goes to the skill it trains and its answers into your progress there. High scores are your own, synced to your other devices with the rest of your progress. Your club grows with every kind of practice.' },
-  away: { name: 'No guitar', title: 'Practice without the instrument', tools: ['commute', 'away', 'dictation', 'sightread', 'notenames', 'intervals', 'degrees', 'rhythms', 'fretboard', 'listening', 'lesson'], tip: 'Ear training, rhythm taps, fretboard quizzes, theory and listening all work with just the phone. Any routine can also run in no-guitar mode from the Routine tab.' }
+  away: { name: 'No guitar', title: 'Practice without the instrument', tools: ['commute', 'away', 'dictation', 'sightread', 'notenames', 'intervals', 'degrees', 'rhythms', 'fretboard', 'listening', 'lesson'], tip: 'Ear training, rhythm taps, fretboard quizzes, theory and listening all work with just the phone. Any routine can also run in no-guitar mode: Practice → Your routines.' }
 };
 // when a session put aside with Finish for now was left: today, yesterday or the weekday
 function parkedWhen(ts) {
@@ -93,90 +93,50 @@ function parkedWhen(ts) {
 }
 function greeting() { const hr = new Date().getHours(); return hr < 5 ? 'Late session' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'; }
 
-Object.assign(PAGES, {
-  today() {
-    const st = E.state;
-    const days = E.lastNDays(14), week = days.slice(-7);
-    const wkMin = week.reduce((a, d) => a + d.min, 0), wkQ = week.reduce((a, d) => a + d.q, 0), wkC = week.reduce((a, d) => a + d.c, 0);
-    const d = practiceDate(); // the practice day, which ends at 1 am
-    const lessonsDone = D.LESSONS.filter(l => E.lessonDone(l.id)).length;
-    const heardAll = D.REGIONS.reduce((a, r) => a + heardCount(r), 0);
-    view.append(h('div', { class: 'hero today-hero' },
-      h('span', { class: 'eyebrow', text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) }),
-      h('h1', { text: greeting() + '. Time to play.' }),
-      h('div', { class: 'heromet' },
-        h('div', {}, h('b', { class: 'mono', text: fmtMin(wkMin) }), h('span', { text: 'this week' })),
-        h('div', {}, h('b', { class: 'mono', text: lessonsDone + '/' + D.LESSONS.length }), h('span', { text: 'lessons' })),
-        h('div', {}, h('b', { class: 'mono', text: heardAll }), h('span', { text: 'records heard' })))));
 
-    // practice now
-    const ses = E.session();
-    const pc = h('div', { class: 'card practice-card' });
-    if (ses) {
-      const b = ses.blocks[ses.idx];
-      pc.append(h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: ses.parked ? 'Saved for later · ' + parkedWhen(ses.parked) : ses.paused ? 'Session paused' : 'Session in progress' }), h('h2', { text: ses.name })), h('span', { class: 'mono small muted', text: 'Block ' + (ses.idx + 1) + ' of ' + ses.blocks.length })),
-        ribbon(ses.blocks, { small: true, state: (x, i) => (x.done ? 'done' : '') + (i === ses.idx ? ' now' : '') }),
-        h('div', { class: 'row' }, h('button', { class: 'btn brass big', onclick: () => runCurrent() }, (ses.parked ? '▶ Pick up: ' : '▶ Resume: ') + (b ? blockTitle(b) : 'finish')), h('button', { class: 'btn ghost', onclick: () => go('routine') }, 'See the plan'),
-          h('button', { class: 'btn ghost', onclick: () => { discardSession(); toast('Session ended'); } }, 'End it')));
-    } else {
-      // the smart plan is the main way in; a custom routine is one tap away
-      pc.className = 'stack';
-      pc.append(smartPlanner({ compact: true }));
-      const aid = E.activeRoutineId();
-      const r = aid !== 'smart' ? E.getRoutine(aid) : null;
-      if (r) pc.append(h('div', { class: 'card slim' }, h('div', { class: 'spread' },
-        h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: 'Or run your routine' }), h('b', { text: r.name + ' · ' + fmtMin(totalOf(r.blocks)) })),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => startSession(r) }, '▶ Start'), awayButton(r, 'btn small ghost'))), ribbon(r.blocks, { small: true })));
-    }
-    view.append(pc);
-    // the styles to work on first: folded under the planner until opened, so the way into practice comes first
-    if (!ses && !st.settings.prefsDismissed) {
-      const chosen = (Cur.prefs().styles || []).map(id => (D.REGIONS.find(r => r.id === id) || {}).name).filter(Boolean);
-      view.append(h('details', { class: 'foldwrap prefs-fold' }, h('summary', {}, h('span', { class: 'stack', style: { gap: '1px' } }, 'Your learning plan',
-        h('span', { class: 'small muted', style: { fontFamily: 'var(--font-body)', fontWeight: 400 }, text: chosen.length ? chosen.join(', ') : 'Pick the styles to work on first' }))),
-        learningPrefsCard({ compact: true, dismiss: () => { E.setSetting('prefsDismissed', true); } })));
-    }
-    // the daily goal and the streaks (the goal grows first, if it is time)
-    applyRamp();
-    view.append(goalCard());
-    // your island: the club on it (guests and tips from today's practice) and, once the daily Action has started
-    // counting, a real tree, kelp plant or bottles collected for every 10 hours
-    view.append(islandCard());
-    // last week, from Monday until you put it away
-    const review = ses ? null : weekReviewCard({ today: true });
-    if (review) view.append(review);
-    // drills, tunes and styles that match your favourite players and what you listen to on Spotify
-    const because = becauseCard();
-    if (because) view.append(because);
-    // commuting: a no-guitar session or hands-free ear training (first thing in the Android app)
-    const goCard = h('div', { class: 'card go-card' }, h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: 'On the go' }), h('b', { text: 'Commuting? Headphones in, no guitar needed.' })),
-      h('button', { class: 'btn brass', onclick: () => openTool('commute', { returnTab: 'today' }) }, 'Open →')),
-      h('p', { class: 'small muted', text: 'A smart session sized to your ride, or hands-free ear training with the phone in your pocket.' }));
-    if (isNative()) view.insertBefore(goCard, pc); else view.append(goCard);
+/* Practice → Next up: what to do besides the plan, best first. The first shows; the rest fold under it. */
+function nextIdeas() {
+  const st = E.state, out = [];
+  const card = (eyebrow, title, text, buttons, cls) => h('div', { class: 'card nextcard' + (cls ? ' ' + cls : '') },
+    h('span', { class: 'eyebrow', text: eyebrow }), h('h3', { text: title }), text ? h('p', { class: 'small', text }) : null, h('div', { class: 'row' }, buttons));
+  if (!st.placementDone) out.push(card('Find your level', 'A 12-minute placement test',
+    'It samples every skill (intervals, chords, degrees, world scales, the fretboard, time feel, clave and world music) so plans skip what you already know.',
+    [h('button', { class: 'btn small brass', onclick: startPlacement }, 'Start the test'), h('button', { class: 'btn small ghost', onclick: () => { E.finishPlacement(); } }, 'Skip, start from the basics')]));
+  // the pair you mix up most, drilled back and forth
+  const conf = E.confusions(1).find(c => CONTRAST_SKILLS.includes(c.skill));
+  if (conf) out.push(card('Weak spot', conf.la + ' or ' + conf.lb + '?', 'You heard ' + conf.la + ' as ' + conf.lb + ' ' + conf.count + ' times. A contrast drill plays only these two until your ear tells them apart.',
+    [h('button', { class: 'btn small brass', onclick: () => openTool(E.SKILLS[conf.skill].tool, { params: { contrast: [conf.a, conf.b] }, returnTab: 'today' }) }, 'Drill these two')]));
+  const lessonsDone = D.LESSONS.filter(l => E.lessonDone(l.id)).length;
+  const nl = D.LESSONS.find(l => !E.lessonDone(l.id));
+  if (nl) out.push(card('Theory course · ' + lessonsDone + '/' + D.LESSONS.length, nl.title, nl.summary,
+    [h('button', { class: 'btn small brass', onclick: () => lessonPage(nl) }, (lessonsDone ? 'Continue' : 'Start') + ' · ' + nl.minutes + ' min'), h('button', { class: 'btn small ghost', onclick: () => go('learn', 'theory') }, 'All lessons')]));
+  const rw = E.regionOfWeek(), rec = nextRecording(rw);
+  out.push(card('Style of the week', rw.name, rec ? 'Next to hear: ' + rec.work + ', ' + rec.artist + ' (' + rec.year + ').' : rw.summary,
+    [h('button', { class: 'btn small brass', onclick: () => openTool('listening', { params: { region: rw.id }, returnTab: 'today' }) }, '▶ Listen'), h('button', { class: 'btn small', onclick: () => regionPage(rw) }, 'Explore'), h('button', { class: 'btn small ghost', onclick: () => go('learn', 'styles') }, 'Pick another')],
+    'area-' + rw.area.toLowerCase().replace(/[^a-z]+/g, '-')));
+  // drills, tunes and styles that match your favourite players and what you listen to on Spotify
+  const because = becauseCard();
+  if (because) out.push(because);
+  return out;
+}
 
-    if (!st.placementDone) {
-      view.append(h('div', { class: 'card' }, h('h2', { text: 'Find your level first' }),
-        h('p', { text: 'A 12-minute placement test samples every skill: intervals, chords, degrees, world scales, the fretboard, time feel, clave and world music knowledge. It sets your starting point so plans skip what you already know.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: startPlacement }, 'Start placement test'), h('button', { class: 'btn small ghost', onclick: () => { E.finishPlacement(); } }, 'Skip and start from the basics'))));
-    }
-
-    // next up: style of the week + course
-    const rw = E.regionOfWeek();
-    const rec = nextRecording(rw);
-    const nl = D.LESSONS.find(l => !E.lessonDone(l.id));
-    view.append(h('div', { class: 'duo' },
-      h('div', { class: 'card nextcard area-' + rw.area.toLowerCase().replace(/[^a-z]+/g, '-') },
-        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Style of the week' }), h('span', { class: 'mono small', text: Math.round(E.regionScore(rw) * 100) + '%' })),
-        h('h2', { text: rw.name }), h('p', { class: 'small', text: rw.summary }),
-        rec ? h('div', { class: 'callout' }, h('span', { class: 'eyebrow', text: 'Next to hear' }), h('b', { text: rec.work }), h('span', { class: 'small', text: rec.artist + ' · ' + rec.year })) : null,
-        h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => openTool('listening', { params: { region: rw.id }, returnTab: 'today' }) }, '▶ Listen'), h('button', { class: 'btn small', onclick: () => regionPage(rw) }, 'Explore'), h('button', { class: 'btn small ghost', onclick: () => go('learn', 'styles') }, 'Pick another'))),
-      h('div', { class: 'card nextcard' },
-        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Theory course' }), h('span', { class: 'mono small', text: lessonsDone + '/' + D.LESSONS.length })),
-        nl ? h('h2', { text: nl.title }) : h('h2', { text: 'Course complete' }),
-        nl ? h('p', { class: 'small', text: nl.summary }) : h('p', { class: 'small', text: 'Revisit any lesson from the Learn tab.' }),
-        bar(100 * lessonsDone / D.LESSONS.length, 'brass'),
-        h('div', { class: 'row' }, nl ? h('button', { class: 'btn small brass', onclick: () => lessonPage(nl) }, (lessonsDone ? 'Continue' : 'Start') + ' · ' + nl.minutes + ' min') : null, h('button', { class: 'btn small ghost', onclick: () => go('learn', 'theory') }, 'All lessons')))));
-
+/* Progress: the goal and streaks, the week, every skill, weak spots and the journal (Today used to hold all of it) */
+ROUTES.progress = () => progressPage();
+export function progressPage() {
+  teardown(); ui.runner = { id: 'progress', opts: {} }; ui.tab = 'today'; remember('#progress', progressPage); renderTabs();
+  view.innerHTML = ''; window.scrollTo(0, 0);
+  const days = E.lastNDays(14), week = days.slice(-7);
+  const wkMin = week.reduce((a, d) => a + d.min, 0), wkQ = week.reduce((a, d) => a + d.q, 0), wkC = week.reduce((a, d) => a + d.c, 0);
+  const lessonsDone = D.LESSONS.filter(l => E.lessonDone(l.id)).length;
+  const heardAll = D.REGIONS.reduce((a, r) => a + heardCount(r), 0);
+  view.append(h('div', { class: 'pagehead' },
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => back(() => go('today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'Progress' })),
+    h('h1', { text: 'How it is going' }),
+    h('div', { class: 'heromet' },
+      h('div', {}, h('b', { class: 'mono', text: fmtMin(wkMin) }), h('span', { text: 'this week' })),
+      h('div', {}, h('b', { class: 'mono', text: lessonsDone + '/' + D.LESSONS.length }), h('span', { text: 'lessons' })),
+      h('div', {}, h('b', { class: 'mono', text: heardAll }), h('span', { text: 'records heard' })))));
+  view.append(goalCard());
     // Progress
     const prog = h('div', { class: 'card' });
     prog.append(h('h2', { text: 'Progress' }));
@@ -222,7 +182,72 @@ Object.assign(PAGES, {
           j.note ? h('p', { class: 'small', text: j.note }) : null))))));
     }
 
-    view.append(settingsLink('Your guitar, display, sounds, microphone, sync and backups'));
+  focusView();
+}
+
+Object.assign(PAGES, {
+  today() {
+    const st = E.state;
+    const d = practiceDate(); // the practice day, which ends at 1 am
+    const ses = E.session();
+    // the greeting and one line for today's goal and streak; the line opens Progress
+    applyRamp();
+    const sk = E.streaks(), left = Math.max(0, Math.ceil(sk.goal - sk.todayMin));
+    view.append(h('div', { class: 'pagehead practice-head' },
+      h('span', { class: 'eyebrow', text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) }),
+      h('h1', { text: greeting() + '. Time to play.' }),
+      h('button', { class: 'goal-line', onclick: () => progressPage(), 'aria-label': 'Your progress: ' + fmtMin(sk.todayMin) + ' of ' + fmtMin(sk.goal) + ' today' },
+        h('span', { class: 'gl-bar' }, h('i', { style: { width: Math.min(100, 100 * sk.todayMin / (sk.goal || 1)) + '%' } })),
+        h('span', { class: 'gl-text' }, h('b', { class: 'mono', text: fmtMin(sk.todayMin) + ' / ' + fmtMin(sk.goal) }),
+          h('span', { text: (left ? ' today' : ' · goal met') + (sk.current ? ' · ' + sk.current + '-day streak' : '') + (sk.atRisk ? ' · practise today to keep it' : '') })),
+        h('span', { class: 'gl-go', 'aria-hidden': 'true', text: 'Progress →' }))));
+
+    // practice now: the session you are in, or the planner
+    const pc = h('div', { class: 'card practice-card' });
+    if (ses) {
+      const b = ses.blocks[ses.idx];
+      pc.append(h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: ses.parked ? 'Saved for later · ' + parkedWhen(ses.parked) : ses.paused ? 'Session paused' : 'Session in progress' }), h('h2', { text: ses.name })), h('span', { class: 'mono small muted', text: 'Block ' + (ses.idx + 1) + ' of ' + ses.blocks.length })),
+        ribbon(ses.blocks, { small: true, state: (x, i) => (x.done ? 'done' : '') + (i === ses.idx ? ' now' : '') }),
+        h('div', { class: 'row' }, h('button', { class: 'btn brass big', onclick: () => runCurrent() }, (ses.parked ? '▶ Pick up: ' : '▶ Resume: ') + (b ? blockTitle(b) : 'finish')), h('button', { class: 'btn ghost', onclick: () => go('routine') }, 'See the plan'),
+          h('button', { class: 'btn ghost', onclick: () => { discardSession(); toast('Session ended'); } }, 'End it')));
+    } else {
+      // the smart plan is the main way in; your own routines are one tap away
+      pc.className = 'stack';
+      pc.append(smartPlanner({ compact: true }));
+      const aid = E.activeRoutineId();
+      const r = aid !== 'smart' ? E.getRoutine(aid) : null;
+      if (r) pc.append(h('div', { class: 'card slim' }, h('div', { class: 'spread' },
+        h('div', { class: 'stack', style: { gap: '2px' } }, h('span', { class: 'eyebrow', text: 'Or run your routine' }), h('b', { text: r.name + ' · ' + fmtMin(totalOf(r.blocks)) })),
+        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => startSession(r) }, '▶ Start'), awayButton(r, 'btn small ghost'))), ribbon(r.blocks, { small: true })));
+    }
+    view.append(pc);
+    // the ways in besides the planner, on one row
+    view.append(h('div', { class: 'row practice-ways' },
+      h('button', { class: 'btn small', onclick: () => go('routine') }, E.routines().length ? 'Your routines →' : 'Build your own routine →'),
+      h('button', { class: 'btn small', onclick: () => openTool('commute', { returnTab: 'today' }) }, 'On the go, no guitar →')));
+
+    // last week, from Monday until you put it away
+    const review = ses ? null : weekReviewCard({ today: true });
+    if (review) view.append(review);
+
+    // next up: one suggestion, the rest folded under it
+    const ideas = nextIdeas();
+    if (ideas.length) {
+      view.append(h('section', { class: 'stack next-up' }, h('h2', { class: 'eyebrow', text: 'Next up' }), ideas[0],
+        ideas.length > 1 ? h('details', { class: 'foldwrap more-ideas' }, h('summary', {}, 'More ideas (' + (ideas.length - 1) + ')'), h('div', { class: 'stack' }, ideas.slice(1))) : null));
+    }
+
+    // your island: the club on it (guests and tips from today's practice) and, once the daily Action has started
+    // counting, a real tree, kelp plant or bottles collected for every 10 hours
+    view.append(islandCard());
+
+    // the styles to work on first, folded
+    if (!ses && !st.settings.prefsDismissed) {
+      const chosen = (Cur.prefs().styles || []).map(id => (D.REGIONS.find(r => r.id === id) || {}).name).filter(Boolean);
+      view.append(h('details', { class: 'foldwrap prefs-fold' }, h('summary', {}, h('span', { class: 'stack', style: { gap: '1px' } }, 'Your learning plan',
+        h('span', { class: 'small muted', style: { fontFamily: 'var(--font-body)', fontWeight: 400 }, text: chosen.length ? chosen.join(', ') : 'Pick the styles to work on first' }))),
+        learningPrefsCard({ compact: true, dismiss: () => { E.setSetting('prefsDismissed', true); } })));
+    }
   },
   train() {
     // with no section chosen yet, Train opens on your favourites if you have any
