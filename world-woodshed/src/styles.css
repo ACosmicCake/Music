@@ -1237,3 +1237,11 @@ html.compact .runner-head > .rh-titlerow { margin-top: 0; }
 .rel-tile.game { border-style: dashed; }
 html.compact .related-row { grid-template-columns: 1fr 1fr; gap: 6px; }
 html.compact .rel-tile { padding: 7px 9px; }
+/* Practice: your own routines first */
+.my-routines .my-routine + .my-routine { border-top: 1px solid var(--line); padding-top: 12px; }
+.my-routine .mr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.my-routine .mr-head b { overflow-wrap: anywhere; }
+.my-routine .mr-head .btn { flex: none; }
+.my-routine .mr-away { align-self: flex-start; }
+.plan-fold > summary { cursor: pointer; }
+.plan-fold[open] > summary { margin-bottom: 10px; }
