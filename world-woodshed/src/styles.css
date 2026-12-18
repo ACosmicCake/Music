@@ -1203,3 +1203,20 @@ html.compact .tn-opengrid { grid-template-columns: 1fr; }
 .my-rgrid button.cell:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
 .my-rgrid .rname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
 .my-rhythm-bpm { width: 6em; }
+
+/* ---------- Practice tab (src/pages.js) ---------- */
+.practice-head { gap: 6px; }
+.practice-head h1 { margin: 0; }
+/* today's goal and streak on one line; a tap opens Progress */
+.goal-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "bar bar" "text go"; gap: 6px 10px; align-items: center; width: 100%; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.goal-line:hover, .goal-line:focus-visible { border-color: var(--brass); }
+.goal-line .gl-bar { grid-area: bar; height: 6px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.goal-line .gl-bar i { display: block; height: 100%; background: var(--brass); border-radius: inherit; }
+.goal-line .gl-text { grid-area: text; font-size: 0.9rem; min-width: 0; }
+.goal-line .gl-go { grid-area: go; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.practice-ways { gap: 8px; }
+.next-up > .eyebrow { margin: 4px 0 0; }
+.next-up .nextcard h3 { margin: 2px 0 0; }
+html.compact .goal-line { padding: 7px 9px; gap: 4px 8px; }
+html.compact .goal-line .gl-text { font-size: 0.8rem; }
+html.compact .goal-line .gl-go { font-size: 0.75rem; }

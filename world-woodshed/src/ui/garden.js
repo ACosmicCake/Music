@@ -166,7 +166,7 @@ export function impactSettingsCard() {
     card.innerHTML = '';
     const choice = (E.state.settings.impact && E.state.settings.impact.kind) || 'tree';
     card.append(h('h3', { text: 'Real impact for your practice' }),
-      h('p', { class: 'small', text: 'Every ' + Imp.HOURS + ' hours you practise can plant a real tree, a kelp plant, or collect ten plastic bottles, paid through GoodAPI from your own account by a daily GitHub Action. The island on Today shows each one.' }),
+      h('p', { class: 'small', text: 'Every ' + Imp.HOURS + ' hours you practise can plant a real tree, a kelp plant, or collect ten plastic bottles, paid through GoodAPI from your own account by a daily GitHub Action. The island on Practice shows each one.' }),
       h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Every 10 hours becomes' }),
         h('div', { class: 'chips presets' }, Imp.CHOICES.map(([v, label]) => h('button', { class: 'chip', 'aria-pressed': choice === v ? 'true' : 'false', onclick: () => { E.setSetting('impact', { kind: v }); draw(); } }, label))),
         h('span', { class: 'small muted', text: 'A tree in Kilifi, Kenya or kelp off British Columbia is about $0.43; ten ocean-bound bottles about $0.50. Take turns goes tree, kelp, bottles.' })));

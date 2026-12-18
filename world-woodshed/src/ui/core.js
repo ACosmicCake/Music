@@ -59,7 +59,7 @@ export function failure(el, e, what) {
   toast(what + ' could not open');
   const home = ui.tab === 'today' && !ui.runner
     ? h('button', { class: 'btn brass', onclick: () => location.reload() }, 'Reload the app')
-    : h('button', { class: 'btn brass', onclick: () => go('today') }, 'Back to Today');
+    : h('button', { class: 'btn brass', onclick: () => go('today') }, 'Back to Practice');
   const card = h('div', { class: 'card', role: 'alert' },
     h('h2', { text: 'Something went wrong' }),
     h('p', { class: 'small muted', text: what + ' hit an error and could not be shown' + (e && e.message ? ' (' + e.message + ').' : '.') }),
@@ -75,7 +75,7 @@ export function watchErrors() {
     const now = Date.now();
     if (now - last < 8000) return;
     last = now;
-    toast('Something went wrong' + (msg ? ': ' + String(msg).slice(0, 80) : '') + '. If a screen looks stuck, go back to Today.');
+    toast('Something went wrong' + (msg ? ': ' + String(msg).slice(0, 80) : '') + '. If a screen looks stuck, go back to Practice.');
   };
   window.addEventListener('error', e => {
     if (/ResizeObserver loop/.test(e.message || '')) return; // harmless browser notice, not an app error
@@ -98,7 +98,7 @@ export function regionName(id) { const r = D.REGIONS.find(x => x.id === id); ret
 
 /* ---------- tabs & routing ---------- */
 export const ICONS = {
-  today: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>',
+  today: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>',
   routine: '<svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg>',
   train: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9a3 3 0 0 1-4-4l7-11z"/><path d="M4 20l3-3"/><path d="M16 6l2 2"/></svg>',
   learn: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
@@ -106,9 +106,10 @@ export const ICONS = {
   rhythm: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8" ry="3"/><path d="M4 8v8c0 1.7 3.6 3 8 3s8-1.3 8-3V8"/><path d="M15 3l3-1M9 3L6 2"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9a3 3 0 0 1-4-4l7-11z"/><path d="M4 20l3-3"/><path d="M16 6l2 2"/></svg>'
 };
-export const TABS = [['today', 'Today'], ['routine', 'Routine'], ['train', 'Train'], ['learn', 'Learn']];
+// Practice (id today) holds the planner, your session and what to do next; your routines and Progress are pages under it
+export const TABS = [['today', 'Practice'], ['train', 'Train'], ['learn', 'Learn']];
 // old tab names still work in links: #ear opens Train on its Ear section, #atlas opens Learn
-export const TAB_ALIASES = { ear: ['train', 'ear'], rhythm: ['train', 'rhythm'], play: ['train', 'play'], atlas: ['learn', 'styles'], transcribe: ['library', 'recordings'] };
+export const TAB_ALIASES = { practice: ['today'], ear: ['train', 'ear'], rhythm: ['train', 'rhythm'], play: ['train', 'play'], atlas: ['learn', 'styles'], transcribe: ['library', 'recordings'] };
 export const ui = { tab: 'today', cleanup: null, runner: null, plan: null, section: {} };
 
 /* ---------- history: every screen has its own address, so Back steps back one screen ----------
@@ -181,8 +182,9 @@ export function renderTabs() {
   TABS.forEach(([id, label]) => {
     // inside a tool, the tab it was opened from stays marked (not as the current page), so you know where Back goes
     const back = ui.runner && ((ui.runner.opts && ui.runner.opts.returnTab) || (TOOLS[ui.runner.id] ? TOOLS[ui.runner.id].tab || 'today' : ui.tab));
-    const from = !!back && (TAB_ALIASES[back] ? TAB_ALIASES[back][0] : back) === id;
-    const b = h('button', { class: 'tab' + (from ? ' from' : ''), 'aria-current': ui.tab === id && !ui.runner ? 'page' : null, onclick: () => go(id) });
+    const from = !!back && (TAB_ALIASES[back] ? TAB_ALIASES[back][0] : back === 'routine' ? 'today' : back) === id;
+    const here = ui.tab === id || (id === 'today' && ui.tab === 'routine'); // your routines are a page of Practice
+    const b = h('button', { class: 'tab' + (from ? ' from' : ''), 'aria-current': here && !ui.runner ? 'page' : null, onclick: () => go(id) });
     b.innerHTML = ICONS[id];
     b.append(h('span', { text: label }));
     tabsEl.append(b);
@@ -244,7 +246,7 @@ function redrawToday() {
   const y = window.scrollY, old = [...view.children];
   const focused = view.contains(document.activeElement) ? document.activeElement : null, fpath = focused && pathTo(focused);
   view.innerHTML = '';
-  try { PAGES.today(); } catch (e) { view.innerHTML = ''; failure(view, e, 'Today'); window.scrollTo(0, y); return; }
+  try { PAGES.today(); } catch (e) { view.innerHTML = ''; failure(view, e, 'Practice'); window.scrollTo(0, y); return; }
   viewHeading(); // as the first draw left it, so an unchanged heading compares equal
   [...view.children].forEach((n, i) => {
     const o = old[i];
