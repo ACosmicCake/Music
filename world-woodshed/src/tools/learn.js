@@ -27,17 +27,18 @@ const STUDY_KIND = { book: 'Book', method: 'Method', film: 'Film', documentary: 
 
 /* ---------- Learn page ---------- */
 PAGES.learn = function () {
-  const section = ui.section.learn || 'styles';
+  const section = ui.section.learn === 'tools' ? 'scales' : ui.section.learn || 'styles'; // old #learn/tools links
   view.append(h('div', { class: 'pagehead' },
     h('span', { class: 'eyebrow', text: 'Learn' }), h('h1', { text: 'Every style, the theory, the records' }),
-    h('p', { class: 'muted', text: 'Deep dives into 24 musical traditions: what they mean to the people who make them, how they work, what to hear and who to study. Plus in-depth technique guides, a theory course that plays its own examples, and reference tools.' })));
-  const seg = h('div', { class: 'seg big learn-seg' }, [['styles', 'Styles'], ['techniques', 'Techniques'], ['theory', 'Theory'], ['scales', 'Scales'], ['tools', 'Reference']].map(([k, t]) =>
+    h('p', { class: 'muted', text: 'Deep dives into the world\'s musical traditions: what they mean to the people who make them, how they work, what to hear and who to study. Plus a theory course that plays its own examples, every scale and chord on the neck, and in-depth technique guides.' })));
+  // the reference tools that used to be a fifth section live where they belong: the tuner, metronome, drone and
+  // fret calculator in Train, the chord lookup and explorer with the scales, the circle of fifths with the theory
+  const seg = h('div', { class: 'seg big learn-seg' }, [['styles', 'Styles'], ['theory', 'Theory'], ['scales', 'Scales & chords'], ['techniques', 'Techniques']].map(([k, t]) =>
     h('button', { 'aria-pressed': section === k ? 'true' : 'false', onclick: () => go('learn', k) }, t)));
   view.append(seg);
   if (section === 'theory') theoryIndex();
   else if (section === 'techniques') techniqueIndex();
-  else if (section === 'scales') scalesIndex(view);
-  else if (section === 'tools') refIndex();
+  else if (section === 'scales') { view.append(h('div', { class: 'tools' }, tile('chordbook'), tile('explorer'))); scalesIndex(view); }
   else stylesIndex();
 };
 
@@ -245,6 +246,7 @@ function theoryIndex() {
         h('span', { class: 'lc-body' }, h('b', { text: l.title }), h('span', { class: 'small muted', text: l.summary })),
         h('span', { class: 'mono small muted', text: l.minutes + ' min' }))))));
   });
+  if (TOOLS.circle) view.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Keys at a glance' }), h('div', { class: 'tools' }, tile('circle'))));
 }
 export function lessonPage(l) {
   teardown(); ui.runner = { id: 'lesson', opts: {} }; ui.tab = 'learn'; remember('#lesson/' + l.id, () => lessonPage(l)); renderTabs();
@@ -467,8 +469,3 @@ function drawTechniquePage(t, back) {
   view.append(nav, ...sections.map(x => x[2]));
 }
 
-/* ---------- Reference ---------- */
-function refIndex() {
-  view.append(h('div', { class: 'tools' }, ['explorer', 'chordbook', 'circle', 'tuner', 'frets', 'drone', 'metronome'].map(id => tile(id))));
-  view.append(h('p', { class: 'small muted', text: 'The explorer maps any scale or chord across the neck and shows the chords inside a scale. Reference tones help you tune by ear in eight tunings.' }));
-}

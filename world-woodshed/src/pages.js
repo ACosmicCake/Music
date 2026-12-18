@@ -72,20 +72,33 @@ function favPage() {
     });
     if (!page.childNodes.length) page.append(h('div', { class: 'card stack' }, h('h2', { text: 'Nothing starred yet' }),
       h('p', { class: 'small', text: 'Tap ☆ beside any tool or game in Train, a Rhythm gym or technique exercise, or a style drill, and it comes here, so what you practise most is one tap away. Your favourites sync to your other devices with the rest of your progress.' }),
-      h('div', { class: 'row' }, Object.entries(TRAIN).filter(([k]) => k !== 'favs').map(([k, x]) => h('button', { class: 'btn small', onclick: () => go('train', k) }, x.name)))));
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => go('train', 'all') }, 'See every tool'))));
   };
   draw();
   return page;
 }
-const TRAIN = {
-  favs: { name: '★', label: 'Favourites', title: 'Your favourites', favs: true, tools: [], tip: 'Stars are kept with your progress, so they follow you to every device you sync. Smart practice mixes one into most sessions, after what is due for review.' },
-  ear: { name: 'Ear', title: 'Hear it before you play it', tools: ['intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'drone'], tip: 'No sound on an iPhone? Turn off silent mode; it mutes web audio.' },
-  rhythm: { name: 'Rhythm', title: 'Time, feel and the world\'s cycles', tools: ['rhythms', 'gym', 'rhythmid', 'clock', 'metronome'], tip: 'Run the tap calibration in Metronome once per device, especially with Bluetooth headphones. Timing tests use taps on the screen or the space bar.' },
-  play: { name: 'Guitar', title: 'From the ear to the hands', tools: ['tuner', 'frets', 'scalewarm', 'arpwarm', 'arpchanges', 'technique', 'drill', 'sightread', 'notenames', 'fretboard', 'callresp', 'constraint', 'phrases', 'repertoire', 'notate', 'recorder', 'explorer', 'chordbook', 'chartread'],
-    groups: [['Hands and the neck', ['tuner', 'frets', 'scalewarm', 'arpwarm', 'arpchanges', 'technique', 'fretboard', 'explorer']], ['Name it', ['chordbook']], ['Styles and tunes', ['drill', 'repertoire', 'callresp', 'constraint', 'phrases']], ['Reading and writing', ['sightread', 'chartread', 'notenames', 'notate']], ['Record yourself', ['recorder']]], tip: 'Scale warm-up and Technique ladders raise the tempo only when you play clean. Be honest with yourself.' },
-  games: { name: 'Games', title: 'Practice as a game', tools: ['tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot'], tip: 'Every game counts as practice: its time goes to the skill it trains and its answers into your progress there. High scores are your own, synced to your other devices with the rest of your progress. Your club grows with every kind of practice.' },
-  away: { name: 'No guitar', title: 'Practice without the instrument', tools: ['commute', 'away', 'dictation', 'sightread', 'notenames', 'intervals', 'degrees', 'rhythms', 'fretboard', 'listening', 'lesson'], tip: 'Ear training, rhythm taps, fretboard quizzes, theory and listening all work with just the phone. Any routine can also run in no-guitar mode: Practice → Your routines.' }
+/* Train: every tool once, in one list grouped by what it trains. Favourites, No guitar and Games are filters
+   over it (No guitar and Games used to be copies of tools from the other sections), and the search field
+   narrows it as you type. Old section links (#ear, #rhythm, #play) open the list at their group. */
+const TRAIN_GROUPS = [
+  ['ear', 'Ear', ['intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'drone']],
+  ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmid', 'clock', 'metronome']],
+  ['play', 'Hands and the neck', ['tuner', 'scalewarm', 'arpwarm', 'arpchanges', 'technique', 'fretboard', 'frets']],
+  ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate']],
+  ['tunes', 'Tunes, improvising and recording', ['drill', 'repertoire', 'callresp', 'constraint', 'phrases', 'recorder']],
+  ['games', 'Games', ['tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']],
+  ['away', 'Away from the guitar', ['commute', 'away']]
+];
+// the tools that need nothing but the phone (the No guitar filter)
+const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'tower', 'lighthouse', 'firefly', 'tightrope', 'twodrums', 'parrot', 'formgame']);
+const TRAIN_FILTERS = [['all', 'All'], ['favs', '★ Favourites'], ['away', 'No guitar'], ['games', 'Games']];
+const TRAIN_TIPS = {
+  all: 'Scale warm-up and Technique ladders raise the tempo only when you play clean. Be honest with yourself. No sound on an iPhone? Turn off silent mode; it mutes web audio.',
+  favs: 'Stars are kept with your progress, so they follow you to every device you sync. Smart practice mixes one into most sessions, after what is due for review.',
+  away: 'Ear training, rhythm taps, fretboard quizzes and reading all work with just the phone. Any routine can also run in no-guitar mode: Practice → Your routines.',
+  games: 'Every game counts as practice: its time goes to the skill it trains and its answers into your progress there. High scores are your own, synced to your other devices. Your club grows with every kind of practice.'
 };
+const trainQ = { q: '' }; // the search, kept while the app is open
 // when a session put aside with Finish for now was left: today, yesterday or the weekday
 function parkedWhen(ts) {
   const d = practiceDate(ts), ago = Math.round((practiceDate() - d) / 86400000);
@@ -250,17 +263,42 @@ Object.assign(PAGES, {
     }
   },
   train() {
-    // with no section chosen yet, Train opens on your favourites if you have any
-    const sec = TRAIN[ui.section.train] ? ui.section.train : favList().length ? 'favs' : 'ear';
-    const t = TRAIN[sec];
-    view.append(h('div', { class: 'pagehead' }, h('span', { class: 'eyebrow', text: 'Train' }), h('h1', { text: t.title })));
-    view.append(h('div', { class: 'seg big train-seg' }, Object.entries(TRAIN).map(([k, x]) => h('button', { 'aria-pressed': k === sec ? 'true' : 'false', 'aria-label': x.label || null, title: x.label || null, onclick: () => go('train', k) }, x.name))));
+    // the filter, or an old section name (#ear, #rhythm, #play) that opens All at its group
+    const asked = ui.section.train;
+    const jump = TRAIN_GROUPS.some(g => g[0] === asked) && asked !== 'games' && asked !== 'away' ? asked : null;
+    const filter = TRAIN_FILTERS.some(f => f[0] === asked) ? asked : jump ? 'all' : favList().length ? 'favs' : 'all';
+    view.append(h('div', { class: 'pagehead' }, h('span', { class: 'eyebrow', text: 'Train' }), h('h1', { text: 'Every tool, by what it trains' })));
+    const search = h('input', { type: 'search', class: 'search', placeholder: 'Search the tools: metronome, clave, sight-reading…', 'aria-label': 'Search the tools', value: trainQ.q });
+    view.append(h('div', { class: 'stack train-top' }, search,
+      h('div', { class: 'chips train-filters', role: 'group', 'aria-label': 'Show' }, TRAIN_FILTERS.map(([k, label]) =>
+        h('button', { class: 'chip', 'aria-pressed': String(k === filter), onclick: () => go('train', k) }, label)))));
     const redraw = () => repaintStars(view);
-    if (t.favs) view.append(favPage());
-    if (sec === 'games' && TOOLS.club) view.append(clubCard({ where: 'games' }));
-    if (t.groups) t.groups.forEach(([name, ids]) => view.append(h('section', { class: 'stack tool-group' }, h('h2', { class: 'eyebrow', text: name }), h('div', { class: 'tools' }, ids.map(id => toolTile(id, { returnTab: 'train', star: redraw }))))));
-    else if (!t.favs) view.append(h('div', { class: 'tools' }, t.tools.map(id => toolTile(id, { returnTab: 'train', star: redraw }))));
-    view.append(h('p', { class: 'small muted', text: t.tip }));
+    const list = h('div', { class: 'stack train-list' });
+    view.append(list);
+    const words = t => [t.title, t.desc, t.eyebrow].join(' ').toLowerCase();
+    function draw() {
+      list.innerHTML = '';
+      const q = trainQ.q.trim().toLowerCase();
+      if (filter === 'favs' && !q) { list.append(favPage()); return; }
+      if (filter === 'games' && !q && TOOLS.club) list.append(clubCard({ where: 'games' }));
+      let shown = 0;
+      TRAIN_GROUPS.forEach(([gid, name, ids]) => {
+        const keep = ids.filter(id => TOOLS[id]
+          && (filter !== 'away' || NO_GUITAR.has(id))
+          && (filter !== 'games' || gid === 'games')
+          && (filter !== 'favs' || favList().some(f => f.kind === 'tool' && f.id === id))
+          && (!q || q.split(/\s+/).every(w => words(TOOLS[id]).includes(w))));
+        if (!keep.length) return;
+        shown += keep.length;
+        list.append(h('section', { class: 'stack tool-group', id: 'tg-' + gid }, h('h2', { class: 'eyebrow', text: name }),
+          h('div', { class: 'tools' }, keep.map(id => toolTile(id, { returnTab: 'train', star: redraw })))));
+      });
+      if (!shown) list.append(h('p', { class: 'muted', text: q ? 'No tool matches “' + trainQ.q.trim() + '”. Try another word, or look in Learn for styles, lessons and scales.' : 'Nothing here yet.' }));
+    }
+    search.addEventListener('input', () => { trainQ.q = search.value; draw(); });
+    draw();
+    if (jump) { const g = view.querySelector('#tg-' + jump); if (g) g.scrollIntoView({ block: 'start' }); }
+    view.append(h('p', { class: 'small muted', text: TRAIN_TIPS[filter] }));
     view.append(settingsLink('Your guitar (tuning, capo, left-handed), display, sounds and microphone'));
   }
 });

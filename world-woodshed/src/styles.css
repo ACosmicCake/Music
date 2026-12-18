@@ -1173,11 +1173,13 @@ html.compact .bio .timeline p::before { display: none; }
 .gd-3d .lp-wrap, .gd-3d .lp-canvas { display: block; width: 100%; }
 .gd-3d .lp-canvas { height: auto; aspect-ratio: 4 / 3; }
 .gd-3d-big { width: 100%; max-width: 900px; margin: 0 auto 12px; }
-/* Learn's five sections: two rows on a phone */
+/* Learn's four sections stay on one row on a phone (the compact layout makes them two by two) */
 @media (max-width: 520px) {
-  .seg.big.learn-seg { flex-wrap: wrap; border-radius: 14px; }
-  .seg.big.learn-seg button { flex: 1 1 30%; }
+  .seg.big.learn-seg button { flex: 1 1 auto; padding: 9px 6px; font-size: 0.86rem; white-space: nowrap; }
 }
+/* Train: the search and the filters above the one list */
+.train-top { gap: 8px; }
+.train-filters { gap: 6px; }
 
 /* Tuner in other systems and the fret calculator (src/tools/frets.js) */
 .tn-open { width: 100%; text-align: left; gap: 8px; }

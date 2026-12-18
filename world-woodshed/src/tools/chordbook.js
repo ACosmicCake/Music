@@ -125,7 +125,7 @@ export function openChordSheet(sym, o = {}) {
 }
 
 tool('chordbook', {
-  tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Reference · ways to play a chord',
+  tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Scales & chords · ways to play a chord',
   desc: 'Any chord, from triads to altered dominants: its tones and every way to play it on your guitar, from full grips to shells, drop 2 and drop 3, rootless voicings and upper structures. Tap a shape to hear it.',
   render(body, ctx) {
     ui.lastFinder = 'chordbook';
