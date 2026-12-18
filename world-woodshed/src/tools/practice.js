@@ -369,7 +369,7 @@ function warmUp(body, ctx) {
 
 /* ---------- Chord & scale explorer ---------- */
 tool('explorer', {
-  tab: 'learn', skill: 'fretboard', title: 'Chord & scale explorer', eyebrow: 'Reference · the whole neck',
+  tab: 'learn', skill: 'fretboard', title: 'Chord & scale explorer', eyebrow: 'Scales & chords · the whole neck',
   desc: 'Any scale or chord in any key, mapped across the neck with interval labels. Scales show the chords that live inside them.',
   render(body, ctx) {
     const p = ctx.params || {};
@@ -511,7 +511,7 @@ export function CircleWidget(opts = {}) {
   return wrap;
 }
 tool('circle', {
-  tab: 'learn', skill: null, title: 'Circle of fifths', eyebrow: 'Reference · keys',
+  tab: 'learn', skill: null, title: 'Circle of fifths', eyebrow: 'Theory · keys',
   desc: 'Every key, its relative minor, its key signature and its chords. Tap a key to hear it.',
   render(body) { body.append(h('div', { class: 'card' }, CircleWidget())); }
 });
@@ -550,7 +550,7 @@ export function sysLine(sys) {
   return n + ' steps' + (even ? ' of ' + (sys.period / n).toFixed(1) + ' cents' : '') + ' in each ' + periodWord(sys) + ' (' + sys.period.toFixed(1) + ' cents)' + (sys.note ? '. ' + sys.note : '.');
 }
 tool('tuner', {
-  tab: 'learn', skill: null, title: 'Tuner', eyebrow: 'Tune up',
+  tab: 'play', skill: null, title: 'Tuner', eyebrow: 'Tune up',
   desc: 'A chromatic and guitar tuner that listens through the mic: the note, how many cents sharp or flat, and which way to turn the peg, in ten tunings and at any A from 430 to 450 Hz, or in Bohlen-Pierce, other equal divisions, just ratios and Scala files. Reference tones below for tuning by ear.',
   render(body) {
     const saved = Object.assign({ mode: 'guitar', a4: 440 }, E.state.settings.tuner || {});
