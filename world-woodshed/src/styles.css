@@ -1245,3 +1245,11 @@ html.compact .rel-tile { padding: 7px 9px; }
 .my-routine .mr-away { align-self: flex-start; }
 .plan-fold > summary { cursor: pointer; }
 .plan-fold[open] > summary { margin-bottom: 10px; }
+.my-routine .mr-blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.my-routine .mr-blocks li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: baseline; font-size: .92rem; }
+.my-routine .mr-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; align-self: center; flex: none; }
+.my-routine .mr-name { display: flex; flex-direction: column; min-width: 0; }
+.my-routine .mr-name .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-routine .mr-min { white-space: nowrap; }
+.my-routine .mr-what > summary { cursor: pointer; color: var(--muted); }
+.my-routine .mr-what[open] > summary { margin-bottom: 8px; }
