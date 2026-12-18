@@ -1222,3 +1222,18 @@ html.compact .tn-opengrid { grid-template-columns: 1fr; }
 html.compact .goal-line { padding: 7px 9px; gap: 4px 8px; }
 html.compact .goal-line .gl-text { font-size: 0.8rem; }
 html.compact .goal-line .gl-go { font-size: 0.75rem; }
+
+/* every tool's frame: the title with its star, and Goes well with at the foot (src/ui/core.js) */
+.runner-head .rh-titlerow { grid-area: title; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.runner-head > .rh-titlerow { margin-top: 8px; }
+html.compact .runner-head > .rh-titlerow { margin-top: 0; }
+.rh-titlerow > .rh-title { margin: 0; min-width: 0; }
+.rh-titlerow > .fav-star { min-height: 40px; flex: none; }
+.related { margin-top: 22px; display: grid; gap: 8px; }
+.related > h2.eyebrow { margin: 0; }
+.related-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rel-tile { display: grid; gap: 2px; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.rel-tile:hover, .rel-tile:focus-visible { border-color: var(--brass); }
+.rel-tile.game { border-style: dashed; }
+html.compact .related-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+html.compact .rel-tile { padding: 7px 9px; }

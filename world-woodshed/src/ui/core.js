@@ -3,10 +3,12 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import { tapper } from '../taptempo.js';
+import { relatedFor } from '../related.js';
+import { favStar } from './favs.js';
 
 export const PAGES = {};
 // filled in by other modules (session.js) to avoid import cycles
-export const hooks = { sessionBar: null, onSessionTick: null, afterNav: null, signal: null };
+export const hooks = { sessionBar: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null };
 
 export const view = document.getElementById('view');
 const tabsEl = document.getElementById('tabs');
@@ -290,7 +292,10 @@ export function openTool(id, opts = {}) {
   const backBtn = h('button', { class: 'btn ghost small rh-back', 'aria-label': backLabel, onclick: () => (opts.session || opts.block ? home() : back(home)) }, '← ', h('span', { class: 'rh-lbl', text: backLabel }));
   const desc = t.desc && !block && !opts.session ? h('p', { class: 'muted rh-desc', text: t.desc }) : null;
   const info = desc ? h('button', { class: 'btn ghost small rh-info', 'aria-label': 'About this tool', 'aria-expanded': 'false', onclick: () => { const open = head.classList.toggle('desc-open'); info.setAttribute('aria-expanded', String(open)); } }, 'ⓘ') : null;
-  head.append(backBtn, h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), info || '', h('h1', { class: 'rh-title', text: t.title }));
+  // every tool has the same frame: Back, eyebrow, ⓘ, the title and, for a tool listed in Train, its ☆
+  const title = h('h1', { class: 'rh-title', text: t.title });
+  const starred = !block && !opts.session && hooks.trainTools && hooks.trainTools.has(id);
+  head.append(backBtn, h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), info || '', starred ? h('div', { class: 'rh-titlerow' }, title, favStar('tool', id, t.title)) : title);
   if (opts.session && hooks.sessionBar) head.append(hooks.sessionBar());
   if (desc) head.append(desc);
   const blockBar = h('div', { class: 'blockbar', hidden: !block });
@@ -364,12 +369,29 @@ export function openTool(id, opts = {}) {
   let toolCleanup = null;
   // a tool that failed keeps focus on its way back (failure() focuses it); otherwise focus the tool's title
   try { toolCleanup = t.render(body, ctx); focusView(); } catch (e) { failure(body, e, t.title || 'This tool'); }
+  // what goes with this tool, at its foot (not inside a session block, which has its own Next)
+  if (!block && !opts.session) { const rel = relatedStrip(id, opts.returnTab || t.tab); if (rel) view.append(rel); }
   ui.cleanup = () => {
     clearInterval(timer);
     ACT_EVENTS.forEach(ev => document.removeEventListener(ev, markAct, { capture: true }));
     if (typeof toolCleanup === 'function') toolCleanup();
     if (block && ui.plan && ui.plan.kind === 'routine') E.blockProgress(block.id, block.progress || 0, block.done);
   };
+}
+
+/* Related: the tools and lessons that go with this one (src/related.js), as a row of small tiles */
+function relatedStrip(id, returnTab) {
+  const list = relatedFor(id, { has: x => !!TOOLS[x], lessons: hooks.openLesson ? D.LESSONS : [], done: l => E.lessonDone(l) });
+  if (!list.length) return null;
+  return h('section', { class: 'related', 'aria-label': 'Related' }, h('h2', { class: 'eyebrow', text: 'Goes well with' }),
+    h('div', { class: 'related-row' }, list.map(x => {
+      if (x.kind === 'lesson') {
+        const l = D.LESSONS.find(y => y.id === x.id);
+        return h('button', { class: 'rel-tile', onclick: () => hooks.openLesson(l) }, h('span', { class: 'small muted', text: 'Lesson · ' + l.minutes + ' min' }), h('b', { text: l.title }));
+      }
+      const tt = TOOLS[x.id];
+      return h('button', { class: 'rel-tile' + (tt.game ? ' game' : ''), onclick: () => openTool(x.id, { returnTab }) }, h('span', { class: 'small muted', text: tt.game ? 'Game' : (tt.eyebrow || '').split(' · ')[0] }), h('b', { text: tt.title }));
+    })));
 }
 
 /* ---------- Plans: routine and placement ---------- */

@@ -90,6 +90,7 @@ function tile(id, params) {
 }
 
 /* ---------- Style page ---------- */
+hooks.openLesson = l => lessonPage(l);
 ROUTES.style = ([id]) => { const r = D.REGIONS.find(x => x.id === id); if (!r) return false; stylePage(r); };
 ROUTES.lesson = ([id]) => { const l = D.LESSONS.find(x => x.id === id); if (!l) return false; lessonPage(l); };
 ROUTES.guide = ([id]) => { const t = (D.TECHNIQUES || []).find(x => x.id === id); if (!t) return false; techniquePage(t); };
@@ -144,7 +145,7 @@ function drawStylePage(r) {
       r.essential.forEach((e, i) => list.append(recordRow(r, e, i, drawRecs)));
     };
     drawRecs();
-    sec('listen', 'Listening path', h('p', { class: 'small muted', text: 'In order: start at the top. Tick each one off as you hear it; the Today page suggests the next.' }), prog, list,
+    sec('listen', 'Listening path', h('p', { class: 'small muted', text: 'In order: start at the top. Tick each one off as you hear it; Practice suggests the next.' }), prog, list,
       r.listenFor ? h('div', { class: 'callout' }, h('b', { text: 'Listen for' }), h('ul', { class: 'list' }, r.listenFor.map(x => h('li', { text: x })))) : null);
   }
   if (r.players && r.players.length) sec('players', 'Players to study', h('div', { class: 'players' }, r.players.map(p => h('div', { class: 'player' },
@@ -167,6 +168,11 @@ function drawStylePage(r) {
   const drills = (D.DRILLS || []).filter(d => d.style === r.id);
   if (drills.length) play.push(h('h3', { text: 'Style drills' }), h('div', { class: 'chips' }, drills.map(d => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { drill: d.id }, returnTab: 'learn' }) }, d.name))),
     h('p', { class: 'small muted', text: 'Exercises a teacher of this tradition would give you, with a backing loop and variations that change as you go.' }));
+  // the rest of the app that works on this style: its lessons and its favourite players' drills
+  const lessons = D.LESSONS.filter(l => (l.styles || []).includes(r.id));
+  if (lessons.length) play.push(h('h3', { text: 'Theory lessons' }), h('div', { class: 'chips' }, lessons.map(l => h('button', { class: 'chip', onclick: () => lessonPage(l) }, (E.lessonDone(l.id) ? '✓ ' : '') + l.title))));
+  const heroes = PLAYERS.filter(p => p.style === r.id);
+  if (heroes.length) play.push(h('h3', { text: 'Drills in the manner of' }), h('div', { class: 'chips' }, heroes.map(p => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { player: p.id }, returnTab: 'learn' }) }, p.name))));
   sec('play', 'On guitar', ...play);
   if (es && (es.glossary || es.respect)) sec('words', 'Words & respect',
     es.respect ? h('div', { class: 'callout patina' }, h('b', { text: 'Learning it with respect' }), h('p', { text: es.respect })) : null,

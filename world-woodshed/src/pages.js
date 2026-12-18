@@ -1,7 +1,7 @@
 import D from './data.js';
 import E from './engine.js';
 import { practiceDate } from './day.js';
-import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES } from './ui/core.js';
+import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks } from './ui/core.js';
 import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
 import { ribbon, awayButton } from './ui/routine.js';
@@ -98,7 +98,8 @@ const TRAIN_TIPS = {
   away: 'Ear training, rhythm taps, fretboard quizzes and reading all work with just the phone. Any routine can also run in no-guitar mode: Practice → Your routines.',
   games: 'Every game counts as practice: its time goes to the skill it trains and its answers into your progress there. High scores are your own, synced to your other devices. Your club grows with every kind of practice.'
 };
-const trainQ = { q: '' }; // the search, kept while the app is open
+const trainQ = { q: '' };
+hooks.trainTools = new Set(TRAIN_GROUPS.flatMap(g => g[2])); // the search, kept while the app is open
 // when a session put aside with Finish for now was left: today, yesterday or the weekday
 function parkedWhen(ts) {
   const d = practiceDate(ts), ago = Math.round((practiceDate() - d) / 86400000);
