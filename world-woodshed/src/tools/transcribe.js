@@ -1737,11 +1737,10 @@ export default function transcribe(UI) {
       root.addEventListener('scroll', () => { if (P.full) markJump(); }, { passive: true });
       const onFsChange = () => { if (!document.fullscreenElement && P.fsApi) { P.fsApi = false; setFull(false); } };
       document.addEventListener('fullscreenchange', onFsChange);
-      /* the deck sits on top of the tab bar (or the bottom of the screen); the page leaves room for it */
+      /* the deck sits on the floor (src/ui/dock.js): on top of the tab bar, a session's Done row (or the bottom of the screen); the page leaves room for it */
       function placeDeck() {
         if (!deckEl || !deckEl.isConnected) return;
-        const tabs = document.querySelector('.tabs');
-        const under = !P.full && tabs && getComputedStyle(tabs).display !== 'none' ? tabs.getBoundingClientRect().height : 0;
+        const under = P.full ? 0 : parseFloat(document.body.style.getPropertyValue('--floor')) || 0;
         deckEl.style.bottom = under + 'px';
         deckEl.classList.toggle('at-edge', !under);
         const hgt = deckEl.getBoundingClientRect().height;
@@ -1824,7 +1823,7 @@ export default function transcribe(UI) {
       let resizeOn = false; // one listener however many songs are opened
       function setupCanvas() {
         sizeCanvas();
-        if (!resizeOn) { resizeOn = true; window.addEventListener('resize', sizeCanvas); cleanups.push(() => window.removeEventListener('resize', sizeCanvas)); }
+        if (!resizeOn) { resizeOn = true; window.addEventListener('resize', sizeCanvas); window.addEventListener('ww-floor', placeDeck); cleanups.push(() => window.removeEventListener('ww-floor', placeDeck)); cleanups.push(() => window.removeEventListener('resize', sizeCanvas)); }
         if ('ResizeObserver' in window) {
           const ro = new ResizeObserver(() => { const r = canvas.getBoundingClientRect(); if (Math.round(r.width * (window.devicePixelRatio || 1)) !== canvas.width) sizeCanvas(); });
           ro.observe(canvas.parentElement); cleanups.push(() => ro.disconnect());

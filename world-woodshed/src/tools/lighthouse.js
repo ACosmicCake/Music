@@ -8,7 +8,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, tool, rand, noteName } from '../ui/core.js';
 import { SHIPS, WRECKS, harbourSecs, harbourTier, shipPoints } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 function cadence(t, at) {
@@ -69,11 +69,12 @@ tool('lighthouse', {
             SHIPS + ' ships to a harbour. Each new harbour is a new key with less time (12 seconds a ship, then 1.5 fewer each harbour, down to 5), and from the third harbour on, one more degree than you have opened in Scale degrees.'],
           scoring: ['10 to 15 points a ship, the most for a quick answer.', 'Ships are worth half as much again at each harbour: ×1.5 at the second, ×2 at the third and so on.'],
           ends: 'when ' + WRECKS + ' ships are wrecked (⚓).' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Light the lamp'))),
+        startInDock(ctx, '▶ Light the lamp', () => play())),
       Leaderboard('lighthouse', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       clear(); holder.innerHTML = ''; A.ensure(); A.fresh(); ctx.setActive(true);
       let harbour = 0, ship = 0, wrecks = 0, score = 0, home = 0, tonic = 60, q = null, answered = true, t0 = 0;
       scene = Scene();

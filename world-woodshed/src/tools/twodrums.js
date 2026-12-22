@@ -9,7 +9,7 @@ import { h, s, tool, hooks } from '../ui/core.js';
 import { tapTime } from './rhythm.js';
 import { GYM } from '../content/gym.js';
 import { matchShifted, drumPassed, drumRoundPoints, delayTracker, DRUM_PASS } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 const ROUNDS = GYM.filter(x => x.cat === 'poly').slice().sort((a, b) => a.tier - b.tier);
@@ -59,11 +59,12 @@ tool('twodrums', {
           ends: 'after three failed rounds (♥). A failed round comes again.',
           note: 'Taps only: the mic can\'t tell which hand played.' }),
         h('div', { class: 'chips' }, h('span', { class: 'small muted', text: 'Tempo' }), BPMS.map(chip)),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Play'))),
+        startInDock(ctx, '▶ Play', () => play())),
       Leaderboard('twodrums', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
       const startBpm = bpmNow(), lat = (E.state.settings.latencyMs || 0) / 1000;

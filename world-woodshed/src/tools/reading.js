@@ -298,13 +298,10 @@ tool('sightread', {
   desc: 'Read standard notation on the guitar, level by level: name notes, tap rhythms, then play melodies at sight while a cursor keeps time.',
   render(body, ctx) {
     const p = ctx.params || {};
-    if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
-      TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'train' }) }, '🎮 Play as a game: Opening Night') : null,
-      TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'train' }) }, 'Chord charts →') : null));
     const unlocked = () => Math.max(1, Math.min(LEVELS.length, E.unlockedTier(SKILL) || 1));
     let level = p.level ? clampLevel(p.level) : unlocked();
     let mode = ['notes', 'rhythm', 'melody', 'scores'].includes(p.mode) ? p.mode : (E.state.settings.readingMode || 'notes');
-    let modeApi = null, pathOpen = false;
+    let modeApi = null, pathOpen = false, aboutOpen = false;
 
     const wrap = h('div', { class: 'stack sr-wrap' + (paperOn() ? ' sr-paper' : '') });
     const levelCard = h('div', { class: 'card sr-level' });
@@ -338,8 +335,13 @@ tool('sightread', {
     // shown only where there is a keyboard and a mouse (styles.css hides it on a touch screen)
     const keyHelp = h('button', { class: 'btn small ghost' }, '⌨ Keyboard shortcuts');
     const keyHint = h('p', { class: 'row small muted sr-keyhint' }, keyHelp, h('span', { text: 'or press ?' }));
-    wrap.append(levelCard, modeSeg, h('div', { class: 'stack sr-toggles' }, accBox, chordBox, paper), modeBody, keyHint, how);
+    // the switches go with each mode's own options: behind ⋯ in the dock on a phone, on the page where it is wide
+    ctx.toggles = h('div', { class: 'stack sr-toggles' }, accBox, chordBox, paper);
+    wrap.append(modeSeg, levelCard, modeBody, keyHint, how);
     body.append(wrap);
+    if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
+      TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'train' }) }, '🎮 Play as a game: Opening Night') : null,
+      TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'train' }) }, 'Chord charts →') : null));
 
     // the chords switch changes melodies only; Notes and Rhythm stay as the level has them
     const L = () => {
@@ -367,18 +369,20 @@ tool('sightread', {
           h('div', { class: 'sr-levels', role: 'group', 'aria-label': st.name }, LEVELS.slice(st.from - 1, st.to).map(chip)))));
       const locked = level > top;
       levelCard.append(
-        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Level ' + level + ' of ' + LEVELS.length + (stage ? ' · ' + stage.name : '') }), h('span', { class: 'small muted', text: 'Unlocked up to ' + top })),
         h('div', { class: 'sr-step' },
           h('button', { class: 'btn small', 'aria-label': 'Previous level', disabled: level <= 1 ? true : null, onclick: () => go(level - 1) }, '←'),
-          h('h2', { text: lv.name }),
+          h('div', {}, h('span', { class: 'eyebrow', text: 'Level ' + level + ' of ' + LEVELS.length + (locked ? ' · preview' : '') }), h('h2', { text: lv.name })),
           h('button', { class: 'btn small', 'aria-label': 'Next level', disabled: level >= LEVELS.length ? true : null, onclick: () => go(level + 1) }, '→')),
+        // one line until opened: the note or the melody is what the first screen is for
+        h('details', { class: 'sr-about', open: aboutOpen ? true : null, ontoggle: e => { if (e.target.classList.contains('sr-about')) aboutOpen = e.target.open; } }, h('summary', { class: 'small' }, 'About this level, tips and all levels'),
+        h('p', { class: 'small muted', text: (stage ? stage.name + '. ' : '') + 'Unlocked up to level ' + top + '.' }),
         h('p', { text: lv.goal }),
         lv.acc ? h('p', { class: 'small muted sr-accnote', text: lv.accOnly === '#' ? 'With sharps only: notes can carry a ♯ (and a ♮ to cancel it), which lasts to the end of the bar.' : lv.accOnly === 'b' ? 'With flats only: notes can carry a ♭ (and a ♮ to cancel it), which lasts to the end of the bar.' : 'With sharps and flats: notes can carry a ♯ or ♭ (and a ♮ to cancel it), which lasts to the end of the bar.' }) : '',
         lv.fit ? h('p', { class: 'small muted sr-accnote', text: 'With chords: ' + CHORD_NOTE[lv.chords] + (lv.keys.includes('Am') ? ' In C major or A minor.' : '') }) : '',
         mode !== 'melody' && chordsMode() && chordsOk(LEVELS[level - 1], chordsMode()) ? h('p', { class: 'small muted sr-accnote', text: 'Chords are on for Melody.' }) : '',
         locked ? h('p', { class: 'small sr-preview', text: 'Preview: this level unlocks when you read level ' + top + ' reliably (notes, rhythm and melody). You can still try it.' }) : '',
         h('details', { class: 'sr-tips' }, h('summary', { class: 'small' }, 'Tips for this level'), h('ul', {}, lv.tips.map(t => h('li', { class: 'small', text: t })))),
-        path);
+        path));
     }
     function renderSeg() {
       modeSeg.innerHTML = '';
@@ -451,6 +455,9 @@ function notesMode(root, lv, ctx) {
   let micOff = null;
   const mic = MicToggle({ label: 'Answer by playing it', onLabel: 'Listening: play the note', hint: 'Play it where it sounds: guitar music sounds an octave lower than written.',
     onOn: () => { micOff = Mic.on('note', onHeard); }, onOff: () => { if (micOff) micOff(); micOff = null; } });
+  const setUp = optionsCard(ctx); root.append(setUp);
+  const nextBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => next() }, 'Next →');
+  ctx.dock({ play: nextBtn, mic, options: setUp });
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Name the note' }), tally), staffBox, keyLbl,
     usesAcc ? h('div', { class: 'row' }, accSeg, h('span', { class: 'small muted', text: 'Pick ♯ or ♭ first if the note needs one, including from the key signature.' })) : '',
     letters, mic.el, fb, boardBox);
@@ -469,7 +476,7 @@ function notesMode(root, lv, ctx) {
     const item = E.pick(SKILL, pool) || pool[0];
     const midi = +item.id.slice(2);
     q = { midi, card: noteCard(lv, midi) };
-    answered = false; accSel = 0; paintAcc();
+    answered = false; accSel = 0; paintAcc(); nextBtn.disabled = true;
     keyLbl.textContent = q.card.key !== 'C' ? 'Key: ' + keyName(q.card.key) : '';
     letters.querySelectorAll('button').forEach(b => { b.disabled = false; b.classList.remove('correct', 'wrong'); });
     fb.hidden = true; boardBox.hidden = true;
@@ -477,7 +484,7 @@ function notesMode(root, lv, ctx) {
     t0 = performance.now();
   }
   function finish(ok, msg) {
-    answered = true; q.ok = ok;
+    answered = true; q.ok = ok; nextBtn.disabled = false;
     const rt = performance.now() - t0;
     E.record(SKILL, 'n:' + q.midi, ok, { rt });
     ctx.tick(1);
@@ -495,7 +502,7 @@ function notesMode(root, lv, ctx) {
     fb.append(h('b', { text: (ok ? 'Correct: ' : 'It’s ') + q.card.name + '.' }));
     if (msg) fb.append(h('span', { text: msg }));
     fb.append(h('span', { class: 'small', text: 'Sounds as ' + soundName(sounding) + '. ' + (best ? 'Lowest place: ' + E.STRINGS[best.s].name + ' string, ' + (best.f ? 'fret ' + best.f : 'open') + '.' : '') }));
-    fb.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { A.ensure(); A.fresh(); if (mic.on) Mic.muteUntil(A.now() + 1.8); A.note(sounding, A.now() + 0.02, 0.8, 1.4); } }, '▶ Hear it'), h('button', { class: 'btn primary small', onclick: next }, 'Next →')));
+    fb.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { A.ensure(); A.fresh(); if (mic.on) Mic.muteUntil(A.now() + 1.8); A.note(sounding, A.now() + 0.02, 0.8, 1.4); } }, '▶ Hear it')));
     if (!mic.on) { A.ensure(); A.fresh(); A.note(sounding, A.now() + 0.02, 0.7, 1.2); }
     if (ok) auto = setTimeout(next, mic.on ? 1500 : 1300);
   }
@@ -769,12 +776,21 @@ function saveBpm(lv, kind, v) { const all = Object.assign({}, E.state.settings.r
 /* how loud the click is while reading: the woodblock at full velocity through this gain, as loud as the old
    default (Loud). There is no setting: the device's own volume sets how loud it is */
 const CLICK_LEVEL = 1.8;
+/* a mode's options with the tool's own switches: one card (ctx.dock's options) */
+const optionsCard = (ctx, ...kids) => h('div', { class: 'card stack' }, h('h3', { text: 'Options' }), kids, ctx.toggles);
+/* Start in the dock: ■ Stop while something runs. paint(on) after every start and stop */
+function goButton(start, stop) {
+  let on = false;
+  const b = h('button', { class: 'btn primary', onclick: () => (on ? stop() : start()) }, '▶ Start');
+  return { el: b, paint(v) { on = v; b.textContent = v ? '■ Stop' : '▶ Start'; } };
+}
 function tempoControl(get, set, lv) {
   const lbl = h('b', { class: 'mono sr-bpm' });
   const paint = () => { lbl.textContent = get() + ' bpm'; };
   const bump = d => { set(Math.max(30, Math.min(220, get() + d))); paint(); };
   paint();
-  return { el: h('div', { class: 'row sr-tempo' }, h('span', { class: 'eyebrow', text: 'Tempo' }), h('button', { class: 'btn small', 'aria-label': 'Slower', onclick: () => bump(-4) }, '−4'), lbl, h('button', { class: 'btn small', 'aria-label': 'Faster', onclick: () => bump(4) }, '+4'), h('span', { class: 'small muted', text: lv.range || 'level range ' + lv.tempo[0] + '–' + lv.tempo[1] })), paint, bump };
+  // the tempo itself is in the dock (label, bump); its range is a line among the options
+  return { label: lbl, range: h('p', { class: 'small muted', text: 'Tempo: ' + (lv.range || 'level range ' + lv.tempo[0] + '–' + lv.tempo[1]) }), paint, bump };
 }
 
 /* a short line per piece read in a run: "Rhythm 12 · 85%" */
@@ -800,14 +816,16 @@ function rhythmMode(root, lv, ctx) {
   const tempo = tempoControl(() => bpm, v => { bpm = v; saveBpm(lv, 'r', v); }, lv);
   const startBtn = h('button', { class: 'btn brass' }, 'Start: count-in, then tap');
   const hearBtn = h('button', { class: 'btn' }, '▶ Hear it');
-  const newBtn = h('button', { class: 'btn ghost' }, 'Next rhythm');
-  const stopBtn = h('button', { class: 'btn small', onclick: () => stop(true) }, '■ Stop');
-  const runBar = h('div', { class: 'sr-runbar', hidden: true }, phase, stopBtn); // stays at the bottom of the screen while it runs
+  const newBtn = h('button', { class: 'btn', 'aria-label': 'Next rhythm' }, 'Next');
+  const goBtn = goButton(() => startBtn.onclick(), () => stop(true));
+  const runBar = h('div', { class: 'sr-runbar', hidden: true }, phase); // stays at the bottom of the screen while it runs
   padBox.append(runBar);
   const countBox = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: showCounts ? true : null, onchange: e => { showCounts = e.target.checked; E.setSetting('readingCounts', showCounts); if (!run) draw(); } }), 'Show the counts');
   const opts = lengthControls('r', () => { if (!run && !cur.entry) newBtn.onclick(); });
-  card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Read this rhythm' }), info), src, tempo.el, opts, countBox,
-    h('div', { class: 'row' }, startBtn, hearBtn, newBtn, libBtn.el), staffBox, padBox, runList, result, lib.el);
+  card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Read this rhythm' }), info), src, staffBox, padBox,
+    h('div', { class: 'row' }, hearBtn, libBtn.el), runList, result, lib.el);
+  const setUp = optionsCard(ctx, opts, countBox, tempo.range); root.append(setUp);
+  ctx.dock({ play: goBtn.el, focus: staffBox, extra: [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) }, options: setUp });
   function draw() {
     staffBox.innerHTML = '';
     staff = renderStaff({ bars: piece.bars, key: 'C', time: piece.time, width: staffWidth(staffBox), repeat: piece.repeat, repeats: piece.repeats, barsPerLine: piece.bars.length <= 2 ? 2 : undefined, lyrics: showCounts ? countLabels(piece) : null, label: 'A rhythm of ' + piece.bars.length + ' bars' });
@@ -819,20 +837,20 @@ function rhythmMode(root, lv, ctx) {
   let summary = null;
   function stop(byHand) {
     if (run) run.stop(); run = null;
-    if (pad) { pad.cleanup(); pad.el.remove(); pad = null; } padBox.classList.remove('live'); runBar.hidden = true;
+    if (pad) { pad.cleanup(); pad.el.remove(); pad = null; } padBox.classList.remove('live'); runBar.hidden = true; goBtn.paint(false);
     ctx.setActive(false); startBtn.disabled = false; hearBtn.disabled = false; newBtn.disabled = false;
     const f = summary; summary = null;
     if (byHand && f) setTimeout(f, 320); // after the piece that just ended is scored
   }
   hearBtn.onclick = () => {
-    stop(); draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live');
+    stop(); draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live'); goBtn.paint(true);
     run = playRun({ first: { piece }, staff, bpm, countIn: true, click: true, notes: true, phase, onEnd: () => { run = null; stop(); } });
   };
   newBtn.onclick = () => { stop(); cur = make(); piece = cur.piece; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; draw(); };
   startBtn.onclick = () => {
     stop(); draw(); result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true;
     A.ensure(); ctx.setActive(true);
-    startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; runBar.hidden = false;
+    startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
     const taps = [], scores = [];
     let lastRes = null;
     const lat = (E.state.settings.latencyMs || 0) / 1000;
@@ -927,12 +945,14 @@ function melodyMode(root, lv, ctx, own) {
   const tempo = tempoControl(() => bpm, v => { bpm = v; saveBpm(lv, 'm', v); if (own && own.saveBpm) own.saveBpm(v); }, lv);
   const startBtn = h('button', { class: 'btn brass' }, '▶ Start reading');
   const hearBtn = h('button', { class: 'btn' }, 'Hear it');
-  const newBtn = h('button', { class: 'btn ghost' }, NEXT);
+  const newBtn = h('button', { class: 'btn', 'aria-label': NEXT }, 'Next');
   // Your scores in sections: back a section as well as on, and which section of how many this is
   const sectioned = !!(own && !own.single && own.go);
   const prevBtn = sectioned ? h('button', { class: 'btn ghost', onclick: () => { cur = own.go(cur.no - 2); piece = cur.piece; fresh(); } }, '← Previous section') : '';
   const secCount = h('span', { class: 'mono small sr-seccount', hidden: !sectioned });
-  const stopBtn = h('button', { class: 'btn small', onclick: () => stop(true) }, '■ Stop');
+  // the page has Stop in the dock; full screen covers it, so the run line keeps one of its own there
+  const goBtn = goButton(() => startBtn.onclick(), () => stop(true));
+  const stopBtn = h('button', { class: 'btn small sr-fsstop', onclick: () => stop(true) }, '■ Stop');
   const runBar = h('div', { class: 'sr-runbar live', hidden: true }, h('div', { class: 'stack' }, phase, live), stopBtn);
   let micNoteOff = null;
   // full screen: the piece on one long line that slides along as you read, with only the controls you need
@@ -1043,9 +1063,11 @@ function melodyMode(root, lv, ctx, own) {
   }
   const mic = MicToggle({ label: 'Check my playing', onLabel: 'Listening: notes and timing are checked', hint: 'Headphones help, so the mic hears your guitar and not the click.' });
   const opts = own ? own.opts : lengthControls('m', () => { if (!run && !cur.entry) newBtn.onclick(); });
-  card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: own ? own.title : lv.chords ? 'Play these chords at sight' : 'Play this at sight' }), info), src, tempo.el, opts,
-    h('div', { class: 'row' }, startBtn, hearBtn, prevBtn, newBtn, secCount, libBtn.el, fullBtn), mic.el, staffBox,
-    h('p', { class: 'small muted sr-taphint', text: 'Tap a bar to play from there, after a bar of count-in.' }), runBar, runList, result, lib.el);
+  card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: own ? own.title : lv.chords ? 'Play these chords at sight' : 'Play this at sight' }), info), src, staffBox, runBar,
+    h('div', { class: 'row' }, hearBtn, prevBtn, secCount, libBtn.el, fullBtn),
+    h('p', { class: 'small muted sr-taphint', text: 'Tap a bar to play from there, after a bar of count-in.' }), mic.el, runList, result, lib.el);
+  const setUp = optionsCard(ctx, opts, tempo.range); root.append(setUp);
+  ctx.dock({ play: goBtn.el, focus: staffBox, extra: own && own.single ? [] : [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) }, mic, options: setUp });
   // tap a bar (on the staff, the one long line or the printed page): play from there, after a count-in bar in
   // that bar's time. Hear it carries on as Hear it; otherwise it is read from there. A repeated bar starts at
   // its first time through.
@@ -1093,7 +1115,7 @@ function melodyMode(root, lv, ctx, own) {
   function stop(byHand) {
     if (run) run.stop(); run = null; hearing = false;
     if (micNoteOff) micNoteOff(); micNoteOff = null;
-    ctx.setActive(false); startBtn.disabled = hearBtn.disabled = newBtn.disabled = false; if (prevBtn) prevBtn.disabled = false; runBar.hidden = true;
+    ctx.setActive(false); startBtn.disabled = hearBtn.disabled = newBtn.disabled = false; if (prevBtn) prevBtn.disabled = false; runBar.hidden = true; goBtn.paint(false);
     paintFs();
     const f = onStop; onStop = null;
     if (byHand && f) setTimeout(f, 320); // after the piece that just ended is scored
@@ -1101,7 +1123,7 @@ function melodyMode(root, lv, ctx, own) {
   function fresh() { stop(); marks = {}; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; live.textContent = ''; draw(); }
   hearBtn.onclick = () => {
     const f = takeFrom();
-    fresh(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false;
+    fresh(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
     run = playRun({ first: { piece }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: true, phase, onEnd: () => { run = null; stop(); } });
     hearing = true;
     const sg = run.segs[0];
@@ -1111,7 +1133,7 @@ function melodyMode(root, lv, ctx, own) {
   startBtn.onclick = () => {
     const f = takeFrom();
     fresh(); A.ensure(); ctx.setActive(true);
-    startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; if (prevBtn) prevBtn.disabled = true; runBar.hidden = false;
+    startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; if (prevBtn) prevBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
     const listening = mic.on, chained = runOn() && !(own && own.single);
     const read = []; // pieces read to the end: { seg, score }
     const exp = [];  // every expected attack so far, across the run

@@ -1,7 +1,8 @@
 /* World Woodshed — practice session runner: timer, session bar, time-up chime, finish screen */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS, remember, ROUTES } from './core.js';
+import { h, s as svg, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS, remember, ROUTES } from './core.js';
+import { setDone } from './dock.js';
 import { paramsFor, blockTitle, describe, fmtClock, fmtMin, totalOf, blockDef } from '../routines.js';
 import Cur from '../curriculum.js';
 import D from '../data.js';
@@ -16,7 +17,6 @@ let ticker = null, lastNow = 0, secAcc = 0, saveAcc = 0;
 const PAUSE_MS = 2500;
 let lastInput = 0, waitingForPause = false;
 ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { lastInput = Date.now(); }, true));
-const bars = new Set();
 const pill = h('button', { class: 'session-pill', hidden: true, onclick: () => runCurrent() });
 { const sync = document.getElementById('sync'); sync.parentNode.insertBefore(pill, sync); }
 
@@ -38,6 +38,7 @@ export function runCurrent() {
   const s = E.session(); if (!s) { go('routine'); return; }
   const b = s.blocks[s.idx];
   if (!b) { finishScreen(); return; }
+  if (s.between) { betweenScreen(); return; }
   if (s.paused || s.parked) { s.paused = false; s.parked = null; E.sessionChanged(); }
   ensureTicker();
   // resolve 'auto' choices once, so coming back to a block opens the same exercise or tune
@@ -47,7 +48,7 @@ export function runCurrent() {
 }
 export function jump(i) {
   const s = E.session(); if (!s) return;
-  s.idx = Math.max(0, Math.min(s.blocks.length - 1, i)); s.autoAt = null;
+  s.idx = Math.max(0, Math.min(s.blocks.length - 1, i)); s.autoAt = null; s.between = null;
   E.sessionChanged(); runCurrent();
 }
 /* ---------- grading the block's item for the smart plan ---------- */
@@ -93,30 +94,67 @@ function applyGrade(b, grade) {
   Cur.review(b.cur, grade, info);
   b.rated = grade; b.askRating = false;
 }
-export function rate(grade) {
-  const b = cur(); if (!b) return;
-  if (grade) applyGrade(b, grade); else { b.rated = 'skipped'; b.askRating = false; }
-  next(false);
-}
 
-export function next(skip) {
+/* Done with a block (skip: leave it out). What it taught is graded from what the tools measured, or asked for on
+   the screen between blocks, which also says when it comes back and what is next. auto: moving on by itself, so the
+   screen is shown only when there is something to rate. */
+export function next(skip, auto) {
   const s = E.session(); if (!s) return;
   const b = s.blocks[s.idx];
-  // finishing a block that teaches an item: grade it from what was measured, or ask
-  if (b && !skip && b.cur && !b.rated && (b.elapsed || 0) > 20000) {
+  if (!b || skip) { if (b) b.skipped = true; advance(); return; }
+  if (b.cur && !b.rated && (b.elapsed || 0) > 20000) {
     const g = autoGrade(b);
-    if (g) { applyGrade(b, g); toast(Cur.describeItem(b.cur) + ': logged as ' + Cur.GRADE_LABEL[g].toLowerCase()); }
-    else { b.askRating = true; s.autoAt = null; E.sessionChanged(); render(); return; }
+    if (g) applyGrade(b, g); else b.askRating = true;
   }
-  if (b) { if (skip) b.skipped = true; else b.done = true; }
-  s.autoAt = null;
-  // move to the next block that isn't finished yet, else finish
+  b.done = true; s.autoAt = null;
+  if (b.askRating || (!auto && nextIndex(s) < s.blocks.length)) { s.between = true; E.sessionChanged(); betweenScreen(); }
+  else advance();
+}
+// the next block that isn't finished yet, or the end
+function nextIndex(s) {
   let i = s.idx + 1;
   while (i < s.blocks.length && s.blocks[i].done) i++;
   if (i >= s.blocks.length) { const open = s.blocks.findIndex(x => !x.done && !x.skipped); i = open >= 0 && open !== s.idx ? open : s.blocks.length; }
-  s.idx = i;
+  return i;
+}
+function advance() {
+  const s = E.session(); if (!s) return;
+  const b = s.blocks[s.idx];
+  if (b) b.askRating = false;
+  s.idx = nextIndex(s); s.autoAt = null; s.between = null;
   E.sessionChanged();
-  if (i >= s.blocks.length) finishScreen(); else runCurrent();
+  if (s.idx >= s.blocks.length) finishScreen(); else runCurrent();
+}
+
+/* ---------- between blocks ---------- */
+const inDays = d => (d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days');
+ROUTES.next = () => { const s = E.session(); if (s && s.between) betweenScreen(); else if (s) runCurrent(); else go('today'); };
+export function betweenScreen() {
+  const s = E.session(), b = cur(); if (!s || !b) { go('today'); return; }
+  teardown(); ui.runner = { id: 'session-next', opts: { session: true } }; ui.tab = 'today'; remember('#next', betweenScreen); renderTabs();
+  view.innerHTML = ''; window.scrollTo(0, 0);
+  const n = s.blocks[nextIndex(s)];
+  const done = s.blocks.filter(x => x.done).length;
+  const what = b.cur ? Cur.describeItem(b.cur) : blockTitle(b);
+  const top = h('div', { class: 'bt-top' }, h('span', { class: 'eyebrow', text: done + ' of ' + s.blocks.length + ' done' }));
+  if (b.askRating) {
+    const days = Cur.previewDays(b.cur);
+    top.append(h('h1', { text: 'How did ' + what + ' go?' }), h('p', { class: 'muted', text: 'Your answer sets when it comes back' + (n ? ', and takes you on.' : '.') }),
+      h('div', { class: 'bt-rate' }, ['again', 'hard', 'good', 'easy'].map(g => h('button', { class: 'bt-grade rate-' + g, type: 'button', onclick: () => { if (b.askRating) applyGrade(b, g); advance(); } }, h('b', { text: Cur.GRADE_LABEL[g] }), h('span', { text: inDays(days[g]) })))));
+  } else {
+    const it = b.cur && Cur.itemState(b.cur), graded = b.rated && b.rated !== 'skipped' && it;
+    top.append(h('h1', { text: what + ' is done.' }),
+      graded ? h('p', { class: 'muted', text: 'Logged as ' + Cur.GRADE_LABEL[b.rated].toLowerCase() + ' from what the app measured. It comes back ' + inDays(Math.max(0, Math.round(Cur.dueInDays(it)))) + '.' })
+        : h('p', { class: 'muted', text: fmtClock((b.elapsed || 0) / 1000) + ' played.' }));
+  }
+  view.append(h('div', { class: 'bt' }, top,
+    n ? h('div', { class: 'card bt-next cat-' + blockDef(n.type).cat },
+      h('span', { class: 'eyebrow', text: 'Next · ' + fmtMin(n.minutes) }), h('h2', { text: blockTitle(n) }), h('p', { class: 'small muted', text: describe(n) }),
+      n.reason && n.smart !== false && n.reason !== describe(n) ? h('p', { class: 'small', text: n.reason }) : null,
+      h('div', { class: 'row' }, h('button', { class: 'btn brass bt-go', onclick: advance }, b.askRating ? '▶ Go on without rating' : '▶ Go on'),
+        h('button', { class: 'btn ghost', onclick: () => openSwap({ block: n, used: s.blocks.map(x => x.cur).filter(Boolean), onPick: nb => { s.blocks[s.blocks.indexOf(n)] = Object.assign(nb, { elapsed: 0, done: false, skipped: false, resolved: false, minutes: n.minutes }); E.sessionChanged(); betweenScreen(); } }) }, '⇄ Swap'))) : null,
+    n ? h('button', { class: 'btn ghost bt-stop', onclick: finishEarly }, 'Finish here, keep the rest for later') : h('button', { class: 'btn ghost bt-stop', onclick: advance }, 'Finish without rating')));
+  render();
 }
 /* Replace the current block: the time already spent stays on the old one, the rest goes to the new one */
 export function swapCurrent(nb) {
@@ -157,8 +195,10 @@ export function finishEarly() {
   const b = cur();
   if (b && secAcc >= 1000) { E.addTime(Math.round(secAcc / 1000), blockDef(b.type).skill); secAcc = 0; }
   if (b && b.cur && !b.rated && (b.elapsed || 0) > 20000) { const g = autoGrade(b); if (g) applyGrade(b, g); }
+  // finished between two blocks: pick up at the next one
+  if (s.between && nextIndex(s) < s.blocks.length) s.idx = nextIndex(s);
   if (b) b.askRating = false;
-  s.autoAt = null; s.paused = true; s.parked = Date.now();
+  s.between = null; s.autoAt = null; s.paused = true; s.parked = Date.now();
   E.sessionChanged(); updateWake();
   toast('Session saved for later. Pick it up from Practice.');
   go('today');
@@ -179,7 +219,7 @@ function tick() {
   const dt = Math.min(now - lastNow, 15 * 60000); // a sleeping device shouldn't add hours
   lastNow = now;
   const b = s.blocks[s.idx];
-  if (!s.paused && b) {
+  if (!s.paused && !s.between && b) {
     b.elapsed = (b.elapsed || 0) + dt;
     secAcc += dt; saveAcc += dt;
     if (secAcc >= 5000) { E.addTime(Math.round(secAcc / 1000), blockDef(b.type).skill); secAcc = 0; }
@@ -190,7 +230,7 @@ function tick() {
   if (s.autoAt && now >= s.autoAt) {
     waitingForPause = now - Math.max(Mic.lastHeard, lastInput) < PAUSE_MS;
     if (waitingForPause) s.autoAt = now + 500;
-    else { s.autoAt = null; if (inSessionTool()) next(); }
+    else { s.autoAt = null; if (inSessionTool()) next(false, true); }
   }
   render();
 }
@@ -213,70 +253,76 @@ function updateWake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastNow = lastNow || Date.now(); } updateWake(); });
 
-/* ---------- session bar (top of each tool during a session) ---------- */
-function sessionBar() {
-  const el = h('div', { class: 'sessionbar' });
-  bars.add(el);
-  paint(el);
-  return el;
-}
-hooks.sessionBar = sessionBar;
+/* ---------- in a session's block: one line at the top, and the way on in the dock ---------- */
 hooks.afterNav = () => render();
+const clock = h('button', { class: 'sl-clock mono', type: 'button', onclick: () => togglePause() });
+const ribbon = h('div', { class: 'sl-ribbon', 'aria-hidden': 'true' });
+const what = h('button', { class: 'sl-what', type: 'button', 'aria-haspopup': 'dialog', title: 'This session', onclick: () => planSheet() });
+const line = h('div', { class: 'sessline', hidden: true },
+  h('div', { class: 'sess-row' },
+    h('button', { class: 'gear sl-x', type: 'button', 'aria-label': 'Finish for now', title: 'Finish for now: pick the session up later', onclick: () => finishEarly() }, '✕'),
+    what, clock,
+    h('button', { class: 'gear sl-stand', type: 'button', 'aria-label': 'The stand: tuner, click, drone, Name it, recorder', title: 'The stand', onclick: () => document.getElementById('stand-btn').click() },
+      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M4 4h16l-2 9H6z' }), svg('path', { d: 'M12 13v8M8 21h8' })))),
+  ribbon);
+document.querySelector('.topbar').prepend(line);
 
-function paint(el) {
-  const s = E.session(), b = cur();
-  if (!s || !b) { el.hidden = true; return; }
-  el.hidden = false;
-  const def = blockDef(b.type);
-  el.className = 'sessionbar cat-' + def.cat + (s.paused ? ' paused' : '') + (b.timeUp ? ' over' : '');
-  const left = b.minutes * 60 - b.elapsed / 1000;
-  const sig = [s.idx, s.paused, b.timeUp, !!s.autoAt, b.minutes, !!b.askRating, b.cur, describe(b), b.reason].join('|');
-  if (el.dataset.sig !== sig) {
-    el.dataset.sig = sig;
-    el.innerHTML = '';
-    const nxt = s.blocks[s.idx + 1];
-    el.append(
-      h('div', { class: 'sb-top' },
-        h('span', { class: 'sb-dot', 'aria-hidden': 'true' }),
-        h('div', { class: 'sb-what' },
-          h('span', { class: 'eyebrow', text: (s.paused ? 'Paused · ' : '') + 'Block ' + (s.idx + 1) + ' of ' + s.blocks.length + ' · ' + s.name }),
-          h('b', { text: blockTitle(b) }),
-          h('span', { class: 'small muted', text: describe(b) })),
-        h('div', { class: 'sb-clock mono', role: 'timer', 'aria-label': 'Time left in this block' })),
-      h('div', { class: 'sb-prog' }, h('i')),
-      b.reason && b.smart !== false && b.reason !== describe(b) ? h('p', { class: 'small sb-why', text: b.reason }) : '',
-      b.askRating ? h('div', { class: 'sb-rate' },
-        h('b', { text: 'How did ' + Cur.describeItem(b.cur) + ' go?' }),
-        h('span', { class: 'small muted', text: 'This sets when it comes back.' }),
-        h('div', { class: 'row' }, ['again', 'hard', 'good', 'easy'].map(g => h('button', { class: 'btn small rate-' + g, onclick: () => rate(g) }, Cur.GRADE_LABEL[g])),
-          h('button', { class: 'btn small ghost', onclick: () => rate(null) }, 'Skip'))) : '',
-      h('div', { class: 'sb-ctrl' },
-        h('button', { class: 'btn small', onclick: togglePause, 'aria-label': s.paused ? 'Resume' : 'Pause' }, s.paused ? '▶ Resume' : '❚❚ Pause'),
-        h('button', { class: 'btn small ghost', onclick: () => addMinutes(1) }, '+1 min'),
-        h('button', { class: 'btn small ghost', onclick: swapPrompt, title: 'Swap this block for something else' }, '⇄ Swap'),
-        h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'Plan'),
-        h('button', { class: 'btn small ghost', onclick: finishEarly, title: 'Stop here and pick the session up later' }, '■ Finish for now'),
-        h('span', { class: 'grow' }),
-        h('button', { class: 'btn small ghost', onclick: () => next(true) }, 'Skip'),
-        h('button', { class: 'btn small brass', onclick: () => next(false) }, nxt ? 'Done · next →' : 'Finish ✓')),
-      b.timeUp ? h('div', { class: 'sb-up', role: 'status' },
-        h('b', { text: 'Time\'s up.' }),
-        h('span', { class: 'small sb-auto' }),
-        h('span', { class: 'grow' }),
-        s.autoAt ? h('button', { class: 'btn small', onclick: stay }, 'Stay here') : h('button', { class: 'btn small', onclick: () => addMinutes(5) }, '+5 min')) : '');
+const leftOf = b => b.minutes * 60 - (b.elapsed || 0) / 1000;
+const clockText = left => (left >= 0 ? fmtClock(left) : '+' + fmtClock(-left));
+let lineSig = '', doneSig = '';
+function paintLine(s, b) {
+  const on = !!(s && b && inSessionTool());
+  document.body.classList.toggle('in-session', on);
+  line.hidden = !on;
+  if (!on) { if (doneSig) { doneSig = ''; setDone(null); } lineSig = ''; return; }
+  const sig = [s.idx, s.paused, s.between, b.timeUp, blockTitle(b), s.blocks.map(x => x.minutes + (x.done ? 'd' : '')).join()].join('|');
+  if (sig !== lineSig) {
+    lineSig = sig;
+    line.className = 'sessline cat-' + blockDef(b.type).cat + (s.paused ? ' paused' : '') + (b.timeUp ? ' over' : '');
+    what.replaceChildren(h('b', { text: s.between ? 'Between blocks' : blockTitle(b) }), h('span', { text: (s.idx + 1) + ' of ' + s.blocks.length }));
+    clock.hidden = !!s.between;
+    clock.setAttribute('aria-label', s.paused ? 'Paused. Resume the timer' : 'Time left. Pause the timer');
+    ribbon.replaceChildren(...s.blocks.map((x, i) => h('i', { class: 'cat-' + blockDef(x.type).cat + (x.done ? ' done' : x.skipped ? ' skipped' : ''), style: { flexGrow: x.minutes } }, i === s.idx && !x.done ? h('b') : null)));
   }
-  const clock = el.querySelector('.sb-clock');
-  clock.textContent = left >= 0 ? fmtClock(left) : '+' + fmtClock(-left);
-  el.querySelector('.sb-prog i').style.width = Math.min(100, 100 * b.elapsed / (b.minutes * 60000)) + '%';
-  const auto = el.querySelector('.sb-auto');
-  if (auto) {
-    const nxt = s.blocks[s.idx + 1];
-    auto.textContent = s.autoAt ? 'Next: ' + blockTitle(nxt) + (waitingForPause ? ' when you pause' : ' in ' + Math.max(0, Math.ceil((s.autoAt - Date.now()) / 1000)) + ' s') : nxt ? 'Keep going, or move on when ready.' : 'Last block. Finish when ready.';
-  }
+  clock.textContent = (s.paused ? '❚❚ ' : '') + clockText(leftOf(b));
+  const fill = ribbon.querySelector('b');
+  if (fill) fill.style.width = Math.min(100, 100 * (b.elapsed || 0) / (b.minutes * 60000)) + '%';
+  // the dock's row: on to the next block. Between blocks the screen itself has the way on
+  if (s.between) { if (doneSig !== '-') { doneSig = '-'; setDone(null); } return; }
+  const n = s.blocks[nextIndex(s)];
+  const wait = s.autoAt ? (waitingForPause ? ', when you pause' : ', in ' + Math.max(0, Math.ceil((s.autoAt - Date.now()) / 1000)) + ' s') : '';
+  const words = (b.timeUp ? (s.autoAt ? 'Next' : 'Time’s up') : 'Done') + (n ? (s.autoAt ? ': ' : '. Next: ') + blockTitle(n) : '. Finish') + wait;
+  const dsig = words + !!s.autoAt + b.timeUp;
+  if (dsig === doneSig) return;
+  doneSig = dsig;
+  setDone([
+    b.timeUp ? (s.autoAt ? h('button', { class: 'btn', type: 'button', onclick: stay }, 'Stay') : h('button', { class: 'btn', type: 'button', onclick: () => addMinutes(5) }, '+5 min')) : null,
+    h('button', { class: 'btn dk-next ' + (b.timeUp ? 'brass' : 'ghost'), type: 'button', onclick: () => next(false) }, words)].filter(Boolean));
+}
+
+/* The session in a sheet, from its line: what is in it, and what you may do with the block you are on */
+export function planSheet() {
+  const s = E.session(), b = cur(); if (!s || !b) return;
+  const close = () => { back.remove(); document.removeEventListener('keydown', esc, true); };
+  const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+  const act = (label, fn, cls = '') => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { close(); fn(); } }, label);
+  const why = b.reason && b.smart !== false && b.reason !== describe(b) ? b.reason : '';
+  const back = h('div', { class: 'sheet-back', onclick: e => { if (e.target === back) close(); } },
+    h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'This session' },
+      h('div', { class: 'spread' }, h('h2', { text: s.name }), h('button', { class: 'btn small ghost', type: 'button', 'data-back-close': '', onclick: close }, 'Close')),
+      s.between ? null : h('div', { class: 'ps-now' }, h('b', { text: blockTitle(b) }), h('p', { class: 'small muted', text: describe(b) }), why ? h('p', { class: 'small', text: why }) : null,
+        h('div', { class: 'row' }, act(s.paused ? '▶ Resume the timer' : '❚❚ Pause the timer', togglePause), act('+1 min', () => addMinutes(1)), act('+5 min', () => addMinutes(5)), act('⇄ Swap', swapPrompt), act('Skip', () => next(true)))),
+      h('div', { class: 'ps-list' }, s.blocks.map((x, i) => h('button', { class: 'ps-block cat-' + blockDef(x.type).cat + (x.done ? ' done' : ''), type: 'button', 'aria-current': i === s.idx ? 'step' : null, onclick: () => { close(); jump(i); } },
+        h('span', { class: 'dot' }), h('span', {}, h('b', { text: blockTitle(x) }), h('span', { class: 'small muted', text: describe(x) })), h('span', { class: 'mono small', text: x.done ? '✓' : x.skipped ? 'skipped' : fmtMin(x.minutes) })))),
+      h('div', { class: 'row' }, autoAdvanceToggle()),
+      h('div', { class: 'row' }, act('Finish for now', finishEarly), act('Edit the routine', () => go('routine'), 'ghost'))));
+  document.addEventListener('keydown', esc, true);
+  document.body.append(back);
+  back.querySelector('button').focus({ preventScroll: true });
 }
 function render() {
-  bars.forEach(el => { if (!el.isConnected) bars.delete(el); else paint(el); });
   const s = E.session(), b = cur();
+  paintLine(s, b);
   pill.hidden = !s || !b || !!s.parked || inSessionTool() || (ui.runner && ui.runner.id === 'session-end');
   if (!pill.hidden) {
     const left = b.minutes * 60 - b.elapsed / 1000;

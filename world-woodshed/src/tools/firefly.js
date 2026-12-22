@@ -10,7 +10,7 @@ import Mic from '../listen.js';
 import { h, tool, Fretboard, positionsOfPc } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
 import { FIREFLY_PENALTY, fireflyRound, fireflyPoints } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 const NATURAL = [0, 2, 4, 5, 7, 9, 11];
@@ -35,11 +35,12 @@ tool('firefly', {
             'With the mic on you can play the note on your guitar instead: each note you play catches its lowest firefly still out.'],
           scoring: ['10 points for each firefly caught.', 'When you catch them all, 5 points for each second left on the clock, doubled from round 4, tripled from round 7 and so on.'],
           ends: 'when three rounds have run out of time (♥). Those that got away are shown in gold so you can learn where they were.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Start the hunt'))),
+        startInDock(ctx, '▶ Start the hunt', () => play())),
       Leaderboard('firefly', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       if (cleanupRun) cleanupRun();
       holder.innerHTML = ''; A.ensure(); ctx.setActive(true);
       let round = 0, lives = 3, score = 0, found = 0, targets = [], left = [], deadline = 0, raf = 0, alive = true, between = true;

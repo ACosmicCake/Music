@@ -33,6 +33,9 @@ describe('recall curve', () => {
 describe('review: how stability changes', () => {
   const id = 'rhythm:son32';
   it('a first practice sets the starting stability by how it went', () => {
+    // the screen between blocks says when it would come back, before you answer
+    expect(Cur.previewDays('warm:major')).toEqual({ again: 0, hard: 0, good: 1, easy: 3 });
+    expect(E.state.cur.items['warm:major']).toBeUndefined();
     expect(Cur.review('warm:major', 'again').item.s).toBe(0.3);
     expect(Cur.review('warm:minpent', 'hard').item.s).toBe(0.5);
     expect(Cur.review('warm:aeolian', 'good').item.s).toBe(1);

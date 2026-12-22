@@ -1,0 +1,133 @@
+/* World Woodshed — the dock: Start, tempo, the mic and a tool's options at the bottom of the screen, in the same place
+   on every tool, and in a session the row that moves on to the next block (src/ui/session.js).
+   A tool hands over the controls it already has: ctx.dock({ play, tempo: { label, nudge, step }, mic, extra, options, focus }).
+   - play: its Start button. While it reads ■ the player is playing (body.playing) and the tabs hide.
+   - tempo: the element that shows the tempo, and nudge(d) to change it by d; − and + go either side.
+   - mic: its MicToggle; only the button moves, as an icon, and its hint stays on the page.
+   - extra: buttons of the same weight as Start (Take the test).
+   - options: its Set up card. On a phone it leaves the page and opens from ⋯; from 900 px wide it stays on the page.
+   - focus: what you play from (the neck, the chart): brought to the top of the screen when you press Start.
+   - live: true for a game's run, which has no controls here: the tabs hide while it lasts.
+   ctx.dock(null) takes the dock away (a tool's list of items); leaving the tool does too.
+   Everything fixed at the bottom of the screen stands on floor(): the height of the tabs and the dock, kept in the
+   CSS variable --floor on the body (the toast, a live tap pad, the bar that says what is playing, the stand). */
+import { h, s, hooks } from './core.js';
+import './dock.css';
+
+const WIDE = window.matchMedia ? window.matchMedia('(min-width: 900px)') : { matches: false, addEventListener() {} };
+let now = null, watch = null, opt = null;
+const main = h('div', { class: 'dk-main' }), done = h('div', { class: 'dk-done', hidden: true });
+const el = h('div', { class: 'dock', role: 'group', 'aria-label': 'Controls', hidden: true }, h('div', { class: 'dk-in' }, main, done));
+
+const isPlaying = () => !!(now && (now.live || (now.play && /^\s*[■❚]/.test(now.play.textContent))));
+let wasOn = false;
+function paint() {
+  const on = isPlaying();
+  document.body.classList.toggle('playing', on);
+  el.hidden = !main.children.length && done.hidden;
+  document.body.classList.toggle('docked', !el.hidden);
+  setFloor();
+  if (on && !wasOn) showFocus();
+  wasOn = on;
+}
+/* what you play from comes to the top of the screen when you start, unless all of it shows already */
+function showFocus() {
+  const f = now.focus; if (!f || !f.isConnected) return;
+  const bar = document.querySelector('.topbar'), top = bar ? bar.getBoundingClientRect().bottom : 0, r = f.getBoundingClientRect();
+  // with a tap pad under it, always: the pad stands above the dock and would cover the line you tap to
+  if (r.top >= top && r.bottom <= window.innerHeight - floor() && !document.querySelector('.pad-live:not(:empty), .sr-padbox.live')) return;
+  window.scrollBy({ top: r.top - top - 10, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+/* ---------- options ---------- */
+const dots = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [5, 12, 19].map(x => s('circle', { cx: x, cy: 12, r: 1.6, class: 'fill' })));
+let optBtn = null;
+const homes = new WeakMap(); // where on the page each options card belongs
+export function closeOptions(focus) {
+  if (!opt) return;
+  opt.remove(); opt = null;
+  if (optBtn) { optBtn.setAttribute('aria-expanded', 'false'); if (focus && optBtn.isConnected) optBtn.focus({ preventScroll: true }); }
+}
+function openOptions() {
+  if (opt) { closeOptions(true); return; }
+  if (hooks.closeStand) hooks.closeStand();
+  opt = h('section', { class: 'dk-opts', 'aria-label': 'Options', tabindex: '-1' },
+    h('button', { class: 'gear dk-x', type: 'button', 'aria-label': 'Close the options', 'data-back-close': '', onclick: () => closeOptions(true) }, '✕'), now.options);
+  document.body.append(opt);
+  optBtn.setAttribute('aria-expanded', 'true');
+  opt.focus({ preventScroll: true });
+}
+// on the page from 900 px wide, behind ⋯ below that
+function placeOptions() {
+  if (!now || !now.options) return;
+  closeOptions();
+  const card = now.options;
+  if (!homes.has(card)) { const c = document.createComment('options'); if (card.parentNode) card.before(c); homes.set(card, c); }
+  const at = homes.get(card);
+  if (WIDE.matches) { if (at.parentNode && at.nextSibling !== card) at.after(card); } else card.remove();
+  optBtn.hidden = WIDE.matches;
+}
+WIDE.addEventListener('change', placeOptions);
+
+/* ---------- the tool's controls ---------- */
+export function dock(o) {
+  clearDock();
+  if (!o) return;
+  now = o;
+  const t = o.tempo, step = (t && t.step) || 4;
+  const nudge = d => h('button', { class: 'dk-btn', type: 'button', 'aria-label': (d < 0 ? 'Slower by ' : 'Faster by ') + Math.abs(d), onclick: () => t.nudge(d) }, d < 0 ? '−' : '+');
+  if (t) main.append(h('div', { class: 'dk-tempo', role: 'group', 'aria-label': 'Tempo' }, nudge(-step), h('div', { class: 'dk-bpm' }, t.label, t.unit === '' ? null : h('span', { class: 'dk-unit', text: t.unit || 'bpm' })), nudge(step)));
+  if (o.play) { o.play.classList.add('dk-play'); main.append(o.play); }
+  (o.extra || []).filter(Boolean).forEach(b => { b.classList.add('dk-extra'); main.append(b); });
+  if (o.mic) { o.mic.btn.classList.add('dk-mic'); main.append(o.mic.btn); }
+  if (o.options) {
+    optBtn = h('button', { class: 'dk-btn dk-more', type: 'button', 'aria-label': 'Options', title: 'Options', 'aria-expanded': 'false', onclick: openOptions }, dots());
+    main.append(optBtn);
+    placeOptions();
+  }
+  if (o.play) { watch = new MutationObserver(paint); watch.observe(o.play, { childList: true, characterData: true, subtree: true }); }
+  paint();
+}
+export function clearDock() {
+  closeOptions();
+  if (watch) watch.disconnect();
+  watch = null; now = null; optBtn = null;
+  main.replaceChildren();
+  paint();
+}
+/* a session's row under them */
+export function setDone(kids) {
+  done.hidden = !kids;
+  done.replaceChildren(...(kids || []));
+  paint();
+}
+
+/* ---------- the floor ---------- */
+const shown = x => x && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden';
+export function floor() {
+  const top = [document.querySelector('.tabs'), el].filter(shown).reduce((t, x) => Math.min(t, x.getBoundingClientRect().top), window.innerHeight);
+  return Math.max(0, Math.round(window.innerHeight - top));
+}
+export function setFloor() {
+  // the dock stands on the tabs when they show
+  const tabs = document.querySelector('.tabs');
+  el.style.bottom = (shown(tabs) ? Math.round(tabs.getBoundingClientRect().height) : 0) + 'px';
+  el.classList.toggle('at-edge', !shown(tabs));
+  const f = floor() + 'px';
+  if (document.body.style.getPropertyValue('--floor') === f) return;
+  document.body.style.setProperty('--floor', f);
+  window.dispatchEvent(new Event('ww-floor')); // Transcribe's own deck stands on it too
+}
+export function bootDock() {
+  document.body.append(el);
+  hooks.dock = dock; hooks.clearDock = clearDock;
+  hooks.onScreen.push(() => setFloor());
+  window.addEventListener('resize', setFloor);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(setFloor); ro.observe(el); ro.observe(document.querySelector('.tabs')); }
+  window.addEventListener('keydown', ev => {
+    if (!opt || ev.key !== 'Escape' || document.querySelector('.sheet-back')) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); closeOptions(true);
+  }, true);
+  // a tap on the page outside closes the options
+  document.addEventListener('pointerdown', ev => { if (opt && !opt.contains(ev.target) && !el.contains(ev.target) && !ev.target.closest('.sheet-back, .toast')) closeOptions(); }, true);
+}
