@@ -50,7 +50,7 @@ function Scene() {
 }
 
 tool('parrot', {
-  tab: 'rhythm', skill: 'tuplets', game: 'parrot', title: 'Parrot', eyebrow: 'Game · Rhythm gym',
+  quiet: true, tab: 'rhythm', skill: 'tuplets', game: 'parrot', title: 'Parrot', eyebrow: 'Game · Rhythm gym',
   desc: 'A parrot whistles a rhythm and you play it straight back. Each round it adds a beat, until you slip. Three feathers.',
   render(body, ctx) {
     const holder = h('div', { class: 'stack' }); body.append(holder);

@@ -132,7 +132,7 @@ function rollingPanel() {
   return { el, cleanup: () => { off(); clearInterval(tick); } };
 }
 
-/* ---------- the top bar's ⏺ (laptops only, shown while it records; the toolbox opens it otherwise) ---------- */
+/* ---------- the top bar's ⏺ (laptops only, shown while it records; the stand's Record opens it otherwise) ---------- */
 let pop = null, popPanel = null;
 function closePop() {
   if (!pop) return;
@@ -155,9 +155,6 @@ function openPop(btn) {
   document.body.append(pop);
   btn.setAttribute('aria-expanded', 'true');
 }
-/* the panel from the toolbox (src/ui/toolbox.js), laptops only */
-export function openRolling(anchor) { if (isLaptop()) openPop(anchor); }
-export const canRoll = () => isLaptop();
 function topBarButton() {
   const end = document.querySelector('.topbar-end'), fork = document.getElementById('finder-btn') || document.getElementById('tuner-btn');
   if (!end || document.getElementById('rec-btn')) return;
@@ -171,7 +168,7 @@ function topBarButton() {
     btn.classList.toggle('waiting', R.state === 'waiting');
     const t = on ? 'Keeping the last 20 minutes (' + clock(Rolling.seconds) + '): click to save' : R.state === 'waiting' ? 'The last 20 minutes: starts at your first click' : 'Keep the last 20 minutes';
     btn.title = t; btn.setAttribute('aria-label', t);
-    // shown only while it keeps (or waits to keep) the last 20 minutes; the toolbox switches it on
+    // shown only while it keeps (or waits to keep) the last 20 minutes; the stand's Record switches it on
     btn.hidden = !on && R.state !== 'waiting';
   };
   paint(); Rolling.on(paint); setInterval(() => { if (R.state === 'on') paint(); }, 5000);
@@ -213,31 +210,35 @@ async function startTake() {
     if (T.ring.seconds >= TAKE_SECS) stopTake();
   });
   T.state = 'recording';
+  onTake();
 }
-let onTake = null; // the open page's redraw
+const takeFns = new Set(); // whoever shows the take: the tool's page, the stand, the bar above the tabs
+const onTake = () => takeFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+/* the running take, for the bar above the tabs (src/ui/stand.js) */
+export const Take = { get on() { return T.state === 'recording'; }, get time() { return clock(T.ring ? T.ring.seconds : 0); }, stop: () => stopTake(), watch(fn) { takeFns.add(fn); return () => takeFns.delete(fn); } };
 async function stopTake() {
   if (T.state !== 'recording') return;
   if (T.unsub) { T.unsub(); T.unsub = null; }
   const snap = T.ring.snapshot();
   T.ring = null;
-  if (snap.length < snap.sr * 0.5) { dropTake(); T.why = 'That was too short to keep.'; if (onTake) onTake(); return; }
-  T.state = 'encoding'; if (onTake) onTake();
+  if (snap.length < snap.sr * 0.5) { dropTake(); T.why = 'That was too short to keep.'; onTake(); return; }
+  T.state = 'encoding'; onTake();
   try {
     const { blob, ext } = await encode(snap);
     T.blob = blob; T.ext = ext; T.url = URL.createObjectURL(blob);
     T.title = clipName('take', new Date(T.at)); T.state = 'ready';
   } catch (e) { console.error(e); dropTake(); T.why = 'Could not make the recording' + (e && e.message ? ': ' + e.message : ''); }
-  if (onTake) onTake();
+  onTake();
 }
 async function keepTake(title) {
   if (T.state !== 'ready' || !T.blob) return;
   T.title = String(title || '').trim() || T.title;
-  T.state = 'saving'; if (onTake) onTake();
+  T.state = 'saving'; onTake();
   try {
     T.savedId = await addToLibrary({ title: T.title, status: 'want', source: 'recorder', files: [new File([T.blob], fileName(T.title, T.ext), { type: T.blob.type })] });
     T.state = 'saved'; toast('Kept in the Library');
   } catch (e) { console.error(e); T.state = 'ready'; toast('Could not keep it' + (e && e.message ? ': ' + e.message : '')); }
-  if (onTake) onTake();
+  onTake();
 }
 
 tool('recorder', {
@@ -251,8 +252,8 @@ tool('recorder', {
       clearInterval(tick); tick = null;
       if (T.state === 'idle' || T.state === 'starting') {
         card.append(h('p', { text: 'Play something, then listen back. Keep the take in the Library, or delete it and try again.' }),
-          h('div', { class: 'row' }, h('button', { class: 'btn brass rec-go', disabled: T.state === 'starting' ? true : null, onclick: async () => { T.why = ''; const p = startTake(); draw(); await p; draw(); } }, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), T.state === 'starting' ? 'Opening the mic…' : 'Record')),
-          T.why ? h('p', { class: 'small muted', text: T.why }) : null);
+          h('div', { class: 'row' }, h('button', { class: 'btn brass rec-go', disabled: T.state === 'starting' ? true : null, onclick: async () => { T.why = ''; const p = startTake(); draw(); await p; draw(); } }, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), T.state === 'starting' ? 'Opening the mic…' : 'Record')));
+        if (T.why) card.append(h('p', { class: 'small muted', text: T.why }));
       } else if (T.state === 'recording') {
         const time = h('b', { class: 'mono rec-time', text: '0:00' }), fill = h('span', { class: 'rec-fill' });
         card.append(h('div', { class: 'spread' }, h('span', { class: 'rec-live' }, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), 'Recording'), h('span', null, time, h('span', { class: 'small muted', text: ' / ' + clock(TAKE_SECS) }))),
@@ -282,7 +283,7 @@ tool('recorder', {
         }
       }
     }
-    onTake = draw;
+    takeFns.add(draw);
     draw();
     body.append(card);
     let roll = null;
@@ -290,7 +291,7 @@ tool('recorder', {
       roll = rollingPanel();
       body.append(h('div', { class: 'card stack' }, h('span', { class: 'eyebrow', text: 'The last 20 minutes' }), roll.el));
     }
-    // leaving while recording stops the take; it waits here to be kept or deleted
-    return () => { onTake = null; clearInterval(tick); if (roll) roll.cleanup(); if (T.state === 'recording') stopTake(); };
+    // a take goes on when this closes, with its time and Stop in the bar above the tabs; then it waits here
+    return () => { takeFns.delete(draw); clearInterval(tick); if (roll) roll.cleanup(); };
   }
 });

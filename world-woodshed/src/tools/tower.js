@@ -95,7 +95,7 @@ function Scene() {
 }
 
 tool('tower', {
-  tab: 'ear', skill: 'intervals', game: 'tower', title: 'The Tower', eyebrow: 'Game · Intervals',
+  quiet: true, tab: 'ear', skill: 'intervals', game: 'tower', title: 'The Tower', eyebrow: 'Game · Intervals',
   desc: 'A princess sings two notes from the top of her tower. Name the interval to climb a step; miss it and you slip down one. Five wrong answers and the run is over.',
   render(body, ctx) {
     const holder = h('div', { class: 'stack' }); body.append(holder);

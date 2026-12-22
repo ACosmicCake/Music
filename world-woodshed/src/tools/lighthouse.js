@@ -49,7 +49,7 @@ function Scene() {
 }
 
 tool('lighthouse', {
-  tab: 'ear', skill: 'degrees', game: 'lighthouse', title: 'Lighthouse Keeper', eyebrow: 'Game · Scale degrees',
+  quiet: true, tab: 'ear', skill: 'degrees', game: 'lighthouse', title: 'Lighthouse Keeper', eyebrow: 'Game · Scale degrees',
   desc: 'A cadence sets the key, then ships sound one note each on their horns. Light the lamp for its degree before they reach the rocks. Three wrecks and the run is over.',
   render(body, ctx) {
     const holder = h('div', { class: 'stack' }); body.append(holder);

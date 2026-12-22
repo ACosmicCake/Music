@@ -257,3 +257,40 @@ describe('playing out of sight (the Android app\'s "playing" notification)', () 
     off();
   });
 });
+
+describe('the stand\'s click and drone keep going', () => {
+  const step = () => ({ steps: 4, stepDur: () => 0.5, onStep: (i, t) => A.hit('click', t, 1) });
+  it('survive leaving a tool, whose own loops stop', () => {
+    const keep = A.Loop({ ...step(), keep: true }), mine = A.Loop(step());
+    mine.start(); keep.start();
+    A.stopLoops();
+    expect([keep.running, mine.running]).toEqual([true, false]);
+    keep.stop();
+  });
+  it('keep the sounds they have started when everything else is silenced', () => {
+    const keep = A.Loop({ ...step(), keep: true, onStep: (i, t) => A.note(50, t, 1, 4) });
+    keep.start();
+    const mine = made.slice();
+    A.stopAll();
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.some(fadedOut)).toBe(false);
+    keep.stop();
+  });
+  it('hear when a tool starts a beat of its own, but not a drone or a one-off', () => {
+    const heard = vi.fn(), off = A.onToolLoop(heard);
+    const d = A.Drone(50); d.start(); d.stop();
+    const shot = A.Loop({ ...step(), shot: true }); shot.start(); shot.stop();
+    const keep = A.Loop({ ...step(), keep: true }); keep.start(); keep.stop();
+    expect(heard).not.toHaveBeenCalled();
+    const own = A.Loop(step()); own.start(); own.stop();
+    expect(heard).toHaveBeenCalledTimes(1);
+    off();
+  });
+  it('a drone started by a tool takes the stand\'s place and tells it', () => {
+    const ended = vi.fn(), a = A.Drone(50, 7, { keep: true, onEnd: ended }), b = A.Drone(52);
+    a.start(); b.start();
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect([a.running, b.running]).toEqual([false, true]);
+    b.stop();
+  });
+});

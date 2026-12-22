@@ -2,9 +2,10 @@ import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
-import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, tapButton, toast } from '../ui/core.js';
+import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast } from '../ui/core.js';
 import Mic from '../listen.js';
 import { MicToggle, micSettingsCard } from '../ui/mic.js';
+import { Click, ClickCard, onKeep } from '../ui/keep.js';
 import { soloAt, SOLO_LENS, SOLO_EVERY } from '../solobreak.js';
 import { sayRow, takaRow, sayLegend } from '../syllables.js';
 import { SOUNDS, MIN_STEPS, MAX_STEPS, MINE, soundName, blankRhythm, resize, cycleCell, addSound, removeSound, checkRhythm, toAtlas } from '../myrhythms.js';
@@ -552,7 +553,7 @@ tool('rhythms', {
 });
 
 tool('rhythmid', {
-  tab: 'rhythm', skill: 'rhythmId', title: 'Name that rhythm', eyebrow: 'Rhythm · recognition',
+  quiet: true, tab: 'rhythm', skill: 'rhythmId', title: 'Name that rhythm', eyebrow: 'Rhythm · recognition',
   desc: 'Hear two cycles of a rhythm from somewhere in the world. Name it.',
   render(body, ctx) {
     let loop = null;
@@ -639,50 +640,11 @@ tool('metronome', {
   tab: 'rhythm', skill: 'clock', title: 'Metronome & calibration', eyebrow: 'Rhythm · tools',
   desc: 'A metronome with gap bars and subdivisions, plus a tap calibration that makes every timing score fair on your device.',
   render(body, ctx) {
-    const st = { bpm: E.state.settings.metBpm || 90, beats: 4, sub: feel16On() ? 4 : 1, play: 4, mute: 0 };
-    let loop = null, calLoop = null, calPad = null;
-    const card = h('div', { class: 'card' }); body.append(card);
-    const big = h('div', { class: 'big-number mono', text: st.bpm });
-    const dots = h('div', { class: 'row' });
-    const bpmIn = h('input', { type: 'range', min: 30, max: 260, value: st.bpm, id: 'met-bpm', 'aria-label': 'Tempo' });
-    const seg = (label, key, vals, fmt) => {
-      const wrapper = h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: label }));
-      const sg = h('div', { class: 'seg' });
-      vals.forEach(v => sg.append(h('button', { 'aria-pressed': st[key] === v ? 'true' : 'false', onclick: e => { st[key] = v; sg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false')); if (loop) { stopMet(); startMet(); } } }, fmt ? fmt(v) : String(v))));
-      wrapper.append(sg); return wrapper;
-    };
-    const btn = h('button', { class: 'btn primary' }, '▶ Start');
-    // the click reads the tempo on every step, so it changes on the next beat without starting over
-    const setBpm = (v, keep = true) => { st.bpm = Math.max(30, Math.min(260, Math.round(v))); bpmIn.value = st.bpm; big.textContent = st.bpm; if (keep) E.setSetting('metBpm', st.bpm); };
-    const nudge = (d, label) => h('button', { class: 'btn small', 'aria-label': (d < 0 ? 'Slower by ' : 'Faster by ') + Math.abs(d), onclick: () => setBpm(st.bpm + d) }, label);
-    const tap = tapButton(v => setBpm(v), { min: 30, max: 260 });
-    // T taps too, so a laptop player can tap with a free hand (not while typing)
-    const onKey = e => { if ((e.key === 't' || e.key === 'T') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) tap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
-    document.addEventListener('keydown', onKey);
-    card.append(h('div', { class: 'spread' }, h('div', { class: 'row' }, nudge(-1, '−1'), big, nudge(1, '+1'), tap), dots), bpmIn,
-      h('div', { class: 'row' }, seg('Beats', 'beats', [2, 3, 4, 5, 7]), seg('Subdivision', 'sub', [1, 2, 3, 4], v => ['♩', '♫', '3', '4'][v - 1])),
-      h('div', { class: 'row' }, seg('Play bars', 'play', [1, 2, 4]), seg('Then mute bars', 'mute', [0, 1, 2, 4], v => v === 0 ? 'off' : String(v))), btn);
-    function renderDots(active) { dots.innerHTML = ''; for (let i = 0; i < st.beats; i++) dots.append(h('span', { style: { width: '14px', height: '14px', borderRadius: '50%', display: 'inline-block', background: i === active ? 'var(--brass)' : 'var(--sunk)' } })); }
-    function startMet() {
-      A.ensure();
-      const steps = st.beats * st.sub * (st.play + st.mute);
-      loop = A.Loop({
-        steps, stepDur: () => 60 / st.bpm / st.sub,
-        onStep: (i, t) => {
-          const bar = Math.floor(i / (st.beats * st.sub));
-          if (bar >= st.play) return;
-          const inBar = i % (st.beats * st.sub);
-          if (inBar === 0) A.hit('clickHi', t, 1); else if (inBar % st.sub === 0) A.hit('click', t, 0.85); else A.hit('click', t, 0.35);
-        },
-        onVisual: i => { const inBar = i % (st.beats * st.sub); if (inBar % st.sub === 0) renderDots(inBar / st.sub); }
-      });
-      loop.start(); btn.textContent = '■ Stop'; ctx.setActive(true);
-    }
-    function stopMet() { if (loop) loop.stop(); loop = null; btn.textContent = '▶ Start'; ctx.setActive(false); renderDots(-1); }
-    btn.onclick = () => (loop ? stopMet() : startMet());
-    bpmIn.oninput = () => setBpm(+bpmIn.value, false);
-    bpmIn.onchange = () => setBpm(+bpmIn.value);
-    renderDots(-1);
+    // the same click as on the stand (src/ui/keep.js): it goes on when you leave this page, until you stop it
+    let calLoop = null, calPad = null;
+    const click = ClickCard(); body.append(click.el);
+    const offKeep = onKeep(() => ctx.setActive(Click.on));
+    ctx.setActive(Click.on);
 
     const cal = h('div', { class: 'card' }); body.append(cal);
     const calInfo = h('p', { class: 'small', text: 'Current correction: ' + (E.state.settings.latencyMs || 0) + ' ms.' });
@@ -691,7 +653,7 @@ tool('metronome', {
     body.append(micSettingsCard());
     cal.append(h('h2', { text: 'Tap calibration' }), h('p', { class: 'small muted', text: 'Phones and Bluetooth headphones add delay. Tap along with 12 clicks; the app measures your device and subtracts it from every timing test.' }), calInfo, calBtn, calPadHolder);
     calBtn.onclick = () => {
-      stopMet(); A.ensure(); calBtn.disabled = true;
+      Click.stop(); A.ensure(); calBtn.disabled = true;
       const taps = [], clicks = [], beat = 60 / 90;
       calPad = TapPad(ev => taps.push(A.eventToAudioTime(ev))); calPadHolder.innerHTML = ''; calPadHolder.append(calPad.el);
       calLoop = A.Loop({ steps: 16, stepDur: () => beat, maxSteps: 16, onStep: (i, t) => { A.hit(i % 4 === 0 ? 'clickHi' : 'click', t, 1); if (i >= 4) clicks.push(t); }, onEnd: () => {
@@ -706,6 +668,6 @@ tool('metronome', {
       } });
       calLoop.start();
     };
-    return () => { document.removeEventListener('keydown', onKey); stopMet(); if (calLoop) calLoop.stop(); if (calPad) calPad.cleanup(); };
+    return () => { offKeep(); click.cleanup(); if (calLoop) calLoop.stop(); if (calPad) calPad.cleanup(); };
   }
 });
