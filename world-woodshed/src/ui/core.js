@@ -208,8 +208,6 @@ export function renderTabs() {
   document.body.classList.toggle('in-settings', !!ui.runner && ui.runner.id === 'settings');
   // the Sing it line shows on the practice pages and inside tools, not on Learn, Library or Settings
   document.body.classList.toggle('remind-here', ui.runner ? !!TOOLS[ui.runner.id] && ui.runner.id !== 'lesson' : ui.tab === 'today' || ui.tab === 'routine');
-  const finder = document.getElementById('finder-btn');
-  if (finder) finder.setAttribute('aria-pressed', String(!!ui.runner && (ui.runner.id === 'whatchord' || ui.runner.id === 'whatscale')));
   tabsEl.innerHTML = '';
   TABS.forEach(([id, label]) => {
     // inside a tool, the tab it was opened from stays marked (not as the current page), so you know where Back goes

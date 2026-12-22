@@ -8,7 +8,7 @@
    - the neck: frets tapped.
    Every name that fits is shown, not only the best (Pan's request): all of nameChord's names for the notes, and
    every scale that holds all the notes heard, with the close fits after them. The finder pages (What chord
-   is this?, What scale is this?) are a tap on the magnifier away when no song is open. Choices are kept on this device. */
+   is this?, What scale is this?) are found from the search (Name it is its first row). Choices are kept on this device. */
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';

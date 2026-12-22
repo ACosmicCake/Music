@@ -1,0 +1,19 @@
+/* Search everything (src/ui/search.js): the field at the top, where the keyboard leaves room for the answers */
+.se-back { align-items: flex-start; }
+.se-sheet { border-radius: 0; max-height: none; height: 100%; align-content: start; padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
+.se-top { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--bg); padding: calc(12px + env(safe-area-inset-top, 0px)) 0 8px; }
+.se-top .search { min-width: 0; }
+.se-list { display: grid; gap: 18px; align-content: start; }
+.se-group { display: grid; gap: 0; }
+.se-group .spread { margin-bottom: 4px; }
+.se-group > .chips { margin-top: 6px; }
+.se-group > .btn { justify-self: start; margin-top: 8px; }
+.se-row { display: grid; gap: 1px; width: 100%; min-height: 52px; align-content: center; text-align: left; padding: 7px 2px; background: none; border: 0; border-top: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.se-row:hover, .se-row:focus-visible { background: var(--surface); }
+.se-name { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 10px 14px; }
+@media (min-width: 700px) {
+  .se-back { padding-top: 8vh; }
+  .se-sheet { height: auto; max-height: 80vh; max-width: 620px; border-radius: 18px; }
+}
+html.compact .se-sheet { padding-left: 10px; padding-right: 10px; }
+html.compact .se-top .btn { padding: 4px 10px; }
