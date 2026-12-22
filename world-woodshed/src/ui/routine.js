@@ -117,6 +117,7 @@ function picker(active) {
 }
 
 /* ---------- editor ---------- */
+hooks.editRoutine = id => { E.setActiveRoutine(id); go('routine'); };
 function editor(stored) {
   const r = clone(stored);
   const wrap = h('div', { class: 'stack editor' });
@@ -140,7 +141,7 @@ function editor(stored) {
         } }, 'Delete'))),
       h('div', { class: 'duration' },
         h('button', { class: 'btn round', 'aria-label': 'Five minutes less', onclick: () => step(-5) }, '−'),
-        h('div', { class: 'dur-big' }, h('b', { class: 'mono', text: fmtMin(total) }), h('span', { class: 'small muted', text: r.blocks.length + ' blocks · total time' })),
+        h('div', { class: 'dur-big' }, h('b', { class: 'mono', text: fmtMin(total) }), h('span', { class: 'small muted', text: r.blocks.length + (r.blocks.length === 1 ? ' block' : ' blocks') + ' · total time' })),
         h('button', { class: 'btn round', 'aria-label': 'Five minutes more', onclick: () => step(5) }, '+')),
       presets,
       ribbon(r.blocks, { onClick: b => { openId = b.id; draw(); const el = wrap.querySelector('[data-id="' + b.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }),
@@ -255,7 +256,7 @@ export function awayButton(r, cls) {
   const n = r.blocks.filter(needsGuitar).length;
   return h('button', { class: cls || 'btn ghost start', title: n ? n + ' guitar-only blocks become no-guitar drills' : 'Every block works without the guitar', onclick: () => {
     E.saveRoutine(r);
-    startSession({ id: r.id, name: r.name + ' · no guitar', blocks: awayBlocks(r.blocks) });
+    startSession({ id: r.id, name: r.name + ' · no guitar', away: true, blocks: awayBlocks(r.blocks) });
   } }, 'No guitar with me' + (n ? ' (swaps ' + n + ' block' + (n > 1 ? 's' : '') + ')' : ''));
 }
 

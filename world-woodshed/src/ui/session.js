@@ -7,6 +7,7 @@ import { paramsFor, blockTitle, describe, fmtClock, fmtMin, totalOf, blockDef } 
 import Cur from '../curriculum.js';
 import D from '../data.js';
 import { openSwap } from './swap.js';
+import { takeNextUp } from './things.js';
 import Mic from '../listen.js';
 import { keepAwake } from '../native.js';
 
@@ -30,7 +31,9 @@ export function autoAdvanceToggle() {
 export function startSession(src) {
   if (!src.blocks.length) { toast('Add a block first'); return; }
   if (E.session()) discardSession(); // a session put aside or still open goes into the journal first
-  E.startSession(src);
+  // what was added to "Next session only" goes in first (src/ui/things.js), but waits for the guitar on a session without one
+  const first = src.away ? [] : takeNextUp();
+  E.startSession(first.length ? Object.assign({}, src, { blocks: first.concat(src.blocks) }) : src);
   ensureTicker();
   runCurrent();
 }

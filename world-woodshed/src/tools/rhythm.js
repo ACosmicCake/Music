@@ -219,7 +219,7 @@ function testCycles(r) {
 }
 
 tool('rhythms', {
-  tab: 'rhythm', skill: 'rhythmTap', title: 'Rhythm atlas', eyebrow: 'Rhythm · play & tap along',
+  item: ['rhythm'], tab: 'rhythm', skill: 'rhythmTap', title: 'Rhythm atlas', eyebrow: 'Rhythm · play & tap along',
   desc: 'Clave, talas, iqa\'at, aksak meters, flamenco compás and more. The studio plays long passes with traditional variations, fills and silent cycles; the test checks your time with the support fading out.',
   render(body, ctx) {
     const regionFilter = (x, region) => D.RHYTHMS.find(r => r.id === x.id).region === region;
@@ -265,7 +265,7 @@ tool('rhythms', {
     const setUp = h('div', { class: 'stack' }, h('h3', { text: 'Options' }), h('label', { class: 'stack', for: 'rhythm-tempo' }, h('span', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoRange), tempo), opts);
     const studio = h('div', { class: 'stack' }, head, gridHolder, now, phase, padHolder, result, setUp, tipsBox);
     const dockStudio = () => ctx.dock({ play: playBtn, extra: [testBtn], focus: gridHolder, options: setUp, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = Math.round(bpm) + d; tempo.oninput(); } } });
-    card.append(h('label', { class: 'stack', for: 'rhythm-pick' }, h('span', { class: 'eyebrow', text: 'Rhythm' }), sel), editor, studio);
+    card.append(h('label', { class: 'stack', for: 'rhythm-pick' }, h('span', { class: 'eyebrow', text: 'Pick a rhythm' }), sel), editor, studio);
     let grid = null, shownTracks = null;
     const unitLbl = () => (r.unit ? r.unit + '/min' : 'bpm');
     function showGrid(plan) {
@@ -313,7 +313,10 @@ tool('rhythms', {
       head.innerHTML = '';
       const st = E.skillState('rhythmTap').items[r.id];
       const nv = r.var ? (r.var.variations || []).length : 0, nf = r.var ? (r.var.fills || []).length : 0;
-      head.append(h('h2', { text: r.name }), h('p', { class: 'small muted', text: (r.mine ? 'Your rhythm' : regionName(r.region)) + ' · ' + r.meter + (nv ? ' · ' + nv + ' variations' : '') + (nf ? ' · ' + nf + ' fills' : '') + (st ? ' · best recent score ' + Math.round(st.ema * 100) + '%' : '') }), h('p', { class: 'small', text: r.note }),
+      // changing the rhythm takes the screen's place: Back leaves the atlas, it does not walk through the ones you tried
+      ctx.showItem({ rhythm: r.id }, true);
+      ctx.thing('rhythm', r.id);
+      head.append(h('p', { class: 'small muted', text: [nv ? nv + ' variations' : '', nf ? nf + ' fills' : ''].filter(Boolean).join(' · ') + (st ? ' · best recent score ' + Math.round(st.ema * 100) + '%' : '') }), h('p', { class: 'small', text: r.note }),
         h('p', { class: 'small muted', text: 'Outlined cells are your part: ' + (r.target === 'all' ? 'every dum and tek' : r.mine ? soundName(r.target).toLowerCase() : r.target) + '. It stays the same while the rest varies.' }));
       if (r.mine) head.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => openEditor(E.state.myRhythms[r.mine]) }, '✎ Edit this rhythm')));
       shownTracks = null; showGrid(null); now.innerHTML = '';

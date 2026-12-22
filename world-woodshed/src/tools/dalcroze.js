@@ -2,7 +2,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, hooks } from '../ui/core.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset } from './rhythm.js';
-import { favStar } from '../ui/favs.js';
+
 import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
 
 /* ======================================================
@@ -80,8 +80,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
     E.setSetting('gymHands', e.target.checked); how.textContent = howTxt();
     if (running) go(running);
   } }), 'Two hands: left taps ' + labels.l + ', right ' + labels.r) : '';
-  card.append(h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: o.back }, '← All exercises'), h('span', { class: 'eyebrow', text: 'Dalcroze · level ' + ex.tier })),
-    h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('gym', ex.id, ex.name)), h('p', { class: 'small', text: ex.desc }),
+  card.append(h('p', { class: 'small', text: ex.desc }),
     label, tl.el, status, stats,
     handsBox,
     ex.rhythmCtl ? rhythmRow() : '',

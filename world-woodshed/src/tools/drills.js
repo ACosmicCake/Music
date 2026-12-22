@@ -121,7 +121,7 @@ tool('drill', {
     /* The drills listed by style (the regions, your ranked styles first) or by musician (PLAYERS, your favourites
        first, each with their drills, tunes and records) or only your favourites. The choice is kept in settings.drillsBy. */
     function list(filter = 'all', scrollTo) {
-      ctx.dock(null);
+      ctx.dock(null); ctx.head(null);
       stopAll(); holder.innerHTML = ''; relist = null;
       const by = ['musician', 'favourites'].includes(E.state.settings.drillsBy) ? E.state.settings.drillsBy : 'style';
       relist = by === 'favourites' ? () => list(filter) : null;
@@ -174,6 +174,7 @@ tool('drill', {
     }
     function open(d) {
       ctx.showItem({ drill: d.id });
+      ctx.thing('drill', d.id, { all: ['All drills', () => ctx.toList(() => list())] });
       stopAll(); holder.innerHTML = '';
       const vars = d.variations || [];
       const saved = E.state.settings.drillBpm || {};
@@ -237,8 +238,7 @@ tool('drill', {
       const backingName = b.rhythm ? (back.rhythm ? back.rhythm.name : b.rhythm) : b.groove ? D.GROOVES[b.groove].name + (b.bars ? ': ' + b.bars.map(prettySym).join(' · ') : '') : 'Click';
       const unit = back.rhythm && back.rhythm.unit ? back.rhythm.unit + '/min' : 'bpm';
       card.append(
-        h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => ctx.toList(() => list()) }, '← All drills'), h('div', { class: 'row' }, h('span', { class: 'eyebrow', text: regionName(d.style) + ' · ' + FOCUS[d.focus] + ' · level ' + d.level }), starBtn(d))),
-        h('h2', { text: d.name }), h('p', { class: 'lede', text: d.goal }),
+        h('p', { class: 'lede', text: d.goal }),
         h('p', { class: 'small muted', text: d.why }),
         tuningNote(d),
         h('ol', { class: 'list steps' }, d.steps.map(x => h('li', { text: x }))),

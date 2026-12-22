@@ -7,18 +7,20 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, s, tool, openTool, Fretboard, toast } from '../ui/core.js';
+import { h, s, tool, openTool, Fretboard, toast, go } from '../ui/core.js';
+import { practiseCard } from '../ui/things.js';
+import { extra } from '../things.js';
 import { spell, keyPrefersFlats, degreeLabel, diatonicChords, prettySym } from '../theory.js';
 import { guitarMidis } from '../voicings.js';
 import { libraryCards, filterCards, parseSteps, stepsText, toggleStep, listOwn, cleanScale, neckSpots, microName, stepWords, isMicro, normSteps, pcKey } from '../scalelib.js';
-import { loadScaleLib, drawWhenLoaded } from '../content/lazy.js';
-import { stylePage } from './learn.js';
+import { loadScaleLib, loadTuneNotes, drawWhenLoaded } from '../content/lazy.js';
 import { Identifier } from '../ui/identify.js';
 import './scales.css';
 
 const mod12 = x => ((x % 12) + 12) % 12;
 const cards = () => libraryCards(D, E.state.myScales);
 const byId = id => cards().find(c => c.id === id) || null;
+extra.scale = id => (D.SCALE_LIB ? byId(id) : null);
 const famName = id => (id === 'mine' ? 'My scales' : ((D.SCALE_LIB.FAMILIES.find(f => f[0] === id) || [])[1] || id));
 const minorish = steps => steps.includes(3) && !steps.includes(4);
 const flatsFor = (tonic, steps) => keyPrefersFlats(tonic, minorish(steps));
@@ -111,11 +113,13 @@ function libraryList(box) {
 }
 
 /* ---------------- One scale on the whole neck ---------------- */
+const loadPage = Object.assign(() => Promise.all([loadScaleLib(), loadTuneNotes()]), { done: () => loadScaleLib.done() && loadTuneNotes.done() });
 tool('scale', {
   item: ['id', 'tonic'], tab: 'learn', skill: null, title: 'Scale', eyebrow: 'Scale library',
   desc: 'One scale in any key, on the whole neck. Notes between the frets are drawn as diamonds.',
   render(body, ctx) {
-    return drawWhenLoaded(loadScaleLib, body, () => scalePage(body, ctx.params || {}, ctx));
+    // the tunes' harmony notes name their scales, which is how a scale knows its tunes
+    return drawWhenLoaded(loadPage, body, () => scalePage(body, ctx.params || {}, ctx));
   }
 });
 function scalePage(body, p, ctx) {
@@ -123,19 +127,20 @@ function scalePage(body, p, ctx) {
   if (!sc) { body.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: 'This scale isn’t in the library on this device (it may have been deleted).' }))); return; }
   const st = { tonic: p.tonic ?? (sc.own ? sc.tonic : (E.state.settings.scaleLibKey ?? 0)), labels: 'deg', sev: false };
   const card = h('div', { class: 'card' }), chordsCard = h('div', { class: 'card' });
-  body.append(card, chordsCard);
+  const practise = h('div');
+  body.append(card, practise, chordsCard);
   const fb = Fretboard({ label: sc.name + ' on the neck', onTap: (si, f) => { A.ensure(); A.fresh(); sound(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2); } });
   const all = cards();
   function draw() {
     const flats = flatsFor(st.tonic, sc.steps);
     const same = sc.same && all.find(x => x.id === sc.same);
     const also = (sc.also || []).concat(sc.more || []);
-    const regs = (sc.styles || []).map(id => D.REGIONS.find(g => g.id === id)).filter(Boolean);
+    ctx.thing('scale', sc.id, { params: { tonic: st.tonic }, title: spell(st.tonic, flats) + ' ' + sc.name,
+      sub: sc.fam.map(famName).join(' · ') + (sc.region && sc.region !== 'Yours' ? ' · ' + sc.region : ''),
+      actions: [h('button', { class: 'btn primary small', onclick: () => playScale(sc.steps, st.tonic) }, '▶ Hear it')], all: ['All scales', () => go('learn', 'scales')] });
     card.innerHTML = '';
     card.append(...[
-      h('span', { class: 'eyebrow', text: sc.fam.map(famName).join(' · ') + (sc.region && sc.region !== 'Yours' ? ' · ' + sc.region : '') }),
-      h('h2', { text: spell(st.tonic, flats) + ' ' + sc.name }),
-      sc.aka && !sc.own ? h('p', { class: 'small muted', text: sc.aka }) : null,
+      sc.aka && !sc.own && !also.length ? h('p', { class: 'small muted', text: sc.aka }) : null,
       same ? h('p', { class: 'small' }, 'Same notes as ', h('button', { class: 'linkbtn', onclick: () => openTool('scale', { params: { id: same.id, tonic: st.tonic }, returnTab: 'learn' }) }, same.name), '.') : null,
       also.length ? h('p', { class: 'small muted', text: 'Also known as: ' + [...new Set(also)].join(' · ') }) : null,
       h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
@@ -146,18 +151,20 @@ function scalePage(body, p, ctx) {
         h('span', { class: 'muted', text: 'Steps' }), h('span', { class: 'mono', text: stepWords(sc.steps) + '  (' + stepsText(sc.steps) + ')' })),
       sc.note ? h('p', { class: 'small', text: sc.note }) : null,
       sc.micro ? h('p', { class: 'small sc-microhint', text: '◆ Diamonds sit between the frets: microtones, off the twelve notes. With an extra fret there (a custom fret job) you can play them as written; on a standard neck, bend up from the fret below or slide into them.' }) : null,
-      regs.length ? h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Heard in' }), h('div', { class: 'chips' }, regs.map(g => h('button', { class: 'chip', onclick: () => stylePage(g) }, g.name)))) : null,
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => playScale(sc.steps, st.tonic) }, '▶ Play'),
         h('div', { class: 'seg' }, [['deg', 'Intervals'], ['name', 'Notes']].map(([k, t]) => h('button', { 'aria-pressed': String(st.labels === k), onclick: () => { st.labels = k; draw(); } }, t)))),
-      fb.el,
-      h('div', { class: 'row' },
-        !sc.micro ? h('button', { class: 'btn', onclick: () => openTool('scalewarm', { params: { scale: sc.id, tonic: st.tonic }, returnTab: 'learn' }) }, 'Warm up with it') : null,
-        D.SCALES.some(x => x.id === sc.id) || sc.own ? h('button', { class: 'btn ghost', onclick: () => openTool('explorer', { params: { mode: 'scale', scale: sc.id, root: st.tonic }, returnTab: 'learn' }) }, 'Open in the explorer') : null,
-        sc.own ? h('button', { class: 'btn ghost', onclick: () => openTool('myscales', { params: { edit: sc.id }, returnTab: 'learn' }) }, 'Edit') :
-          h('button', { class: 'btn ghost', onclick: () => openTool('myscales', { params: { from: sc.id, tonic: st.tonic }, returnTab: 'learn' }) }, 'Make my own from this'))
+      fb.el
     ].filter(Boolean));
     fb.mark(neckSpots(sc.steps, st.tonic, E.STRINGS).map(m => ({ s: m.s, f: m.f, kind: m.x === 0 ? 'root' : 'tone', label: st.labels === 'deg' ? (m.x === 0 ? 'R' : degName(m.x)) : noteName(st.tonic, m.x, flats) })));
+    const known = D.SCALES.some(x => x.id === sc.id), at = { scale: sc.id, tonic: st.tonic };
+    practise.replaceChildren(practiseCard([
+      !sc.micro && ['Warm up with it', 'In one position with the click, faster as you stay clean', () => openTool('scalewarm', { params: at, returnTab: 'learn' })],
+      known && ['Improvise over a drone', 'The home note holds while you play', () => openTool('drone', { params: at, returnTab: 'learn' })],
+      known && ['Know it by ear', 'Tell it from other scales', () => openTool('scales', { returnTab: 'learn' })],
+      (known || sc.own) && ['Compare it on the neck', 'The explorer, with its chords and other scales', () => openTool('explorer', { params: { mode: 'scale', scale: sc.id, root: st.tonic }, returnTab: 'learn' })],
+      sc.own ? ['Edit it', 'Its name, notes and home note', () => openTool('myscales', { params: { edit: sc.id }, returnTab: 'learn' })]
+        : ['Make my own from this', 'Start a scale of yours from its notes', () => openTool('myscales', { params: { from: sc.id, tonic: st.tonic }, returnTab: 'learn' })]
+    ]));
     drawChords(flats);
   }
   function drawChords() {

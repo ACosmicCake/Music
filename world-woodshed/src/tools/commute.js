@@ -152,7 +152,7 @@ tool('commute', {
         h('ol', { class: 'blocks static smartlist' }, blocks.map(blockRow)),
         h('div', { class: 'row' }, addRow()),
         ses ? h('p', { class: 'small muted', text: 'Starting this ends the session in progress (' + ses.name + ').' }) : '',
-        h('div', { class: 'row' }, h('button', { class: 'btn brass big', onclick: () => { E.state.settings.lastRide = minutes; startSession({ name: 'On the go', blocks }); } }, '▶ Start · ' + fmtMin(totalOf(blocks))),
+        h('div', { class: 'row' }, h('button', { class: 'btn brass big', onclick: () => { E.state.settings.lastRide = minutes; startSession({ name: 'On the go', away: true, blocks }); } }, '▶ Start · ' + fmtMin(totalOf(blocks))),
           pref.mode === 'smart' ? h('button', { class: 'btn ghost', onclick: () => { rebuild(); drawPlan(); } }, 'Shuffle') : '',
           pref.mode === 'smart' ? h('button', { class: 'btn ghost', onclick: () => { pref.mine = toMine(blocks); pref.mode = 'mine'; save(); drawPlan(); toast('Saved as your own commute'); } }, 'Keep as my own')
             : h('button', { class: 'btn ghost', onclick: () => { pref.mine = DEFAULT_MINE.slice(); save(); rebuild(); drawPlan(); } }, 'Reset')),

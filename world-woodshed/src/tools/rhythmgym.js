@@ -2,7 +2,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, tool, hooks, pickFor, openTool, TOOLS } from '../ui/core.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset, feel16On } from './rhythm.js';
-import { withStar, favStar } from '../ui/favs.js';
+import { withStar } from '../ui/favs.js';
 import { dalcrozeView } from './dalcroze.js';
 import { GYM, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf } from '../content/gym.js';
 
@@ -94,7 +94,7 @@ tool('gym', {
     let stopFn = null;
     const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
     function list() {
-      ctx.dock(null);
+      ctx.dock(null); ctx.head(null);
       stop(); holder.innerHTML = '';
       const unlocked = E.unlockedTier('tuplets');
       Object.entries(CATS).forEach(([c, nm]) => {
@@ -108,7 +108,8 @@ tool('gym', {
     function open(ex) {
       ctx.showItem({ ex: ex.id });
       stop(); holder.innerHTML = '';
-      if (ex.dz) return dalcrozeView(holder, ex, ctx, { back: () => ctx.toList(list), setStop: fn => { stopFn = fn; }, TwoPads });
+      ctx.thing('gym', ex.id, { all: ['All exercises', () => ctx.toList(list)] });
+      if (ex.dz) return dalcrozeView(holder, ex, ctx, { setStop: fn => { stopFn = fn; }, TwoPads });
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
       const card = h('div', { class: 'card' }); holder.append(card);
@@ -137,8 +138,7 @@ tool('gym', {
         if (running) go(running);
       } }), 'Two hands: left taps the beat, right your part') : '';
       const f16 = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: feel16On() ? true : null, onchange: e => E.setSetting('feel16', e.target.checked) }), 'Feel the 16ths (soft pulse)');
-      card.append(h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => ctx.toList(list) }, '← All exercises'), h('span', { class: 'eyebrow', text: CATS[ex.cat] + ' · level ' + ex.tier })),
-        h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('gym', ex.id, ex.name)), h('p', { class: 'small', text: ex.desc }),
+      card.append(h('p', { class: 'small', text: ex.desc }),
         builder, label, tl.el, status, stats,
         h('div', { class: 'row' }, f16, handsBox),
         padHolder, result, gameBtn(ex, ctx) ? h('div', { class: 'row' }, gameBtn(ex, ctx)) : '',

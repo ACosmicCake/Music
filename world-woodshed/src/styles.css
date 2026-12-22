@@ -932,10 +932,18 @@ html.compact .td-pad { min-height: 96px; font-size: 0.9rem; }
 .contrast-banner { margin-bottom: 4px; }
 
 /* ---------- Tool header: back, eyebrow, title, description (one row in the compact layout) ---------- */
-.runner-head { grid-template-columns: auto 1fr; grid-template-areas: "back eye" "bar bar" "title title" "desc desc" "block block"; align-items: center; }
+.runner-head { grid-template-columns: auto 1fr; grid-template-areas: "back eye" "bar bar" "title title" "sub sub" "desc desc" "acts acts" "block block"; align-items: center; }
+.runner-head .rh-sub { grid-area: sub; margin: 4px 0 0; }
+.runner-head .rh-acts { grid-area: acts; margin-top: 10px; }
+.runner-head .rh-acts[hidden] { display: none; }
+.runner-head.rh-item .rh-desc { display: none; }
 .runner-head .rh-back { grid-area: back; justify-self: start; }
 .runner-head .rh-eyebrow { grid-area: eye; justify-self: end; text-align: right; }
-.runner-head .rh-info { display: none; grid-area: info; }
+.runner-head .rh-info { display: none; }
+@media (max-width: 600px) { /* the tool itself comes first: what it is about is behind ⓘ */
+  .runner-head .rh-info { display: inline-flex; }
+  .runner-head:not(.desc-open) .rh-desc { display: none; }
+}
 .runner-head .rh-title { grid-area: title; }
 .runner-head .rh-desc { grid-area: desc; margin: 0; }
 .runner-head > .blockbar { grid-area: block; }
@@ -972,7 +980,9 @@ html.compact .tab { padding: 4px 1px 5px; gap: 1px; border-top-width: 2px; }
 html.compact .tab svg { width: 19px; height: 19px; }
 html.compact .tab span { font-size: 0.6rem; }
 
-html.compact .runner-head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title info" "bar bar bar" "desc desc desc" "block block block"; gap: 6px 8px; }
+html.compact .runner-head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title title" "bar bar bar" "sub sub sub" "desc desc desc" "acts acts acts" "block block block"; gap: 6px 8px; }
+html.compact .runner-head .rh-acts, html.compact .runner-head .rh-sub { margin-top: 0; }
+html.compact .rh-acts .btn { min-height: 38px; padding: 4px 10px; }
 html.compact .runner-head .rh-eyebrow { display: none; }
 html.compact .runner-head .rh-info { display: inline-flex; padding: 4px 10px; }
 html.compact .runner-head .rh-lbl { display: none; }
@@ -1127,7 +1137,7 @@ html.compact .open-string { padding: 6px 1px; }
 html.compact .open-string b { font-size: 1.1rem; }
 .player-hub { scroll-margin-top: 72px; }
 .player-records li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-.dtile { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: stretch; }
+.dtile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
 .fav-star { min-width: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0 8px; }
 .fav-star[aria-pressed="true"] { color: var(--brass, #b8860b); }
 .row > .fav-star { min-height: 36px; }
@@ -1267,7 +1277,30 @@ html.compact .sl-what > span { display: none; }
 .sl-ribbon i.skipped { opacity: 0.45; }
 .sl-ribbon b { display: block; height: 100%; background: var(--cc); }
 /* the block's name is in that line: the tool's own heading stays for screen readers */
-.rh-session { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rh-session:not(.rh-item) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* in a session the tool's name is on the line at the top: only the thing on show is named here */
+.rh-session.rh-item, html.compact .rh-session.rh-item { display: block; }
+.rh-session.rh-item > :not(.rh-titlerow):not(.rh-sub) { display: none; }
+.rh-session .rh-title { font-size: 1.35rem; }
+/* one page per thing (src/ui/things.js) */
+.rh-foot:empty { display: none; }
+.turns-up > .btn { justify-self: start; }
+.practise-it { gap: 0; }
+.practise-it h2 { margin-bottom: 6px; }
+.prac-row { display: grid; gap: 2px; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-top: 1px solid var(--line); padding: 11px 24px 11px 0; min-height: 44px; cursor: pointer; position: relative; }
+.prac-row::after { content: '›'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.3rem; }
+.prac-row:hover b { text-decoration: underline; }
+.add-sheet { gap: 8px; }
+.add-row { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: center; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 56px; cursor: pointer; }
+.add-row > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.add-row:hover, .add-row:focus-visible { border-color: var(--brass); }
+.add-mark { width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-weight: 700; line-height: 1; }
+.add-mark.plus::before { content: '+'; }
+.add-row.on .add-mark { background: var(--patina); border-color: var(--patina); color: #fff; }
+.add-row.on .add-mark::before { content: '✓'; font-size: 0.85rem; }
+.next-up { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
+.next-chip { display: inline-flex; align-items: center; gap: 4px; padding-right: 2px; }
+.next-x { border: 0; background: none; color: inherit; font: inherit; min-width: 32px; min-height: 32px; cursor: pointer; }
 .bt { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: min(70vh, 620px); }
 .bt-top { display: grid; gap: 8px; }
 .bt-top p, .bt-next p { margin: 0; }
@@ -1288,3 +1321,6 @@ html.compact .sl-what > span { display: none; }
 .ps-block .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cc); }
 .ps-block[aria-current="step"] { background: var(--sunk); border-radius: 10px; }
 .ps-block.done { color: var(--muted); }
+.add-short { display: none; }
+html.compact .add-long { display: none; }
+html.compact .add-short { display: inline; }

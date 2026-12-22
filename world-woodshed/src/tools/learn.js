@@ -11,6 +11,8 @@ import { onSpotify, spotifyQuery, spotifyWeb, openSpotify } from '../spotify.js'
 import { PLAYERS } from '../taste.js';
 import Cur from '../curriculum.js';
 import { scalesIndex } from './scales.js';
+import { thing, turnsUp } from '../things.js';
+import { addBtn, thingChip, turnsUpStrip } from '../ui/things.js';
 
 /* ======================================================
    LEARN: styles library, theory course, reference tools
@@ -91,6 +93,8 @@ function tile(id, params) {
 
 /* ---------- Style page ---------- */
 hooks.openLesson = l => lessonPage(l);
+hooks.openStyle = id => { const r = D.REGIONS.find(x => x.id === id); if (r) stylePage(r); };
+hooks.openGuide = id => { const t = D.TECHNIQUES.find(x => x.id === id); if (t) techniquePage(t); };
 ROUTES.style = ([id]) => { const r = D.REGIONS.find(x => x.id === id); if (!r) return false; stylePage(r); };
 ROUTES.lesson = ([id]) => { const l = D.LESSONS.find(x => x.id === id); if (!l) return false; lessonPage(l); };
 ROUTES.guide = ([id]) => { const t = (D.TECHNIQUES || []).find(x => x.id === id); if (!t) return false; techniquePage(t); };
@@ -114,6 +118,7 @@ function drawStylePage(r) {
     h('div', { class: 'row' },
       h('button', { class: 'btn brass small', onclick: () => openTool('listening', { params: { region: r.id }, returnTab: 'learn' }) }, '▶ Listening session'),
       h('button', { class: 'btn small', onclick: () => openTool('atlasquiz', { params: { region: r.id }, returnTab: 'learn' }) }, 'Quiz me'),
+      addBtn(thing('style', r.id)),
       rw.id === r.id ? h('span', { class: 'pill', text: 'Style of the week' }) : h('button', { class: 'btn small ghost', onclick: () => { E.setRegionWeek(r.id); toast(r.name + ' is your style of the week'); stylePage(r); } }, 'Make it my style of the week')),
     h('div', { class: 'heromet' },
       h('div', {}, h('b', { class: 'mono', text: heardCount(r) + '/' + n }), h('span', { text: 'recordings heard' })),
@@ -161,9 +166,9 @@ function drawStylePage(r) {
   if (r.practice) play.push(h('h3', { text: 'Practice steps' }), h('ol', { class: 'list steps' }, r.practice.map(x => h('li', { text: x }))));
   if (r.guitar) play.push(h('h3', { text: 'On guitar' }), h('ul', { class: 'list' }, r.guitar.map(c => h('li', { text: c }))));
   if (r.rhythms.length) play.push(h('h3', { text: 'Rhythms' }), h('div', { class: 'chips' }, r.rhythms.map(id => { const rr = D.RHYTHMS.find(x => x.id === id); return h('button', { class: 'chip', onclick: () => openTool('rhythms', { params: { rhythm: id }, returnTab: 'learn' }) }, '▶ ' + rr.name); })));
-  if (r.scales.length) play.push(h('h3', { text: 'Scales & modes' }), h('div', { class: 'chips' }, r.scales.map(id => { const sc = D.SCALES.find(x => x.id === id); return h('button', { class: 'chip', onclick: () => openTool('drone', { params: { scale: id }, returnTab: 'learn' }) }, sc.name); })),
-    h('p', { class: 'small muted', text: 'Each opens over a drone so you can hear it and play it.' }));
-  const tunes = D.TUNES.filter(t => t.region === r.id);
+  if (r.scales.length) play.push(h('h3', { text: 'Scales & modes' }), h('div', { class: 'chips' }, r.scales.map(id => thingChip('scale', id, { returnTab: 'learn' }))),
+    h('p', { class: 'small muted', text: 'Each opens on the neck, with a drone to improvise over.' }));
+  const tunes = turnsUp('style', r.id).filter(t => t.kind === 'tune');
   if (tunes.length) play.push(h('h3', { text: 'Grooves to jam over' }), h('div', { class: 'chips' }, tunes.map(t => h('button', { class: 'chip', onclick: () => openTool('repertoire', { params: { tune: t.id }, returnTab: 'learn' }) }, t.name))));
   const drills = (D.DRILLS || []).filter(d => d.style === r.id);
   if (drills.length) play.push(h('h3', { text: 'Style drills' }), h('div', { class: 'chips' }, drills.map(d => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { drill: d.id }, returnTab: 'learn' }) }, d.name))),
@@ -259,6 +264,8 @@ export function lessonPage(l) {
   view.innerHTML = ''; window.scrollTo(0, 0);
   view.append(h('div', { class: 'runner-head' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('learn', 'theory') }, '← Course'), h('span', { class: 'eyebrow', text: l.level + ' · ' + l.minutes + ' min' }))));
   const body = h('div', { class: 'section' }); view.append(body);
+  body.before(h('div', { class: 'row rh-acts' }, addBtn(thing('lesson', l.id))));
+  const strip = turnsUpStrip('lesson', l.id); if (strip) view.append(strip);
   const cleanup = renderLesson(body, l, { onNav: lessonPage });
   ui.cleanup = cleanup;
 }
@@ -461,6 +468,7 @@ function drawTechniquePage(t, back) {
     h('h1', { text: t.name }), h('p', { class: 'lede', text: t.summary }),
     h('div', { class: 'row' },
       ex ? h('button', { class: 'btn brass small', onclick: () => openTool('technique', { params: { exercise: ex.id }, returnTab: 'learn' }) }, '▶ Practise on the tempo ladder') : null,
+      addBtn(thing('tech', t.id)),
       (t.styles || []).map(id => { const r = D.REGIONS.find(x => x.id === id); return r ? h('button', { class: 'chip', onclick: () => stylePage(r) }, r.name) : null; }))));
   sec('why', 'Why it matters', h('div', { class: 'prose' }, t.why.map(p => h('p', { text: p }))));
   sec('idea', 'The deeper idea', h('div', { class: 'prose' }, t.philosophy.map(p => h('p', { text: p }))));
@@ -472,6 +480,7 @@ function drawTechniquePage(t, back) {
     h('div', { class: 'rec-body' }, h('b', { text: e.work }), h('span', { class: 'small', text: e.artist }), e.note ? h('p', { class: 'small muted', text: e.note }) : null),
     ext(yt(e.artist + ' ' + e.work), 'Play', 'linkbtn rec-link')))));
   const nav = h('nav', { class: 'secnav', 'aria-label': 'Sections' }, sections.map(([id, title]) => h('button', { class: 'chip', onclick: () => document.getElementById('st-' + id).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, title)));
-  view.append(nav, ...sections.map(x => x[2]));
+  const strip = turnsUpStrip('tech', t.id);
+  view.append(nav, ...sections.map(x => x[2]), ...(strip ? [strip] : []));
 }
 

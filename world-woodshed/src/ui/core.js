@@ -5,6 +5,8 @@ import E from '../engine.js';
 import { tapper } from '../taptempo.js';
 import { relatedFor } from '../related.js';
 import { favStar } from './favs.js';
+import { thing } from '../things.js';
+import { addBtn, toolThing, turnsUpStrip } from './things.js';
 
 export const PAGES = {};
 // filled in by other modules (session.js) to avoid import cycles
@@ -323,17 +325,37 @@ export function openTool(id, opts = {}) {
   // a session's block goes back to the plan; anything else goes back one screen
   const backBtn = h('button', { class: 'btn ghost small rh-back', 'aria-label': backLabel, onclick: () => (opts.session || opts.block ? home() : back(home)) }, '← ', h('span', { class: 'rh-lbl', text: backLabel }));
   const desc = t.desc && !block && !opts.session ? h('p', { class: 'muted rh-desc', text: t.desc }) : null;
-  const info = desc ? h('button', { class: 'btn ghost small rh-info', 'aria-label': 'About this tool', 'aria-expanded': 'false', onclick: () => { const open = head.classList.toggle('desc-open'); info.setAttribute('aria-expanded', String(open)); } }, 'ⓘ') : null;
-  // every tool has the same frame: Back, eyebrow, ⓘ, the title and, for a tool listed in Train, its ☆
+  const info = desc ? h('button', { class: 'btn ghost small rh-info', 'aria-label': 'About this tool', 'aria-expanded': 'false', onclick: () => { const open = head.classList.toggle('desc-open'); info.setAttribute('aria-expanded', String(open)); } }, 'ⓘ', h('span', { class: 'rh-lbl', text: ' About' })) : null;
+  /* Every tool has the same frame: Back, eyebrow, the title and, for a tool listed in Train, its ☆, then a row with
+     Add to a routine and ⓘ. When it shows one thing (a tune, a drill, a scale: ctx.head), the title is that thing's name,
+     with its own star, one line about it, Add to a routine for just that thing, and a button to the whole list. */
   const title = h('h1', { class: 'rh-title', text: t.title });
   const starred = !block && !opts.session && hooks.trainTools && hooks.trainTools.has(id);
-  head.append(backBtn, h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), info || '', starred ? h('div', { class: 'rh-titlerow' }, title, favStar('tool', id, t.title)) : title);
+  const eyebrow = h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), titleRow = h('div', { class: 'rh-titlerow' }, title);
+  const sub = h('p', { class: 'small muted rh-sub', hidden: true }), acts = h('div', { class: 'row rh-acts' });
+  const own = !block && !opts.session; // a session's block has its own way on, and is in a routine already
+  function setHead(o) {
+    head.classList.toggle('rh-item', !!o);
+    title.textContent = o ? o.title : t.title;
+    eyebrow.textContent = o ? o.eyebrow || t.title : t.eyebrow || '';
+    sub.textContent = (o && o.sub) || ''; sub.hidden = !sub.textContent;
+    titleRow.replaceChildren(...[title, o ? (o.star ? favStar(o.star[0], o.star[1], o.title) : null) : starred ? favStar('tool', id, t.title) : null].filter(Boolean));
+    acts.replaceChildren(...(own ? [...((o && o.actions) || []), addBtn(o ? o.thing : toolThing(id)), o ? (o.all ? h('button', { class: 'btn small ghost rh-all', onclick: o.all[1] }, o.all[0]) : null) : info].filter(Boolean) : []));
+    acts.hidden = !acts.children.length;
+  }
+  head.append(backBtn, eyebrow, titleRow, sub, acts);
+  setHead(null);
   if (opts.session) head.classList.add('rh-session'); // the session's own line at the top names the block
   if (desc) head.append(desc);
   const blockBar = h('div', { class: 'blockbar', hidden: !block });
   head.append(blockBar);
   const body = h('div', { class: 'section' });
   view.append(head, body);
+
+  // at the foot: where the thing on show turns up, then what goes with the tool (not in a session's block, which has its own Next)
+  const foot = h('div', { class: 'rh-foot' }), related = own ? relatedStrip(id, opts.returnTab || t.tab) : null;
+  function paintFoot(x) { foot.replaceChildren(...[own && x ? turnsUpStrip(x.kind, x.id) : null, related].filter(Boolean)); }
+  paintFoot(null);
 
   let lastAct = Date.now(), active = false, finished = false;
   const markAct = () => { lastAct = Date.now(); };
@@ -380,6 +402,11 @@ export function openTool(id, opts = {}) {
       completeIfDone(); renderBlockBar();
     },
     setActive(v) { active = v; },
+    /* The tool shows one thing: { title, sub, eyebrow, star: [kind, id], thing (src/things.js), actions: [buttons],
+       all: ['All tunes', () => …] }; null when it shows its list again. */
+    head(o) { setHead(o); paintFoot(o && o.thing); },
+    // the same from the thing itself, its name and line taken from src/things.js
+    thing(kind, tid, o = {}) { const x = thing(kind, tid, o.params); if (x) ctx.head(Object.assign({ title: x.name, sub: x.sub, thing: x, star: ['drill', 'tech', 'gym'].includes(kind) ? [kind, tid] : null }, o)); },
     // the tool's Start, tempo, mic and options, at the bottom of the screen (src/ui/dock.js); null takes them away
     dock(o) { if (hooks.dock) hooks.dock(o); },
     /* The tool shows one thing (p, the params in def.item): give it its address, before drawing it. replace: it takes
@@ -417,7 +444,7 @@ export function openTool(id, opts = {}) {
   // a tool that failed keeps focus on its way back (failure() focuses it); otherwise focus the tool's title
   try { toolCleanup = t.render(body, ctx); focusView(); } catch (e) { failure(body, e, t.title || 'This tool'); }
   // what goes with this tool, at its foot (not inside a session block, which has its own Next)
-  if (!block && !opts.session) { const rel = relatedStrip(id, opts.returnTab || t.tab); if (rel) view.append(rel); }
+  view.append(foot);
   ui.cleanup = () => {
     clearInterval(timer);
     ACT_EVENTS.forEach(ev => document.removeEventListener(ev, markAct, { capture: true }));
