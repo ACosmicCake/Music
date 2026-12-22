@@ -8,8 +8,6 @@ html.compact .remind-line { font-size: 0.82rem; padding-block: 2px 3px; }
 /* Transcribe's full screen covers the top bar: the line sits just above its deck instead */
 body.tr-fs-on .remind-line:not([hidden]) { position: fixed; z-index: 47; left: 50%; transform: translateX(-50%); bottom: calc(var(--tr-deck, 80px) + 6px); width: max-content; max-width: calc(100% - 24px); border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 4px 12px; }
 body.tr-fs-on .remind-line.posture { background: var(--brass-soft); }
-.rem-pop { position: fixed; z-index: 60; right: max(12px, env(safe-area-inset-right, 0px)); width: min(340px, calc(100vw - 24px)); display: grid; gap: 10px; box-shadow: var(--shadow); }
-.rem-pop h3 { margin: 0; }
 .rem-body { display: grid; gap: 12px; }
 .rem-sw { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .rem-sw input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--brass); }

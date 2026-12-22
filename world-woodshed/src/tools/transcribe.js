@@ -8,7 +8,8 @@ import './transcribe.css';
 import { TRANSCRIBE_META } from './transcribe-lazy.js';
 import TN from '../mytunes.js';
 import { keepAwake, isNative } from '../native.js';
-import { setSongSource, toggleNameIt } from '../ui/nameit.js';
+import { setSongSource } from '../ui/nameit.js';
+import { toggleStand } from '../ui/stand.js';
 import { isLaptop } from '../ui/recorder.js';
 import FS from '../fetchsong.js';
 import * as Sp from '../spotifyauth.js';
@@ -1160,7 +1161,7 @@ export default function transcribe(UI) {
           grp('Move A and B', nudge('a', -0.05), nudge('a', 0.05), nudge('b', -0.05), nudge('b', 0.05)),
           grp('Skip', back(), fwd()),
           grp('Zoom', ...zoomBtns()), grp('Keys', keysBtn()));
-        const nameItBtn = h('button', { class: 'btn small ghost tr-nameit', title: 'Name the chord or scale (K)', onclick: () => toggleNameIt({ src: 'song' }) }, '♯ Name it');
+        const nameItBtn = h('button', { class: 'btn small ghost tr-nameit', title: 'Name the chord or scale (K)', onclick: () => toggleStand('name', { src: 'song' }) }, '♯ Name it');
         fsExit = h('button', { class: 'btn small tr-fs-exit', 'aria-label': 'Exit full screen', onclick: () => setFull(false) }, '✕', h('span', { class: 'tr-fs-exit-l', text: ' Exit full screen' }));
         // full screen: a strip of the panels under the waveform; a tap scrolls to one
         wsJump = h('div', { class: 'tr-ws-jump', role: 'navigation', 'aria-label': 'Panels' });
@@ -2102,7 +2103,7 @@ export default function transcribe(UI) {
           { on: ['z'], keys: ['Z'], label: 'Zoom to the loop', run: zoomToLoop },
           { on: ['w'], keys: ['W'], label: 'Show the whole song', run: () => { P.view = [0, P.dur]; drawStatic(); } },
           { on: ['f'], keys: ['F'], label: 'Full screen on or off', run: () => setFull(!P.full) },
-          { on: ['k'], keys: ['K'], label: 'Name the chord or scale here (Name it)', run: () => toggleNameIt({ src: 'song' }) },
+          { on: ['k'], keys: ['K'], label: 'Name the chord or scale here (Name it)', run: () => toggleStand('name', { src: 'song' }) },
           { on: ['n'], keys: ['N'], label: 'Hide or show the note at the playhead in full screen', run: () => {
             toggleHidden('Note'); toast(hiddenPanes().has('Note') ? 'Note at the playhead hidden in full screen' : 'Note at the playhead shown');
           } },

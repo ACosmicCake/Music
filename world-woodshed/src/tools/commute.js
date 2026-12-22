@@ -74,7 +74,7 @@ function silentAudio() {
 }
 
 tool('commute', {
-  tab: 'train', skill: null, title: 'On the go', eyebrow: 'Commute · headphones, no guitar',
+  quiet: true, tab: 'train', skill: null, title: 'On the go', eyebrow: 'Commute · headphones, no guitar',
   desc: 'Practice on the bus or train: a session that needs only the phone, or hands-free ear training you can do with the screen in your pocket.',
   render(body, ctx) {
     const pref = Object.assign({ set: 'mix', wait: 3, voice: true, mode: 'smart', skip: [], stopAfter: 0, twice: false }, E.state.settings.commute || {});

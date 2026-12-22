@@ -1,6 +1,6 @@
 /* World Woodshed — Name it: what chord, what scale, from anywhere.
-   A panel that slides up over whatever page is open (the magnifier in the top bar while Transcribe has a song
-   open, or K and the Name it button in Transcribe, full screen included), so a song keeps playing under it. Three sources:
+   A part of the stand (src/ui/stand.js), which lies over whatever page is open (K and the Name it button in
+   Transcribe open it too, full screen included), so a song keeps playing under it. Three sources:
    - the recording: when Transcribe has a song open it registers itself (setSongSource), and the panel names the
      chord at the playhead (every 180 ms while it plays) or the scale over the loop, around the playhead or the
      whole song, from the recording's own sound (chordsFromChroma, notesFromChroma in src/chordid.js);
@@ -54,7 +54,7 @@ const S = {
 };
 const src = () => (prefs.src === 'song' && !song ? 'mic' : prefs.src);
 
-let panel = null, body = null, steady = null, timer = 0, mic = null, ear = null, offs = [], lastT = -1, fb = null, btnTop = null;
+let panel = null, body = null, steady = null, timer = 0, mic = null, ear = null, offs = [], lastT = -1, fb = null;
 
 /* ---------- listening ---------- */
 function stopMic() { offs.forEach(f => f()); offs = []; ear = null; keepAwake(false, 'nameit'); }
@@ -307,74 +307,42 @@ function drawScale(from) {
   body.append(h('div', { class: 'ni-neck' }, fb.el, h('p', { class: 'small muted', text: r ? 'The neck shows ' + scaleTitle(r) + ', home notes filled. Tap it to work out notes of your own.' : 'Tap the neck to work out notes of your own.' })));
 }
 
-/* where it sits: above Transcribe's deck when that is showing, else above the tab bar */
-function place() {
-  if (!panel) return;
-  const deck = document.querySelector('.tr-deck');
-  const tabs = document.querySelector('.tabs');
-  let bottom = 0;
-  const shown = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
-  if (shown(deck)) bottom = Math.max(0, window.innerHeight - deck.getBoundingClientRect().top);
-  else if (shown(tabs) && !document.body.classList.contains('tr-fs-on')) bottom = Math.max(0, window.innerHeight - tabs.getBoundingClientRect().top);
-  panel.style.bottom = Math.round(bottom) + 'px';
-}
-
-export function openNameIt(opts = {}) {
+/* ---------- on the stand (src/ui/stand.js), which holds the panel ----------
+   opts: { frame (the panel, for its smaller size), src, mode, fromSong: start on the recording when there is one } */
+function choose(opts) {
   if (opts.mode) prefs.mode = opts.mode;
   if (opts.src) prefs.src = opts.src;
-  else if (song && !S.open && opts.fromSong) prefs.src = 'song';
+  else if (song && opts.fromSong) prefs.src = 'song';
   savePrefs();
-  if (S.open) { draw(); place(); tick(); return; }
+}
+export function NameItPane(opts = {}) {
+  choose(opts);
   S.open = true;
   mic = MicToggle({ label: 'Listen through the mic', onLabel: 'Listening', hint: '', auto: false,
     onOn: () => { startMic(); draw(); }, onOff: () => { stopMic(); draw(); } });
   body = h('div', { class: 'ni-body' });
+  const frame = opts.frame;
+  const sizeBtn = h('button', { class: 'btn small ghost ni-size', type: 'button', 'aria-label': 'Make the panel smaller or larger', onclick: () => { prefs.small = !prefs.small; savePrefs(); paintSize(); draw(); } });
+  const paintSize = () => { sizeBtn.textContent = prefs.small ? '▴ More' : '▾ Less'; if (frame) frame.classList.toggle('small', prefs.small); };
+  panel = h('div', { class: 'ni-pane' }, sizeBtn, body);
   steady = Steady(body);
-  const sizeBtn = h('button', { class: 'btn small ghost', 'aria-label': 'Make the panel smaller or larger', onclick: () => { prefs.small = !prefs.small; savePrefs(); paintSize(); draw(); place(); } });
-  const paintSize = () => { sizeBtn.textContent = prefs.small ? '▴ More' : '▾ Less'; panel.classList.toggle('small', prefs.small); };
-  panel = h('div', { class: 'card ni-panel', role: 'dialog', 'aria-label': 'Name it: what chord, what scale' },
-    h('div', { class: 'ni-top' }, h('span', { class: 'eyebrow', text: 'Name it' }), h('div', { class: 'row' }, sizeBtn,
-      h('button', { class: 'btn small ghost', 'aria-label': 'Close Name it', 'data-back-close': '', onclick: () => closeNameIt() }, '✕'))),
-    body, steady.pad);
+  panel.append(steady.pad);
   paintSize();
-  document.body.append(panel);
-  if (btnTop) btnTop.setAttribute('aria-pressed', 'true');
   songWatch.add(onSong);
-  window.addEventListener('resize', place);
-  draw(); place(); tick();
-  timer = setInterval(() => { tick(); place(); }, 180);
-  requestAnimationFrame(() => panel && panel.classList.add('in'));
+  return {
+    el: panel,
+    start() { draw(); tick(); timer = setInterval(tick, 180); },
+    update(o) { choose(o); draw(); tick(); },
+    cleanup() {
+      S.open = false;
+      clearInterval(timer);
+      if (mic) mic.cleanup();
+      stopMic();
+      songWatch.delete(onSong);
+      if (frame) frame.classList.remove('small');
+      panel = body = steady = fb = liveEl = null;
+    }
+  };
 }
 function onSong() { S.songNames = []; S.songAt = null; S.songKey = ''; S.songNotes = null; S.votes = []; if (S.open) { draw(); tick(); } }
-export function closeNameIt() {
-  if (!S.open) return;
-  S.open = false;
-  clearInterval(timer);
-  if (mic) mic.cleanup();
-  stopMic();
-  songWatch.delete(onSong);
-  window.removeEventListener('resize', place);
-  if (panel) panel.remove();
-  panel = body = steady = fb = liveEl = null;
-  if (btnTop) btnTop.setAttribute('aria-pressed', 'false');
-}
-export function toggleNameIt(opts) { if (S.open) closeNameIt(); else openNameIt(opts); }
-export const nameItOpen = () => S.open;
-
-/* The magnifier in the top bar (#finder-btn, src/pages.js) is the one way in (Pan's choice): while Transcribe
-   has a song open, or the panel is already open, it toggles this panel instead of opening the finder pages.
-   Escape closes the panel (before a tool's own Escape). */
-export function bootNameIt() {
-  const btn = document.getElementById('finder-btn');
-  if (!btn || btnTop) return;
-  btnTop = btn;
-  btn.addEventListener('click', ev => {
-    if (!song && !S.open) return;                   // no song: the finder pages, as pages.js opens them
-    ev.stopImmediatePropagation();
-    toggleNameIt({ fromSong: true });
-  }, true);
-  window.addEventListener('keydown', ev => {
-    if (!S.open || ev.key !== 'Escape' || document.querySelector('.sheet-back')) return;
-    ev.preventDefault(); ev.stopImmediatePropagation(); closeNameIt();
-  }, true);
-}
+export const hasSong = () => !!song;

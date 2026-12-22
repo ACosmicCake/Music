@@ -85,6 +85,8 @@ html.compact .topbar-inner:has(.session-pill:not([hidden])) .brand-name { displa
 .today-hero .heromet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gear { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px -6px 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .gear:hover, .gear:focus-visible { color: var(--ink); background: var(--sunk); }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head-row .gear, html.compact .head-row .gear { margin: -8px -8px -8px 0; }
 .gear svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 body.in-settings #settings-btn, #tuner-btn[aria-pressed="true"], #finder-btn[aria-pressed="true"] { color: var(--brass); }
 #tuner-btn, #finder-btn { margin-right: -2px; }

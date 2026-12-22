@@ -83,7 +83,7 @@ tool('fretboard', {
 });
 
 tool('callresp', {
-  tab: 'play', skill: 'callresp', title: 'Call & response', eyebrow: 'Play · ear to hands',
+  quiet: true, tab: 'play', skill: 'callresp', title: 'Call & response', eyebrow: 'Play · ear to hands',
   desc: 'Hear a short phrase, then play it back on your guitar (the mic listens) or by tapping the fretboard. Any octave counts.',
   render(body, ctx) {
     const card = h('div', { class: 'card' }); body.append(card);

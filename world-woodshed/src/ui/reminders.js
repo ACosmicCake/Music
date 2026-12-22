@@ -1,8 +1,7 @@
 /* World Woodshed — the reminders in the top bar (rules in src/reminders.js), at Pan's request: a line under the
    top bar saying to sing what you play, and every few minutes (2 to 60, Pan's choice) a nudge to sit up straight,
-   on Practice and inside tools (the nudge, a big card over the page, on every page). The toolbox in the top bar
-   (src/ui/toolbox.js) opens the switches and the rate. Time counts only while the app is
-   on screen. */
+   on Practice and inside tools (the nudge, a big card over the page, on every page). The switches and the rate are
+   in Settings → Reminders. Time counts only while the app is on screen. */
 import { h } from './core.js';
 import E from '../engine.js';
 import { remindersOf, tick, EVERY, SING, POSTURE } from '../reminders.js';
@@ -11,7 +10,7 @@ import './reminders.css';
 const get = () => remindersOf(E.state.settings.reminders);
 const set = patch => E.setSetting('reminders', Object.assign(get(), patch));
 
-let line = null, pop = null, btn = null, count = { sec: 0, left: 0 }, showing = null;
+let line = null, count = { sec: 0, left: 0 }, showing = null;
 
 function paint(show) {
   showing = show;
@@ -41,17 +40,9 @@ function big(on) {
   document.body.append(bigEl);
 }
 
-function closePop() {
-  if (!pop) return;
-  pop.remove(); pop = null;
-  if (btn) btn.setAttribute('aria-expanded', 'false');
-  btn = null;
-}
-/* the switches and the rate, under the button that opened them (the toolbox) */
-export function openReminders(anchor) {
-  if (pop) { closePop(); return; }
-  btn = anchor;
-  const body = h('div', { class: 'rem-body' });
+/* the switches and the rate: a card in Settings (src/pages.js) */
+export function remindersCard() {
+  const body = h('div', { class: 'card rem-body' });
   const draw = () => {
     const r = get();
     const sw = (key, label, note) => h('label', { class: 'rem-sw' },
@@ -65,15 +56,7 @@ export function openReminders(anchor) {
         h('div', { class: 'chips' }, EVERY.map(m => h('button', { class: 'chip', 'aria-pressed': String(r.every === m), disabled: !r.posture, onclick: () => { set({ every: m }); count = { sec: 0, left: 0 }; refresh(); draw(); } }, m + ' min')))));
   };
   draw();
-  pop = h('div', { class: 'card rem-pop', role: 'dialog', 'aria-label': 'Reminders' },
-    h('div', { class: 'spread' }, h('h3', { text: 'Reminders' }), h('button', { class: 'btn small ghost', 'aria-label': 'Close', onclick: closePop }, '✕')), body);
-  const r = btn.getBoundingClientRect();
-  pop.style.top = Math.round(r.bottom + 6) + 'px';
-  document.body.append(pop);
-  // under the button, but never past the screen's left edge
-  const w = pop.getBoundingClientRect().width;
-  pop.style.right = Math.max(8, Math.min(Math.round(window.innerWidth - r.right - 4), Math.round(window.innerWidth - w - 8))) + 'px';
-  btn.setAttribute('aria-expanded', 'true');
+  return body;
 }
 
 // the line as the settings are now, without counting a second
@@ -98,9 +81,7 @@ export function bootReminders() {
     if (t.show !== showing) paint(t.show);
   }, 1000);
   E.onChange(refresh);
-  document.addEventListener('click', ev => { if (pop && !pop.contains(ev.target) && !(btn && btn.contains(ev.target)) && document.body.contains(ev.target)) closePop(); });
   document.addEventListener('keydown', ev => {
-    if (pop && ev.key === 'Escape') { ev.stopPropagation(); const b = btn; closePop(); if (b && b.isConnected) b.focus(); }
-    else if (bigEl && ev.key === 'Escape') { ev.stopPropagation(); count = { sec: 0, left: 0 }; paint(get().sing ? 'sing' : null); }
+    if (bigEl && ev.key === 'Escape') { ev.stopPropagation(); count = { sec: 0, left: 0 }; paint(get().sing ? 'sing' : null); }
   }, true);
 }

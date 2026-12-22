@@ -139,12 +139,12 @@ function ksBuffer(midi) {
    set with A.later and the loops started with { shot: true }, so pressing Play again starts over instead
    of piling a second sound on the first. Loops the player starts and stops (the metronome, a drone, the
    band, a reading run) and the notes they schedule are left alone. */
-let inLoop = null; // { mine, shot } while a loop schedules a step: the sources it starts are its own
+let inLoop = null; // { mine, shot, keep } while a loop schedules a step: the sources it starts are its own
 const shotTimers = new Map(), shotLoops = new Set(); // timer id -> what to do if it is cancelled
 const FADE = 0.03;
 function track(node, g, at) {
   const scope = inLoop;
-  voices.set(node, { g, at: at || 0, shot: !scope || scope.shot });
+  voices.set(node, { g, at: at || 0, shot: !scope || scope.shot, keep: !!scope && scope.keep });
   if (scope) scope.mine.add(node);
   node.addEventListener('ended', () => { voices.delete(node); if (scope) scope.mine.delete(node); });
 }
@@ -297,6 +297,7 @@ function hit(type, when, vel = 0.8, out, o = {}) {
    ahead: how far ahead to schedule sounds (s, default 0.12; more keeps the beat even through a slow page),
    shot: true for a loop a play button starts to be heard once (two cycles of a rhythm): A.fresh() stops
    it, and calls onEnd so its button is reset,
+   keep: true for the stand's click and drone (src/ui/keep.js), which go on when you leave a tool or change page,
    cut: seconds over which stopping also fades out the notes it started that are still ringing (a drone's
    notes ring for seconds; left alone, they overlap whatever plays next) }.
    onVisual runs when a step is heard (heard()), checked every frame, so a cursor moves with the sound however
@@ -315,11 +316,14 @@ function playingCheck() {
   playingWas = on;
   playingFns.forEach(fn => { try { fn(on); } catch (e) { console.error(e); } });
 }
+/* a tool's own beat starts (a rhythm, the band, a reading run): the stand's click gives way to it */
+const toolLoopFns = new Set();
+function onToolLoop(fn) { toolLoopFns.add(fn); return () => toolLoopFns.delete(fn); }
 function onPlaying(fn) { playingFns.add(fn); return () => playingFns.delete(fn); }
 function Loop(opts) {
   let timer = null, nextTime = 0, step = 0, running = false, raf = null;
   const ahead = opts.ahead || 0.12;
-  const vis = [], mine = new Set(), scope = { mine, shot: !!opts.shot };
+  const vis = [], mine = new Set(), scope = { mine, shot: !!opts.shot, keep: !!opts.keep };
   const frames = typeof requestAnimationFrame === 'function';
   // the steps whose sound has reached the speakers, in order
   function drain(all) {
@@ -365,6 +369,7 @@ function Loop(opts) {
     start(at) {
       ensure();
       if (opts.shot) shotLoops.add(api);
+      if (!opts.shot && !opts.keep && !opts.drone) toolLoopFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
       loops.add(api);
       playingCheck();
       running = true; step = 0; vis.length = 0; nextTime = Math.max(at || 0, ctx.currentTime + 0.08);
@@ -389,7 +394,8 @@ function Loop(opts) {
     /* stopped by A.fresh: as stop, and onEnd runs so whoever started it can reset its button */
     halt() { const was = running; api.stop(); if (was && opts.onEnd) opts.onEnd(); },
     get running() { return running; },
-    shot: !!opts.shot
+    shot: !!opts.shot,
+    keep: !!opts.keep
   };
   return api;
 }
@@ -424,7 +430,7 @@ function Drone(tonicMidi, fifth = 7, o = {}) {
   const pattern = [tonicMidi - 12 + fifth, tonicMidi, tonicMidi, tonicMidi - 12];
   const HUM = 3; // seconds between held notes, each held 4 s so they overlap
   const loop = o.under ? Loop({
-    steps: 2,
+    steps: 2, drone: true,
     cut: 0.25,
     stepDur: () => HUM,
     onStep: (i, t) => {
@@ -432,7 +438,7 @@ function Drone(tonicMidi, fifth = 7, o = {}) {
       hum(tonicMidi - 12 + fifth, t, HUM + 1, 0.06); // Pa, under it
     }
   }) : Loop({
-    steps: 4,
+    steps: 4, drone: true, keep: o.keep, onEnd: o.onEnd,
     cut: 0.25,
     stepDur: i => (i === 3 ? 1.1 : 0.7),
     onStep: (i, t) => {
@@ -441,14 +447,15 @@ function Drone(tonicMidi, fifth = 7, o = {}) {
   });
   const start = loop.start;
   loop.start = at => {
-    if (drone && drone !== loop) drone.stop();
+    if (drone && drone !== loop) drone.halt(); // the stand's drone hears it was stopped, for its button
     drone = loop;
     return start(at);
   };
   return loop;
 }
-/* Leaving a tool: every loop still running stops (a tool's own cleanup should have; this is the net) */
-function stopLoops() { [...loops].forEach(lp => lp.stop()); drone = null; }
+/* Leaving a tool: every loop still running stops (a tool's own cleanup should have; this is the net), except the
+   stand's click and drone (keep) */
+function stopLoops() { [...loops].forEach(lp => { if (!lp.keep) lp.stop(); }); if (drone && !drone.keep) drone = null; }
 /* The "playing" notification's Stop: every loop stops as its own button would (onEnd runs) */
 const haltFns = new Set();
 function haltLoops() { [...loops].forEach(lp => lp.halt()); drone = null; haltFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
@@ -483,7 +490,7 @@ function tone(midi, when, dur = 4, vel = 0.35) {
 function stopAll() {
   fresh();
   const t = ctx ? ctx.currentTime : 0;
-  [...voices.keys()].forEach(n => silence(n, t));
+  [...voices].forEach(([n, v]) => { if (!v.keep) silence(n, t); });
 }
 
 function eventToAudioTime(ev) {
@@ -496,4 +503,4 @@ function eventToAudioTime(ev) {
 /* An instrument's channel input (guitar, perc), for a caller that wants its own node on that channel */
 const channel = name => { ensure(); return chan[name]; };
 
-export default { out: () => master, channel, setOutput, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, fresh, later, eventToAudioTime };
+export default { out: () => master, channel, setOutput, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, onToolLoop, fresh, later, eventToAudioTime };

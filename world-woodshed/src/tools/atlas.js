@@ -6,7 +6,7 @@ import { shuffle, tool, pickFor, Quiz } from '../ui/core.js';
    ATLAS
    ====================================================== */
 tool('atlasquiz', {
-  tab: 'learn', skill: 'atlas', title: 'World music quiz', eyebrow: 'Knowledge · spaced review',
+  quiet: true, tab: 'learn', skill: 'atlas', title: 'World music quiz', eyebrow: 'Knowledge · spaced review',
   desc: 'Questions about rhythms, scales, instruments and players from every region. Missed ones come back sooner.',
   render(body, ctx) {
     return Quiz(body, ctx, () => {

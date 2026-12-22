@@ -8,7 +8,7 @@ import { favStar } from './favs.js';
 
 export const PAGES = {};
 // filled in by other modules (session.js) to avoid import cycles
-export const hooks = { sessionBar: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null };
+export const hooks = { sessionBar: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onScreen: [] };
 
 export const view = document.getElementById('view');
 const tabsEl = document.getElementById('tabs');
@@ -136,6 +136,8 @@ export function remember(hash, restore) {
   }
   navStack[navIdx] = { hash, restore };
   try { history[push ? 'pushState' : 'replaceState']({ ww: navIdx, hash, prev }, '', hash); } catch (e) { /* ignore */ }
+  const still = replacing || (!!cur && cur.hash === hash && !restoring); // the same screen drawn again
+  hooks.onScreen.forEach(fn => fn(ui.runner && ui.runner.id, still));
 }
 /* The same, but the new screen takes the place of the one on show (its key changed, a draft became a tune) */
 function replaceScreen(draw) { const was = replacing; replacing = true; try { draw(); } finally { replacing = was; } }
@@ -204,8 +206,6 @@ export function renderTabs() {
   document.body.classList.toggle('in-settings', !!ui.runner && ui.runner.id === 'settings');
   // the Sing it line shows on the practice pages and inside tools, not on Learn, Library or Settings
   document.body.classList.toggle('remind-here', ui.runner ? !!TOOLS[ui.runner.id] && ui.runner.id !== 'lesson' : ui.tab === 'today' || ui.tab === 'routine');
-  const fork = document.getElementById('tuner-btn');
-  if (fork) fork.setAttribute('aria-pressed', String(!!ui.runner && ui.runner.id === 'tuner'));
   const finder = document.getElementById('finder-btn');
   if (finder) finder.setAttribute('aria-pressed', String(!!ui.runner && (ui.runner.id === 'whatchord' || ui.runner.id === 'whatscale')));
   tabsEl.innerHTML = '';
@@ -652,4 +652,11 @@ export function positionsOfPc(pcs, maxFret = 12, kindFn) {
     }
   });
   return out;
+}
+
+/* the gear that opens Settings (Practice's heading and the stand) */
+export function gearIcon() {
+  const p = d => s('path', { d });
+  return s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('circle', { cx: 12, cy: 12, r: 3.2 }),
+    p('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1'));
 }

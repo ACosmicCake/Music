@@ -2,12 +2,13 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import { h, rand, choice, shuffle, noteName, toast, TOOLS, tool, pickFor, Quiz, Fretboard, positionsOfPc, openTool } from '../ui/core.js';
+import { Drone, onKeep } from '../ui/keep.js';
 
 /* ======================================================
    EAR TOOLS
    ====================================================== */
 tool('intervals', {
-  tab: 'ear', skill: 'intervals', title: 'Intervals', eyebrow: 'Ear · anchor songs',
+  quiet: true, tab: 'ear', skill: 'intervals', title: 'Intervals', eyebrow: 'Ear · anchor songs',
   desc: 'Hear two notes and name the distance. Anchor songs help at first, then fade as you get it right.',
   render(body, ctx) {
     const anchorsBtn = h('button', { class: 'btn small ghost' }, 'Edit my anchor songs');
@@ -66,7 +67,7 @@ tool('intervals', {
 
 function chordMidis(root, iv) { return iv.map(x => root + x); }
 tool('chords', {
-  tab: 'ear', skill: 'chords', title: 'Chord qualities', eyebrow: 'Ear · harmony',
+  quiet: true, tab: 'ear', skill: 'chords', title: 'Chord qualities', eyebrow: 'Ear · harmony',
   desc: 'Hear a chord arpeggiated then strummed. Name its quality.',
   render(body, ctx) {
     return Quiz(body, ctx, () => {
@@ -99,7 +100,7 @@ function cadence(t, at) {
   return at + 4 * 0.6;
 }
 tool('degrees', {
-  tab: 'ear', skill: 'degrees', title: 'Scale degrees', eyebrow: 'Ear · functional hearing',
+  quiet: true, tab: 'ear', skill: 'degrees', title: 'Scale degrees', eyebrow: 'Ear · functional hearing',
   desc: 'A cadence sets the key, then one note sounds. Name its degree. This is the core skill for playing by ear.',
   render(body, ctx) {
     if (TOOLS.lighthouse && !ctx.block) body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('lighthouse', { returnTab: 'train' }) }, '🎮 Play as a game: Lighthouse Keeper')));
@@ -123,7 +124,7 @@ tool('degrees', {
 });
 
 tool('progressions', {
-  tab: 'ear', skill: 'progressions', title: 'Progressions', eyebrow: 'Ear · harmony',
+  quiet: true, tab: 'ear', skill: 'progressions', title: 'Progressions', eyebrow: 'Ear · harmony',
   desc: 'A four-chord loop starts on I. Name the other three chords.',
   render(body, ctx) {
     const card = h('div', { class: 'card' }); body.append(card);
@@ -200,7 +201,7 @@ function playScale(tonic, steps, at, dur = 0.34) {
   return at + notes.length * dur;
 }
 tool('scales', {
-  tab: 'ear', skill: 'scales', title: 'World scales by ear', eyebrow: 'Ear · ragas, maqamat, modes',
+  quiet: true, tab: 'ear', skill: 'scales', title: 'World scales by ear', eyebrow: 'Ear · ragas, maqamat, modes',
   desc: 'A drone sets the tonic, then a scale rises and falls. Name it. Quarter-tone maqamat appear at the top level.',
   render(body, ctx) {
     let drone = null;
@@ -238,7 +239,7 @@ tool('drone', {
   tab: 'ear', skill: 'scales', title: 'Drone & scale explorer', eyebrow: 'Ear · improvise over a drone',
   desc: 'Pick a raga, maqam or mode and a tonic. Play it over a tanpura-style drone and see it on the fretboard.',
   render(body, ctx) {
-    let scId = ctx.params.scale || 'lydian', tonicPc = ctx.params.tonic !== undefined ? ctx.params.tonic : 2, drone = null;
+    let scId = ctx.params.scale || 'lydian', tonicPc = ctx.params.tonic !== undefined ? ctx.params.tonic : Drone.tonic;
     ctx.setActive(false);
     const card = h('div', { class: 'card' }); body.append(card);
     const sel = h('select', { id: 'drone-scale', 'aria-label': 'Scale' });
@@ -260,7 +261,7 @@ tool('drone', {
     function refresh() {
       const sc = D.SCALES.find(x => x.id === scId);
       tonics.innerHTML = '';
-      D.NOTE_NAMES.forEach((n, i) => tonics.append(h('button', { class: 'chip', 'aria-pressed': i === tonicPc ? 'true' : 'false', onclick: () => { tonicPc = i; refresh(); if (drone) { stop(); startDrone(); } } }, n)));
+      D.NOTE_NAMES.forEach((n, i) => tonics.append(h('button', { class: 'chip', 'aria-pressed': i === tonicPc ? 'true' : 'false', onclick: () => { tonicPc = i; refresh(); if (Drone.on) Drone.start(i); } }, n)));
       info.innerHTML = '';
       info.append(h('h2', { text: sc.name }), h('p', { class: 'small', text: sc.aka }), h('p', { class: 'small muted', text: sc.region + '. ' + sc.note }));
       const names = sc.steps.map(st => { const whole = Number.isInteger(st); return whole ? D.NOTE_NAMES[(tonicPc + st) % 12] : D.NOTE_NAMES[(tonicPc + Math.ceil(st)) % 12] + ' ¼♭'; });
@@ -286,12 +287,14 @@ tool('drone', {
             h('button', { class: 'btn small brass', onclick: go(() => { at(tempered, at(sc.steps) + 0.6); toast('Real first, then rounded'); }) }, '▶ Compare')));
       }
     }
-    function startDrone() { drone = A.Drone(tonicMidi()); drone.start(); droneBtn.textContent = 'Stop drone'; ctx.setActive(true); }
-    function stop() { if (drone) drone.stop(); drone = null; droneBtn.textContent = 'Start drone'; ctx.setActive(false); }
-    droneBtn.onclick = () => { A.ensure(); drone ? stop() : startDrone(); };
+    // the same drone as on the stand (src/ui/keep.js): it goes on when you leave this page, until you stop it
+    const paint = () => { droneBtn.textContent = Drone.on ? 'Stop drone' : 'Start drone'; ctx.setActive(Drone.on); };
+    droneBtn.onclick = () => Drone.toggle(tonicPc);
+    if (Drone.on && Drone.tonic !== tonicPc) Drone.start(tonicPc);
+    const off = onKeep(paint); paint();
     playBtn.onclick = () => { A.ensure(); A.fresh(); playScale(tonicMidi() + 12, D.SCALES.find(x => x.id === scId).steps, A.now() + 0.1); };
     sel.onchange = () => { scId = sel.value; refresh(); };
     refresh();
-    return () => stop();
+    return off;
   }
 });

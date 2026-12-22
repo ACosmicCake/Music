@@ -1,0 +1,64 @@
+/* The stand: tuner, click, drone, Name it, record, over any page (src/ui/stand.js) */
+.st-panel { position: fixed; left: 50%; bottom: 0; z-index: 50; width: min(720px, calc(100% - 12px)); max-height: min(72vh, 660px); overflow-y: auto; overscroll-behavior: contain; align-content: start;
+  margin: 0; padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-radius: 18px 18px 0 0; border-bottom: 0;
+  box-shadow: 0 -6px 26px rgb(0 0 0 / 0.2); transform: translate(-50%, 16px); opacity: 0; transition: transform 0.18s ease, opacity 0.18s ease; }
+.st-panel.in { transform: translate(-50%, 0); opacity: 1; }
+.st-panel:focus { outline: none; }
+/* Name it changes as it listens: a fixed height, so its top edge stays put */
+.st-panel[data-part="name"]:not(.small):not(.side) { height: min(72vh, 660px); }
+.st-panel.small { max-height: 40vh; }
+.st-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; margin: 0 -12px; padding: 10px 12px 8px; background: var(--surface); }
+.st-parts { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; padding: 3px; border-radius: 22px; background: var(--sunk); }
+.st-parts button { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 4px; border: 0; border-radius: 19px; background: none; color: var(--ink); font: 700 0.88rem var(--font-body); white-space: nowrap; cursor: pointer; }
+.st-parts button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.st-top .gear, html.compact .st-top .gear { flex: none; margin: 0; width: 36px; height: 40px; }
+.st-gear { display: grid; }
+.st-x { font-size: 1rem; }
+.st-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.st-body .card { border: 0; padding: 4px 2px; background: none; box-shadow: none; }
+.st-body .card + .card { border-top: 1px solid var(--line); border-radius: 0; padding-top: 14px; }
+/* at the side of a laptop's screen, open as long as you want it */
+.st-panel.side { left: auto; right: 0; top: 60px; width: 348px; height: auto; max-height: none; border-radius: 0; border-block: 0; border-right: 0; box-shadow: none; transform: none; padding-inline: 14px; }
+.st-panel.side .st-top { margin-inline: -14px; padding-inline: 14px; }
+.st-panel.side .st-parts button { font-size: 0.8rem; padding: 0 2px; }
+body.stand-docked .topbar-inner { max-width: none; }
+body.stand-docked main, body.stand-docked .save-banner { margin-right: calc(348px + max(0px, (100vw - 348px - 760px) / 2)); }
+body.stand-docked main { margin-left: max(0px, calc((100vw - 348px - 760px) / 2)); }
+body.stand-docked .tabs { right: 348px; }
+body.stand-docked .tr-deck, body.stand-docked .np-bar, body.stand-docked .toast { left: calc((100vw - 348px) / 2); }
+#stand-btn[aria-expanded="true"] { color: var(--ink); background: var(--sunk); }
+/* the click's own card (src/ui/keep.js) */
+.kc-bpm { flex-wrap: nowrap; gap: 6px; }
+.kc-bpm .big-number { min-width: 2.1em; text-align: center; }
+.kc-bpm .btn { min-width: 42px; padding-inline: 6px; justify-content: center; }
+.kc-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.kc-dots span { width: 14px; height: 14px; border-radius: 50%; background: var(--sunk); }
+.kc-dots span.on { background: var(--brass); }
+.kc-segs { align-items: flex-start; }
+/* what is still playing, above the tabs */
+.np-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 70px; z-index: 7; display: flex; align-items: center; gap: 4px; width: min(720px, calc(100% - 20px)); padding: 4px 6px 4px 16px; border-radius: 16px; background: var(--ink); color: var(--bg); box-shadow: 0 4px 18px rgb(0 0 0 / 0.22); }
+.np-bar[hidden] { display: none; }
+.np-what { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: 700 0.92rem var(--font-body); cursor: pointer; }
+.np-what > span:first-child { flex: 1 1 auto; min-width: 0; line-height: 1.2; }
+.np-open { flex: none; padding-inline: 8px; }
+.np-btn { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: 700 0.9rem var(--font-body); cursor: pointer; }
+.np-btn:hover, .np-btn:focus-visible { background: color-mix(in srgb, var(--bg) 16%, transparent); }
+body.np-on main { padding-bottom: 170px; }
+body.np-on .toast { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+body.tr-fs-on .np-bar { z-index: 47; }
+@media (max-width: 420px) {
+  .st-top .gear { width: 32px; }
+  .st-parts button { font-size: 0.82rem; padding: 0 2px; }
+}
+@media (max-width: 300px) {
+  .st-panel { width: 100%; padding-inline: 8px; }
+  .st-top { margin-inline: -8px; padding: 6px 8px; }
+  .st-parts { overflow-x: auto; scrollbar-width: none; }
+  .st-parts button { flex: none; padding: 0 9px; }
+  .st-set { display: none; }
+  .np-open { display: none; }
+  .np-bar { padding-left: 12px; }
+  .kc-bpm .five { display: none; }
+}
+html.compact .st-panel { max-height: 80vh; }
+@media (prefers-reduced-motion: reduce) { .st-panel { transition: none; } }

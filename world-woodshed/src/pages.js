@@ -1,13 +1,14 @@
 import D from './data.js';
 import E from './engine.js';
 import { practiceDate } from './day.js';
-import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks } from './ui/core.js';
+import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks, gearIcon } from './ui/core.js';
 import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
 import { ribbon, awayButton } from './ui/routine.js';
 import { startSession, runCurrent, discardSession } from './ui/session.js';
 import { blockTitle, totalOf, fmtMin, describe, blockDef } from './routines.js';
 import { micSettingsCard } from './ui/mic.js';
+import { remindersCard } from './ui/reminders.js';
 import Cur from './curriculum.js';
 import { shareFile, isNative } from './native.js';
 import { checkForUpdate as checkWebUpdate } from './pwa.js';
@@ -208,7 +209,7 @@ Object.assign(PAGES, {
     applyRamp();
     const sk = E.streaks(), left = Math.max(0, Math.ceil(sk.goal - sk.todayMin));
     view.append(h('div', { class: 'pagehead practice-head' },
-      h('span', { class: 'eyebrow', text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) }),
+      h('div', { class: 'head-row' }, h('span', { class: 'eyebrow', text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) }), gearBtn()),
       h('h1', { text: greeting() + '. Time to play.' }),
       h('button', { class: 'goal-line', onclick: () => progressPage(), 'aria-label': 'Your progress: ' + fmtMin(sk.todayMin) + ' of ' + fmtMin(sk.goal) + ' today' },
         h('span', { class: 'gl-bar' }, h('i', { style: { width: Math.min(100, 100 * sk.todayMin / (sk.goal || 1)) + '%' } })),
@@ -346,13 +347,15 @@ function resetConfirm() {
   return c;
 }
 
-/* A way to Settings at the foot of a page (the gear in the top bar is the other) */
+// Settings, from the top of Practice (the stand has the same gear)
+const gearBtn = () => h('button', { class: 'gear', type: 'button', 'aria-label': 'Settings', title: 'Settings', onclick: () => settingsPage() }, gearIcon());
+/* A way to Settings at the foot of a page (the gear on Practice and on the stand are the others) */
 function settingsLink(what) {
   return h('button', { class: 'tile settings-link', onclick: () => settingsPage() }, h('span', { class: 't-title', text: 'Settings' }), h('span', { class: 't-desc', text: what }), h('span', { class: 't-meter', 'aria-hidden': 'true', text: '→' }));
 }
 
 /* ======================================================
-   SETTINGS: everything about this device and your progress, in one place (the gear in the top bar)
+   SETTINGS: everything about this device and your progress, in one place (the gear on Practice and on the stand)
    ====================================================== */
 export function settingsPage() {
   const from = ui.runner ? null : ui.tab; // opened from inside a tool: Back goes to the tab, as a tool's own Back does
@@ -366,7 +369,7 @@ export function settingsPage() {
   danger.append(h('h3', { text: 'Reset progress' }), h('div', { class: 'spread' }, h('span', { class: 'small muted', text: E.storageNote() + '. Timing correction: ' + (st.settings.latencyMs || 0) + ' ms.' }),
     h('button', { class: 'btn small ghost', onclick: () => { if (!danger.querySelector('.confirm')) danger.append(resetConfirm()); } }, 'Reset progress')));
   view.append(h('div', { class: 'stack settings' },
-    fold(guitarCard(), 'Your guitar'), fold(tasteSettingsCard(), 'Your music taste'), fold(displayCard(), 'Display and sounds'), fold(micSettingsCard(), 'Microphone'),
+    fold(guitarCard(), 'Your guitar'), fold(tasteSettingsCard(), 'Your music taste'), fold(displayCard(), 'Display and sounds'), fold(micSettingsCard(), 'Microphone'), fold(remindersCard(), 'Reminders'),
     fold(backupCard(), 'Your progress on every device'), fold(impactSettingsCard(), 'Real impact for your practice'), fold(h('div', { class: 'card' }, updateBox()), 'App updates'), fold(danger, 'Reset progress')));
   focusView();
 }
@@ -745,11 +748,7 @@ function updateBox() {
   return h('div', { class: 'stack update-box' }, h('span', { class: 'eyebrow', text: 'App updates' }), h('div', { class: 'row' }, btn, ver), status, get);
 }
 
-// Settings is in the toolbox in the top bar (src/ui/toolbox.js)
 const FINDERS = ['whatchord', 'whatscale', 'chordbook'];
-// the tuning fork beside it opens the tuner from anywhere; Back returns to the tab you were on
-const fork = document.getElementById('tuner-btn');
-if (fork) fork.addEventListener('click', () => { if (!(ui.runner && ui.runner.id === 'tuner')) openTool('tuner', { returnTab: ui.tab }); });
 // the magnifier beside the tuner opens the finder (chord, arpeggio, scale) from anywhere, at the one used last
 const finder = document.getElementById('finder-btn');
 if (finder) finder.addEventListener('click', () => { if (!(ui.runner && FINDERS.includes(ui.runner.id))) openTool(ui.lastFinder || 'whatchord', { returnTab: ui.tab }); });
