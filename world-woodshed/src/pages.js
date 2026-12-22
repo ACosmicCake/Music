@@ -32,6 +32,7 @@ import { tasteSettingsCard, becauseCard } from './ui/taste.js';
 import { favList, withStar, repaintStars } from './ui/favs.js';
 import { GYM } from './content/gym.js';
 import { bestLine } from './ui/games.js';
+import { nextUpLine } from './ui/things.js';
 
 /* ======================================================
    PAGES
@@ -252,6 +253,8 @@ Object.assign(PAGES, {
         pc.append(plan);
       } else pc.append(smartPlanner({ compact: true }));
     }
+    const waiting = ses && !ses.parked ? '' : nextUpLine();
+    if (waiting) view.append(waiting);
     view.append(pc);
     // the ways in besides the planner, on one row
     view.append(h('div', { class: 'row practice-ways' },

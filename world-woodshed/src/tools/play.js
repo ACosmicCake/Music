@@ -3,7 +3,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { guitarMidis } from '../voicings.js';
 import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton } from '../ui/core.js';
-import { withStar, favStar } from '../ui/favs.js';
+import { withStar } from '../ui/favs.js';
 import { TapPad } from './rhythm.js';
 import { parseChord, flatName, prettySym } from '../theory.js';
 import TN from '../mytunes.js';
@@ -189,7 +189,7 @@ tool('repertoire', {
     function stopLoop() { if (band) { band.stop(); if (stopTune) stopTune(); } band = null; ctx.setActive(false); }
     const dropNotes = () => { if (notesCleanup) { notesCleanup(); notesCleanup = null; } };
     function showList() {
-      ctx.dock(null);
+      ctx.dock(null); ctx.head(null);
       stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes();
       tuneCard.innerHTML = ''; listCard.innerHTML = '';
       const tile = t => {
@@ -220,7 +220,7 @@ tool('repertoire', {
        a Transcribe song (fromSong: an editor draft with the song's id). Saved tunes have the shape of D.TUNES
        entries, so openTune and the band treat them the same. */
     function editTune(src, fromSong) {
-      stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes(); ctx.dock(null);
+      stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes(); ctx.dock(null); ctx.head(null);
       listCard.innerHTML = ''; tuneCard.innerHTML = '';
       const saved = src && src.mine ? E.getTune(src.id) : null;
       const songOf = fromSong ? fromSong.song : saved ? saved.song : null;
@@ -309,7 +309,8 @@ tool('repertoire', {
       // AABA for letter sections (A1, A2 count as A), the names in turn for longer ones
       const formName = f => { const l = f.map(x => x[0].replace(/^([A-Z])\d+$/, '$1')); return l.join(l.every(x => x.length <= 1) ? '' : ' '); };
       const sectionOf = bi => { let n = 0; for (const [lbl, len] of form) { if (bi < n + len) return lbl; n += len; } return ''; };
-      const back = h('button', { class: 'btn ghost small', onclick: () => ctx.toList(showList) }, '← All tunes');
+      const head = () => ctx.thing('tune', t.id, { all: ['All tunes', () => ctx.toList(showList)] });
+      head();
       const chartEl = h('div', { class: 'cform' });
       const barEls = [];
       let check = !!ctx.params.ear, checks = 0, right = 0, askAt = -1, curBar = 0; // ear: start in 'follow the form by ear' (On the go)
@@ -409,8 +410,7 @@ tool('repertoire', {
         band_);
       const nowRow = h('div', { class: 'spread' }, nowLbl, where);
       const card = h('div', { class: 'card' },
-        h('div', { class: 'spread' }, back, h('span', { class: 'eyebrow', text: g.name })),
-        h('h2', { text: t.name }), t.note ? h('p', { class: 'small muted', text: t.note }) : null,
+        t.note ? h('p', { class: 'small muted', text: t.note }) : null,
         h('div', { class: 'row' }, blindBtn, drillBtn),
         h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => editTune(t) }, t.mine ? 'Edit this tune' : 'Make your own version'),
           t.song && E.getSong(t.song) ? h('button', { class: 'btn small ghost', onclick: () => openTool('transcribe', { params: { song: t.song }, returnTab: 'library' }) }, 'Open the song in Transcribe') : null),
@@ -418,7 +418,8 @@ tool('repertoire', {
       const notesHolder = h('div');
       tuneCard.append(card, notesHolder, drillHolder);
       ctx.dock({ play: playBtn, options: setUp, focus: nowRow, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = +tempo.value + d; tempo.dispatchEvent(new Event('input')); tempo.dispatchEvent(new Event('change')); } } });
-      if (!t.mine) notesCleanup = drawWhenLoaded(loadTuneNotes, notesHolder, () => { drawMelody(); if (!t.harmony) return; rnRows = chartNumerals(t.harmony); drawChart(); highlight(curBar); notesHolder.append(harmonyCard(t.harmony)); });
+      if (!t.mine) notesCleanup = drawWhenLoaded(loadTuneNotes, notesHolder, () => { drawMelody(); if (!t.harmony) return; if (tune === t) head(); // its scales are known now
+        rnRows = chartNumerals(t.harmony); drawChart(); highlight(curBar); notesHolder.append(harmonyCard(t.harmony)); });
       else drawMelody();
       /* The melody under the changes, as a lead sheet (chord symbols over the staff) that follows the band, and
          heard with it unless muted. The app's own melody for a progression (t.melody), or one Pan added (E.getMelody),
@@ -642,7 +643,7 @@ tool('technique', {
     function stopAll() { if (loop) loop.stop(); loop = null; clearInterval(countTimer); ctx.setActive(false); }
     const dropExtra = () => { if (ctx._cleanupExtra) { ctx._cleanupExtra(); ctx._cleanupExtra = null; } };
     function list() {
-      stopAll(); dropExtra(); ctx.dock(null); holder.innerHTML = '';
+      stopAll(); dropExtra(); ctx.dock(null); ctx.head(null); holder.innerHTML = '';
       const tl = h('div', { class: 'tools' });
       D.EXERCISES.forEach(ex => {
         const t = E.state.tech[ex.id];
@@ -658,9 +659,9 @@ tool('technique', {
       const t = E.techState(ex.id);
       const card = h('div', { class: 'card' });
       holder.append(card);
-      const back = h('button', { class: 'btn ghost small', onclick: () => ctx.toList(list) }, '← All exercises');
+      ctx.thing('tech', ex.id, { all: ['All exercises', () => ctx.toList(list)] });
       const guide = D.TECHNIQUES.find(g => g.id === ex.id);
-      card.append(h('div', { class: 'spread' }, back, h('span', { class: 'eyebrow', text: ex.unit })), h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('tech', ex.id, ex.name)), h('p', { class: 'small', text: ex.how }),
+      card.append(h('p', { class: 'small', text: ex.how }),
         guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : null);
       const best = h('p', { class: 'small muted' });
       const progress = h('div');

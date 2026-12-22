@@ -6,13 +6,14 @@
    over any page (the chord chart reader opens it when a chord is tapped). */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, tool, openTool, Fretboard, ui } from '../ui/core.js';
+import { h, tool, openTool, Fretboard, ui, hooks } from '../ui/core.js';
 import { parseSym, pretty, rootSpelling, CHORD_BOOK } from '../chordsym.js';
 import { shapesFor, FAMILIES } from '../chordshapes.js';
 import { spellTone } from '../chordid.js';
 import { chordBox } from '../ui/chordbox.js';
 import './chordbook.css';
 import { finderNav } from './whatis.js';
+import { turnsUpStrip } from '../ui/things.js';
 
 const tuning = () => E.STRINGS.map(x => x.midi);
 const cache = new Map();
@@ -62,12 +63,13 @@ export function ChordView(host, sym, o = {}) {
   const about = h('p', { class: 'small muted cbk-about' });
   const grid = h('div', { class: 'cbk-grid' });
   const fb = Fretboard({ label: 'The chord on the neck' });
-  const neckNote = h('p', { class: 'small muted' });
+  const neckNote = h('p', { class: 'small muted' }), songs = h('div');
   host.append(head, h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Ways to play it' }), famRow, about), grid,
     h('details', { class: 'cbk-neck', open: !o.compact },
-      h('summary', { text: 'On the neck' }), neckNote, fb.el));
+      h('summary', { text: 'On the neck' }), neckNote, fb.el), songs);
 
   function draw() {
+    songs.replaceChildren(...[c && turnsUpStrip('chord', c.sym, o.onLeave)].filter(Boolean));
     head.innerHTML = ''; famRow.innerHTML = ''; grid.innerHTML = ''; about.textContent = '';
     if (!c) { head.append(h('p', { class: 'muted', text: 'That isn’t a chord symbol the app can read. Try C7♯9, B♭m7♭5, F/A or G13♭9.' })); fb.clear(); return; }
     const all = shapesOf(c);
@@ -108,6 +110,7 @@ export function ChordView(host, sym, o = {}) {
 }
 
 /* The lookup for one chord over the page; Esc or ✕ closes it */
+hooks.openChord = sym => openTool('chordbook', { params: { sym }, returnTab: 'learn' });
 export function openChordSheet(sym, o = {}) {
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey, true); if (o.onClose) o.onClose(); };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -125,7 +128,7 @@ export function openChordSheet(sym, o = {}) {
 }
 
 tool('chordbook', {
-  tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Scales & chords · ways to play a chord',
+  item: ['sym'], tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Scales & chords · ways to play a chord',
   desc: 'Any chord, from triads to altered dominants: its tones and every way to play it on your guitar, from full grips to shells, drop 2 and drop 3, rootless voicings and upper structures. Tap a shape to hear it.',
   render(body, ctx) {
     ui.lastFinder = 'chordbook';
@@ -152,7 +155,7 @@ tool('chordbook', {
       if (!x) { err.hidden = false; err.textContent = '“' + text + '” isn’t a chord symbol the app can read. Start with a note from A to G, then the chord: m7, maj9, 7♯9, 13♭9, 7alt, m7♭5, 6/9, sus4, or a slash and a bass note.'; return; }
       err.hidden = true; c = x; sym = x.sym; input.value = pretty(sym);
       const gi = CHORD_BOOK.findIndex(([, l]) => l.some(([q]) => q === x.q)); if (gi >= 0) group = gi;
-      persist({ sym }); cv.set(sym); pickers();
+      persist({ sym }); ctx.showItem({ sym }, true); cv.set(sym); pickers();
     }
     function pickers() {
       rootRow.innerHTML = ''; groupRow.innerHTML = ''; qualRow.innerHTML = '';

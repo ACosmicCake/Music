@@ -7,7 +7,9 @@
 import './library.css';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
-import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES } from './core.js';
+import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks } from './core.js';
+import { thing } from '../things.js';
+import { addBtn } from './things.js';
 import Cur from '../curriculum.js';
 import E from '../engine.js';
 import { shareBlob, openBlob, isNative } from '../native.js';
@@ -291,6 +293,7 @@ function syncLine() {
 
 /* ---------- one entry: status, pages and files, details ---------- */
 ROUTES.library = ([what, id]) => { if (what !== 'entry') return false; if (id && L.getEntry(id)) entryPage(id); else go('library'); };
+hooks.openPiece = id => entryPage(id);
 export function entryPage(id, opts = {}) {
   teardown(); ui.runner = { id: 'library-entry', opts: {} }; ui.tab = 'library'; remember('#library/entry/' + encodeURIComponent(id), () => entryPage(id)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
@@ -313,7 +316,7 @@ export function entryPage(id, opts = {}) {
   const learnedNote = h('p', { class: 'small muted', text: e.status === 'learned' && e.learned ? 'Learned ' + dateLabel(e.learned) : '' });
   const practice = h('div');
   const drawPractice = () => { practice.innerHTML = ''; practice.append(practiceCard(id, { onOpen: true })); };
-  view.append(h('div', { class: 'stack' }, seg, learnedNote), practice);
+  view.append(h('div', { class: 'stack' }, seg, learnedNote, h('div', { class: 'row' }, addBtn(thing('piece', id)))), practice);
   drawPractice();
 
   // pages and files
