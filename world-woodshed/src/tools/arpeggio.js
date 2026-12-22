@@ -100,18 +100,18 @@ tool('arpwarm', {
     const chordName = () => spell(st.root, flats()) + ' ' + arpOf(st.chord).name.toLowerCase();
     card.append(
       title,
-      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'), h('div', { class: 'stack', style: { gap: '0', justifyItems: 'center' } }, h('span', { class: 'eyebrow', text: 'bpm' }), bpmLbl), h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'))),
+      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now), roundLbl),
       fb.el, info,
-      h('div', { class: 'row' }, playBtn,
+      h('div', { class: 'row' },
         h('button', { class: 'btn brass', onclick: () => { saveBest(); setBpm(bpm + 4); sig.clean++; report(); toast('Clean. Up to ' + bpm + ' bpm'); } }, 'Clean ✓ +4'),
         h('button', { class: 'btn', onclick: () => { setBpm(bpm - 6); sig.notClean++; report(); toast('Back to ' + bpm + ' bpm. Rebuild it clean.'); } }, 'Not clean'),
-        h('button', { class: 'btn ghost small', onclick: () => { A.ensure(); A.fresh(); const c = arpOf(st.chord); A.strum(guitarMidis(st.root, c.iv), A.now() + 0.03, 0.6, 0.025, 1.8); } }, 'Hear the chord'), roundLbl));
+        h('button', { class: 'btn ghost small', onclick: () => { A.ensure(); A.fresh(); const c = arpOf(st.chord); A.strum(guitarMidis(st.root, c.iv), A.now() + 0.03, 0.6, 0.025, 1.8); } }, 'Hear the chord')));
 
     const steps = [];
     let lastStep = null;
     const check = micCheck(() => loop, () => lastStep, steps, report);
     card.append(check.mic.el, check.box);
+    ctx.dock({ play: playBtn, tempo: { label: bpmLbl, nudge: d => setBpm(bpm + d) }, mic: check.mic, options: ctl, focus: fb.el });
 
     function persist() { E.setSetting('arp', { chord: st.chord, root: st.root, pattern: st.pattern, sub: st.sub, guide: st.guide, climb: st.climb, autoPos: st.autoPos, posEvery: st.posEvery, set: p.smart ? saved.set || 'off' : st.set, setEvery: st.setEvery }); follow(); }
     // in a planned session block, the block (its title, rating and what is graded) follows the arpeggio you pick
@@ -262,15 +262,13 @@ tool('arpchanges', {
         h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Chord' }), nowChord, nextLbl),
         h('div', { class: 'stack', style: { gap: '0', justifyItems: 'end' } }, h('span', { class: 'eyebrow', text: 'Note' }), now)),
       strip, fb.el, info, err,
-      h('div', { class: 'row' }, playBtn,
-        h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'),
-        h('div', { class: 'stack', style: { gap: '0', justifyItems: 'center' } }, h('span', { class: 'eyebrow', text: 'bpm' }), bpmLbl),
-        h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'), passLbl));
+      passLbl);
 
     const steps = [];
     let loop = null, lastStep = null;
     const check = micCheck(() => loop, () => lastStep, steps, null);
     card.append(check.mic.el, check.box);
+    ctx.dock({ play: playBtn, tempo: { label: bpmLbl, nudge: d => setBpm(bpm + d) }, mic: check.mic, options: ctl, focus: fb.el });
 
     const flats = () => st.src === 'prog' ? keyPrefersFlats(st.key, !!progOf(st.prog).minor) : true;
     const symOf = c => c.sym ? prettySym(c.sym) : prettySym(spell(c.root, flats()) + c.type);

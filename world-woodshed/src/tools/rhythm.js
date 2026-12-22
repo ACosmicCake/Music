@@ -253,18 +253,18 @@ tool('rhythms', {
     const gridHolder = h('div');
     const now = h('div', { class: 'studio-now' });
     const tempo = h('input', { type: 'range', min: 40, max: 400, id: 'rhythm-tempo', 'aria-label': 'Tempo' });
-    const tempoLbl = h('span', { class: 'mono small' });
-    const playBtn = h('button', { class: 'btn primary' }, '▶ Studio');
-    const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
+    const tempoLbl = h('span', { class: 'mono small' }), tempoRange = h('span', { class: 'small muted' });
+    const playBtn = h('button', { class: 'btn primary' }, '▶ Play');
+    const testBtn = h('button', { class: 'btn brass' }, 'Test');
     const opts = h('div', { class: 'studio-opts' });
     const phase = h('div', { class: 'phase', hidden: true, role: 'status' });
-    const padHolder = h('div');
+    const padHolder = h('div', { class: 'pad-live' });
     const result = h('div', { class: 'stack' });
     const tipsBox = h('div');
     const editor = h('div', { class: 'stack my-rhythm', hidden: true });
-    const studio = h('div', { class: 'stack' }, head, gridHolder, now,
-      h('label', { class: 'stack', for: 'rhythm-tempo' }, h('span', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoLbl), tempo),
-      h('div', { class: 'row' }, playBtn, testBtn), opts, phase, padHolder, result, tipsBox);
+    const setUp = h('div', { class: 'stack' }, h('h3', { text: 'Options' }), h('label', { class: 'stack', for: 'rhythm-tempo' }, h('span', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoRange), tempo), opts);
+    const studio = h('div', { class: 'stack' }, head, gridHolder, now, phase, padHolder, result, setUp, tipsBox);
+    const dockStudio = () => ctx.dock({ play: playBtn, extra: [testBtn], focus: gridHolder, options: setUp, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = Math.round(bpm) + d; tempo.oninput(); } } });
     card.append(h('label', { class: 'stack', for: 'rhythm-pick' }, h('span', { class: 'eyebrow', text: 'Rhythm' }), sel), editor, studio);
     let grid = null, shownTracks = null;
     const unitLbl = () => (r.unit ? r.unit + '/min' : 'bpm');
@@ -308,6 +308,7 @@ tool('rhythms', {
       opt.laya = false; // every rhythm starts at a steady tempo; speed up is a choice
       const lo = r.var && r.var.tempo ? r.var.tempo[0] : Math.round(r.bpm * 0.45), hi = r.var && r.var.tempo ? r.var.tempo[1] : Math.round(r.bpm * 1.6);
       tempo.min = Math.min(40, lo, r.bpm); tempo.max = Math.max(hi, r.bpm); tempo.value = bpm; // every rhythm can be slowed to 40 to learn it
+      tempoRange.textContent = tempo.min + ' to ' + tempo.max;
       tempoLbl.textContent = bpm + ' ' + unitLbl();
       head.innerHTML = '';
       const st = E.skillState('rhythmTap').items[r.id];
@@ -327,12 +328,12 @@ tool('rhythms', {
     }
     function stop() {
       if (loop) loop.stop(); loop = null; testing = false;
-      playBtn.textContent = '▶ Studio'; ctx.setActive(false);
+      playBtn.textContent = '▶ Play'; ctx.setActive(false);
       grid && grid.setNow(-1);
       if (padObj) { padObj.cleanup(); padObj = null; } padHolder.innerHTML = ''; phase.hidden = true;
       testBtn.disabled = false;
     }
-    // stopped from the Android app's "playing" notification: the button goes back to ▶ Studio
+    // stopped from the Android app's "playing" notification: the button goes back to ▶ Play
     const offHalt = A.onHalt(() => { if (!playBtn.isConnected) { offHalt(); return; } if (loop && !loop.running) stop(); });
     // Studio: an open-ended pass through the rhythm and its variations
     function play() {
@@ -395,11 +396,11 @@ tool('rhythms', {
     /* ---------- Your own rhythm: a run of sixteenths of any length, one row per sound ---------- */
     let draft = null, edLoop = null, delArmed = false;
     const stopHear = () => { if (edLoop) edLoop.stop(); edLoop = null; };
-    function closeEditor() { stopHear(); draft = null; editor.hidden = true; editor.innerHTML = ''; studio.hidden = false; }
+    function closeEditor() { stopHear(); draft = null; editor.hidden = true; editor.innerHTML = ''; if (studio.hidden) { studio.hidden = false; dockStudio(); } }
     function openEditor(saved) {
       stop(); stopHear(); delArmed = false;
       draft = saved ? JSON.parse(JSON.stringify(saved)) : blankRhythm();
-      editor.hidden = false; studio.hidden = true;
+      editor.hidden = false; studio.hidden = true; ctx.dock(null);
       drawEditor();
       const nm = editor.querySelector('input'); if (nm && !saved) nm.focus();
     }
@@ -548,6 +549,7 @@ tool('rhythms', {
       }
     }
     setR(r);
+    dockStudio();
     return () => { stop(); stopHear(); };
   }
 });
@@ -588,9 +590,9 @@ tool('clock', {
     let loop = null, padObj = null, item = ctx.params.tempo ? E.universe('clock').find(x => x.id === ctx.params.tempo) : pickFor('clock', ctx);
     const tempoSel = h('div', { class: 'chips' });
     const info = h('div', { class: 'phase', role: 'status' });
-    const startBtn = h('button', { class: 'btn brass' }, 'Start');
-    const padHolder = h('div'), result = h('div', { class: 'stack' });
-    card.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoSel), h('div', { class: 'row' }, startBtn), info, padHolder, result);
+    const startBtn = h('button', { class: 'btn primary' }, '▶ Start');
+    const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
+    card.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoSel), info, padHolder, result);
     function renderTempos() {
       tempoSel.innerHTML = '';
       E.universe('clock').slice().sort((a, b) => +a.id - +b.id).forEach(x => {
@@ -598,9 +600,10 @@ tool('clock', {
         tempoSel.append(h('button', { class: 'chip', 'aria-pressed': x.id === item.id ? 'true' : 'false', onclick: () => { item = x; renderTempos(); } }, x.label + (st ? ' · ' + Math.round(st.ema * 100) + '%' : '')));
       });
     }
-    function stop() { if (loop) loop.stop(); loop = null; if (padObj) { padObj.cleanup(); padObj = null; } padHolder.innerHTML = ''; ctx.setActive(false); startBtn.disabled = false; }
+    function stop() { if (loop) loop.stop(); loop = null; if (padObj) { padObj.cleanup(); padObj = null; } padHolder.innerHTML = ''; ctx.setActive(false); startBtn.textContent = '▶ Start'; }
     startBtn.onclick = () => {
-      stop(); A.ensure(); result.innerHTML = ''; startBtn.disabled = true;
+      if (loop) { stop(); info.textContent = ''; return; }
+      stop(); A.ensure(); result.innerHTML = ''; startBtn.textContent = '■ Stop';
       const bpm = +item.id, beat = 60 / bpm, taps = [], expected = [];
       const lat = (E.state.settings.latencyMs || 0) / 1000;
       padObj = TapPad(ev => taps.push(tapTime(ev, lat)), undefined, { mic: true }); padHolder.append(padObj.el);
@@ -632,6 +635,7 @@ tool('clock', {
       loop.start(); ctx.setActive(true);
     };
     renderTempos();
+    ctx.dock({ play: startBtn });
     return () => stop();
   }
 });

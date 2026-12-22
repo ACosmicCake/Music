@@ -71,7 +71,9 @@ tool('phrases', {
       h('div', { class: 'spread' },
         h('div', { class: 'stack', style: { gap: '0' } }, chordHead, chordLbl),
         h('div', { class: 'stack', style: { gap: '0', justifyItems: 'end' } }, h('span', { class: 'eyebrow', text: 'Phrases' }), roundLbl)),
-      nextLbl, h('div', { class: 'row' }, playBtn), backLbl);
+      nextLbl, backLbl);
+    const bpmLbl = h('div', { class: 'big-number mono', text: bpmOf() });
+    ctx.dock({ play: playBtn, tempo: { label: bpmLbl, nudge: d => setBpm(bpmOf() + d) }, options: ctl });
 
     /* ---------- the length ---------- */
     function drawLen() {
@@ -189,12 +191,8 @@ tool('phrases', {
       } else {
         grid.append(selectEl('ph-who', 'Who plays', Object.entries(WHO).map(([k, [t]]) => ({ value: k, text: t })), st.who, v => { st.who = v; persist(); if (band) band.set({ parts: WHO[v][1] }); }));
       }
-      const bpmLbl = h('div', { class: 'big-number mono', text: bpmOf() });
-      ctl.append(h('h3', { text: 'Set up' }), grid,
-        h('div', { class: 'row' },
-          h('button', { class: 'btn small', onclick: () => setBpm(bpmOf() - 4) }, '−4'),
-          h('div', { class: 'stack', style: { gap: '0', justifyItems: 'center' } }, h('span', { class: 'eyebrow', text: 'bpm' }), bpmLbl),
-          h('button', { class: 'btn small', onclick: () => setBpm(bpmOf() + 4) }, '+4')));
+      bpmLbl.textContent = bpmOf();
+      ctl.append(h('h3', { text: 'Set up' }), grid);
       if (back.click) ctl.append(checkbox(st.click.drone, 'Drone', v => { st.click.drone = v; persist(); showBack(); if (!v && drone) { drone.stop(); drone = null; } else if (v && loop && !drone) { drone = A.Drone(48 + st.click.tonic, 7, { under: true }); drone.start(); } }));
       if (st.len === 'mix') {
         ctl.append(

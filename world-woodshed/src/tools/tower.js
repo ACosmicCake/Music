@@ -8,7 +8,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, tool, rand } from '../ui/core.js';
 import { TOWER, TOWER_HEARTS, towerStage, climb, towerPoints } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 const ROOFS = ['--c-tech', '--c-ear', '--patina', '--c-fret', '--brass'];
@@ -119,11 +119,12 @@ tool('tower', {
           ends: 'after ' + TOWER_HEARTS + ' wrong answers (♥). A tower once climbed stays climbed: you never slip below its first step.' }),
         h('div', { class: 'chips' }, h('span', { class: 'small muted', text: 'She sings with' }), chip('voice', 'Her voice'), chip('guitar', 'A guitar')),
         h('p', { class: 'small muted', text: 'The intervals are the ones you have opened in the Intervals quiz, and every answer counts there too.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Start climbing'))),
+        startInDock(ctx, '▶ Start climbing', () => play())),
       Leaderboard('tower', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       clear(); holder.innerHTML = ''; A.ensure(); A.fresh(); ctx.setActive(true);
       let step = 0, hearts = TOWER_HEARTS, points = 0, right = 0, asked = 0, q = null, answered = true, t0 = 0;
       const scene = Scene();

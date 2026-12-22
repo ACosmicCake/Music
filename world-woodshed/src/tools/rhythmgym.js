@@ -94,6 +94,7 @@ tool('gym', {
     let stopFn = null;
     const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
     function list() {
+      ctx.dock(null);
       stop(); holder.innerHTML = '';
       const unlocked = E.unlockedTier('tuplets');
       Object.entries(CATS).forEach(([c, nm]) => {
@@ -123,7 +124,7 @@ tool('gym', {
       const stats = h('div', { class: 'gym-stats small mono' });
       const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
       const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
-      const padHolder = h('div'), result = h('div', { class: 'stack' });
+      const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
       const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); bpmLbl.textContent = bpm + ' bpm'; const o = Object.assign({}, E.state.settings.gymBpm || {}); o[ex.id] = bpm; E.setSetting('gymBpm', o); };
       const hands = handsOf(ex);
       const twoOn = () => !!hands && !!E.state.settings.gymHands;
@@ -139,9 +140,10 @@ tool('gym', {
       card.append(h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => ctx.toList(list) }, '← All exercises'), h('span', { class: 'eyebrow', text: CATS[ex.cat] + ' · level ' + ex.tier })),
         h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('gym', ex.id, ex.name)), h('p', { class: 'small', text: ex.desc }),
         builder, label, tl.el, status, stats,
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'), bpmLbl, h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'), f16, handsBox),
-        h('div', { class: 'row' }, practiceBtn, testBtn, gameBtn(ex, ctx)), padHolder, result,
+        h('div', { class: 'row' }, f16, handsBox),
+        padHolder, result, gameBtn(ex, ctx) ? h('div', { class: 'row' }, gameBtn(ex, ctx)) : '',
         how);
+      ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
 
       // shared engine for practice (open-ended) and test (fixed bars)
       function go(mode) {

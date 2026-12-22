@@ -99,7 +99,9 @@ tool('chartread', {
     const setupCard = h('div', { class: 'card stack' });
     const playCard = h('div', { class: 'card stack cr-play' });
     const chartCard = h('div', { class: 'card stack cr-chartcard' });
-    body.append(setupCard, playCard, chartCard);
+    // the chart first; where it comes from and how it plays are the options
+    const setUp = h('div', { class: 'stack' }, setupCard, playCard);
+    body.append(chartCard, setUp);
 
     function drawSetup() {
       setupCard.innerHTML = '';
@@ -147,7 +149,10 @@ tool('chartread', {
     /* ---------- play controls ---------- */
     const nowEl = h('div', { class: 'cr-now', 'aria-live': 'polite' });
     const resultEl = h('p', { class: 'small cr-result', hidden: true });
-    let playBtn, tempo, tempoLbl;
+    let tempo;
+    const playBtn = h('button', { class: 'btn primary', onclick: () => (running ? stop() : start()) }, '▶ Play');
+    const newBtn = h('button', { class: 'btn', onclick: () => { stop(); st.seed = (Math.random() * 1e9) | 0; persist(); build(); drawAll(); } }, '↻ New');
+    const tempoLbl = h('span', { class: 'mono small' });
     let earOff = null, ear = null, lastOnset = -1;
     const mic = MicToggle({ label: 'Check my chords', onLabel: 'Listening to your chords', hint: 'Headphones help: the mic hears the band too.',
       onOn: () => {
@@ -161,9 +166,9 @@ tool('chartread', {
 
     function drawPlay() {
       playCard.innerHTML = '';
-      playBtn = h('button', { class: 'btn brass cr-go', onclick: () => (running ? stop() : start()) }, running ? '■ Stop' : '▶ Play');
+      playBtn.textContent = running ? '■ Stop' : '▶ Play'; newBtn.hidden = st.src !== 'new';
       tempo = h('input', { type: 'range', min: 40, max: 260, value: bpm, 'aria-label': 'Tempo', disabled: !!running, oninput: () => { bpm = +tempo.value; tempoLbl.textContent = bpm + ' bpm'; st.bpm = bpm; persist(); } });
-      tempoLbl = h('span', { class: 'mono small', text: bpm + ' bpm' });
+      tempoLbl.textContent = bpm + ' bpm';
       const tap = tapButton(v => { if (running) return; bpm = Math.max(40, Math.min(260, v)); tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; st.bpm = bpm; persist(); }, { min: 40, max: 260 });
       const grooveSel = h('select', { 'aria-label': 'Groove', disabled: !!running, onchange: () => { st.groove = grooveSel.value; persist(); } },
         h('option', { value: 'auto', text: 'Groove: ' + ((D.GROOVES[chart.groove] || D.GROOVES.swing).name) }), GROOVE_IDS.filter(g => D.GROOVES[g]).map(g => h('option', { value: g, text: D.GROOVES[g].name })));
@@ -172,13 +177,12 @@ tool('chartread', {
       famSel.value = st.hintFam;
       const toggle = (label, key, after) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !!st[key], onchange: e => { st[key] = e.target.checked; persist(); if (after) after(); } }), label);
       playCard.append(
-        h('div', { class: 'row cr-transport' }, playBtn, toggle('🔁 Loop', 'loop', () => drawNow(curSlot)), h('div', { class: 'row cr-tempo' }, tempo, tempoLbl, tap)),
+        h('div', { class: 'row cr-transport' }, toggle('🔁 Loop', 'loop', () => drawNow(curSlot)), h('div', { class: 'row cr-tempo' }, tempo, tap)),
         h('div', { class: 'row cr-back' },
           h('div', { class: 'seg', role: 'group', 'aria-label': 'Backing' }, [['band', 'Band'], ['click', 'Click']].map(([k, t]) => h('button', { 'aria-pressed': String(st.backing === k), disabled: !!running, onclick: () => { st.backing = k; persist(); drawPlay(); } }, t))),
           st.backing === 'band' ? grooveSel : null,
           st.backing === 'band' ? toggle('Piano too', 'piano', () => { if (running && running.band) running.band.set({ parts: { drums: true, bass: true, comp: st.piano } }); }) : null),
-        h('div', { class: 'row cr-hint' }, toggle('Show the shapes', 'hint', () => drawNow(curSlot)), st.hint ? famSel : null),
-        mic.el, resultEl);
+        h('div', { class: 'row cr-hint' }, toggle('Show the shapes', 'hint', () => drawNow(curSlot)), st.hint ? famSel : null));
     }
 
     /* ---------- the chart on screen ---------- */
@@ -372,10 +376,12 @@ tool('chartread', {
       chordEls.forEach(list => list && list.forEach(el => el.classList.remove('on')));
       curSlot = -1; drawNow(-1);
       if (r.checked) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = (finished ? 'Done. ' : 'Stopped. ') + 'Chords heard right: ' + r.right + ' of ' + r.checked + '. The ✗ chords are marked on the chart.'; }
-      else if (finished) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = 'Done. ' + (st.src === 'new' ? 'Another one? ↻ New chart is above.' : 'Play it again, or faster.'); }
-      if (playBtn) drawPlay();
+      else if (finished) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = 'Done. ' + (st.src === 'new' ? 'Another one? Press ↻ New.' : 'Play it again, or faster.'); }
+      drawPlay();
     }
 
+    chartCard.after(h('div', { class: 'stack' }, resultEl, mic.el));
+    ctx.dock({ play: playBtn, extra: [newBtn], mic, options: setUp, focus: chartCard, tempo: { label: tempoLbl, unit: '', nudge: d => { if (running) { toast('Stop first, then change the tempo.'); return; } tempo.value = bpm + d; tempo.oninput(); } } });
     function drawAll() { drawSetup(); drawPlay(); drawChart(); }
     build();
     drawAll();

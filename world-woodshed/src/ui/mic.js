@@ -47,7 +47,7 @@ export function MicToggle(opts = {}) {
   btn.onclick = () => (active ? turnOff() : turnOn());
   paint();
   if (opts.auto !== false && Mic.wanted) setTimeout(turnOn, 0);
-  return { el: wrap, get on() { return active; }, cleanup: () => turnOff(false), setHint(t) { note.textContent = t; } };
+  return { el: wrap, btn, get on() { return active; }, cleanup: () => turnOff(false), setHint(t) { note.textContent = t; } };
 }
 
 /* Settings: test the input, sensitivity, latency calibration, privacy note */

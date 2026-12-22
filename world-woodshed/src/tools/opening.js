@@ -14,7 +14,7 @@ import { TapPad, tapTime } from './rhythm.js';
 import { renderStaff, parseTime } from '../notation.js';
 import { LEVELS, genMelody, attacks, eventStarts, barLength } from '../content/reading.js';
 import { SHOW_LEVEL_BARS, delayTracker, barSilent, barKept, crowdAfter, curtain, showNotePoints } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 const SHOW_LEVELS = LEVELS.filter(L => !L.chords && !L.repeats);
@@ -43,11 +43,12 @@ tool('opening', {
             'You start at level ' + L.id + ' (' + L.name + ') at its slowest tempo, which stays steady all night, and the lines move up a level every ' + SHOW_LEVEL_BARS + ' bars.'],
           scoring: ['10 points for each note played in time, 10 more when the mic hears the right pitch (5 more when tapped).', 'The crowd meter fills a little for each note played and empties a little for each note missed.', 'Your run counts the bars in a row where you played most of the notes.'],
           ends: 'when the crowd meter is empty or two bars in a row go silent: the curtain comes down.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Curtain up'))),
+        startInDock(ctx, '▶ Curtain up', () => play())),
       Leaderboard('opening', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
       let L = levelFrom(E.unlockedTier('reading'));

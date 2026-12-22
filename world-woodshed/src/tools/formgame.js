@@ -10,7 +10,7 @@ import { h, tool, hooks } from '../ui/core.js';
 import { parseChord } from '../theory.js';
 import { Band } from '../band.js';
 import { formStarts, formLetters, formJudge, formPoints } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 // tunes with more than one section, shortest form first
@@ -47,11 +47,12 @@ tool('formgame', {
           scoring: ['100 points for a letter within half a beat of the section\'s first beat, 60 within a beat and a quarter (early or late).', 'A quarter more for each chorus you get through: ×1.25 in the second, ×1.5 in the third and so on.'],
           ends: 'after three slips (♥): a section gone by without its letter, the wrong letter, or a tap where no section starts.',
           note: 'Every chorus counts in your Repertoire progress for this tune.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play(t) }, '▶ Count me in'))),
+        startInDock(ctx, '▶ Count me in', () => play(t))),
       Leaderboard('formgame', { mark, detail }));
     }
 
     function play(t) {
+      ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
       const g = D.GROOVES[t.groove], bpb = g.steps / g.spb;

@@ -7,7 +7,7 @@ import E from '../engine.js';
 import { h, s, tool, hooks } from '../ui/core.js';
 import { TapPad, tapTime } from './rhythm.js';
 import { ROPE_STAGES, ROPE_BARS, ropeStage, ropeClick, leanAfter, ropeFell, ropePoints, delayTracker } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 const BPMS = [60, 80, 100, 120];
@@ -61,11 +61,12 @@ tool('tightrope', {
           scoring: ['10 to 20 points a beat, the most for a note right on it.', 'Worth half as much again with each thinner click: ×1.5 on 2 and 4, ×2 on 1, and so on.'],
           ends: 'when the walker leans too far and falls into the net.' }),
         h('div', { class: 'chips' }, h('span', { class: 'small muted', text: 'Tempo' }), BPMS.map(chip)),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Step out'))),
+        startInDock(ctx, '▶ Step out', () => play())),
       Leaderboard('tightrope', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
       const bpm = bpmNow(), bd = 60 / bpm, lat = (E.state.settings.latencyMs || 0) / 1000;

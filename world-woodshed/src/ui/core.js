@@ -8,7 +8,7 @@ import { favStar } from './favs.js';
 
 export const PAGES = {};
 // filled in by other modules (session.js) to avoid import cycles
-export const hooks = { sessionBar: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onScreen: [] };
+export const hooks = { dock: null, clearDock: null, closeStand: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onScreen: [] };
 
 export const view = document.getElementById('view');
 const tabsEl = document.getElementById('tabs');
@@ -223,6 +223,7 @@ export function renderTabs() {
 export function teardown() {
   if (ui.cleanup) { try { ui.cleanup(); } catch (e) { console.error(e); } }
   ui.cleanup = null;
+  if (hooks.clearDock) hooks.clearDock();
   A.stopLoops();
   A.stopAll();
 }
@@ -327,7 +328,7 @@ export function openTool(id, opts = {}) {
   const title = h('h1', { class: 'rh-title', text: t.title });
   const starred = !block && !opts.session && hooks.trainTools && hooks.trainTools.has(id);
   head.append(backBtn, h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), info || '', starred ? h('div', { class: 'rh-titlerow' }, title, favStar('tool', id, t.title)) : title);
-  if (opts.session && hooks.sessionBar) head.append(hooks.sessionBar());
+  if (opts.session) head.classList.add('rh-session'); // the session's own line at the top names the block
   if (desc) head.append(desc);
   const blockBar = h('div', { class: 'blockbar', hidden: !block });
   head.append(blockBar);
@@ -379,6 +380,8 @@ export function openTool(id, opts = {}) {
       completeIfDone(); renderBlockBar();
     },
     setActive(v) { active = v; },
+    // the tool's Start, tempo, mic and options, at the bottom of the screen (src/ui/dock.js); null takes them away
+    dock(o) { if (hooks.dock) hooks.dock(o); },
     /* The tool shows one thing (p, the params in def.item): give it its address, before drawing it. replace: it takes
        the place of what was on show (another key of the same scale). */
     showItem(p, replace) {
@@ -480,13 +483,13 @@ export function pickFor(skill, ctx, regionFilter) {
 export function Quiz(container, ctx, gen, opts = {}) {
   const card = h('div', { class: 'card' });
   container.append(card);
-  let q = null, t0 = 0, answered = false, autoTimer = null, alive = true;
+  let q = null, t0 = 0, answered = false, autoTimer = null, alive = true, nextBtn = null;
   // every sound the quiz plays starts over: whatever the last button played stops first
   const hear = fn => () => { A.ensure(); A.fresh(); return fn(); };
   function next() {
     clearTimeout(autoTimer);
     if (!alive) return;
-    const keepFocus = q !== null && card.contains(document.activeElement);
+    const keepFocus = q !== null && (card.contains(document.activeElement) || document.activeElement === nextBtn);
     answered = false;
     q = gen();
     const pair = ctx.params && Array.isArray(ctx.params.contrast) ? ctx.params.contrast : null;
@@ -502,7 +505,9 @@ export function Quiz(container, ctx, gen, opts = {}) {
     if (q.sub) top.append(h('p', { class: 'muted small', text: q.sub }));
     card.append(top);
     const ctrl = h('div', { class: 'row' });
-    if (q.play) ctrl.append(h('button', { class: 'btn primary', onclick: hear(q.play) }, '▶ ', q.replayLabel || 'Play again'));
+    // Play again and Next are in the dock, under the thumb on every question
+    nextBtn = h('button', { class: 'btn brass', disabled: true, onclick: next }, 'Next →');
+    ctx.dock({ play: q.play ? h('button', { class: 'btn primary', onclick: hear(q.play) }, '▶ ' + (q.replayLabel || 'Play again')) : null, extra: [nextBtn] });
     (q.extraButtons || []).forEach(b => ctrl.append(h('button', { class: 'btn small', onclick: hear(b.onclick) }, b.label)));
     const hintBox = h('div', { class: 'hint', hidden: true });
     if (q.hint && q.hint.text) {
@@ -550,9 +555,8 @@ export function Quiz(container, ctx, gen, opts = {}) {
       row.append(h('button', { class: 'btn small', onclick: hear(() => q.compare(id)) }, 'Hear yours'));
       if (q.play) row.append(h('button', { class: 'btn small', onclick: hear(() => q.play()) }, 'Hear correct'));
     }
-    const nextBtn = h('button', { class: 'btn primary small', onclick: next }, 'Next →');
-    row.append(nextBtn);
-    fb.append(row);
+    nextBtn.disabled = false;
+    if (row.children.length) fb.append(row);
     // the answer buttons are now disabled, which would drop keyboard focus to the page: put it on Next
     if (wasInCard) nextBtn.focus({ preventScroll: true });
     if (correct && !opts.noAuto) autoTimer = setTimeout(next, q.autoDelay || 1300);

@@ -64,7 +64,7 @@ tool('constraint', {
       h('div', { class: 'spread' },
         h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Chord' }), chordLbl, restLbl),
         h('div', { class: 'stack', style: { gap: '0', justifyItems: 'end' } }, h('span', { class: 'eyebrow', text: 'Time left' }), timeLbl)),
-      h('div', { class: 'row' }, playBtn, rollBtn, keepBtn),
+      h('div', { class: 'row' }, keepBtn),
       fb.el, vampLbl, heardLbl);
 
     /* ---------- the mic ---------- */
@@ -73,6 +73,7 @@ tool('constraint', {
       onOn: () => { micOff = Mic.on('note', ev => { if (band) hear({ midi: ev.midi, t: ev.t - Mic.latencyMs() / 1000 }); }); },
       onOff: () => { if (micOff) micOff(); micOff = null; } });
     card.append(mic.el);
+    ctx.dock({ play: playBtn, extra: [rollBtn], tempo: { label: bpmLbl, nudge: d => setBpm(bpmOf() + d) }, mic, options: ctl });
 
     /* ---------- the roll ---------- */
     function show() {
@@ -210,10 +211,6 @@ tool('constraint', {
           selectEl('cr-vamp', 'Backing', [{ value: 'auto', text: 'Surprise me' }].concat(VAMPS.map(v => ({ value: v.id, text: v.name + ' · ' + v.where }))), st.vamp, setVamp),
           selectEl('cr-mins', 'Each rule lasts', MINS.map(m => ({ value: String(m), text: m ? m + ' minute' + (m === 1 ? '' : 's') : 'Until I roll again' })), String(st.mins), v => { st.mins = +v; left = st.mins * 60; started = band ? Date.now() : 0; persist(); paintTime(); }),
           selectEl('cr-who', 'Who plays', Object.entries(WHO).map(([k, [t]]) => ({ value: k, text: t })), st.who, v => { st.who = v; persist(); if (band) band.set({ parts: WHO[v][1] }); })),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn small', onclick: () => setBpm(bpmOf() - 4) }, '−4'),
-          h('div', { class: 'stack', style: { gap: '0', justifyItems: 'center' } }, h('span', { class: 'eyebrow', text: 'bpm' }), bpmLbl),
-          h('button', { class: 'btn small', onclick: () => setBpm(bpmOf() + 4) }, '+4')),
         h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Kinds of rule to roll' }), kinds),
         h('div', { class: 'row' },
           checkbox(st.auto, 'Roll a new rule when time is up', v => { st.auto = v; persist(); }),

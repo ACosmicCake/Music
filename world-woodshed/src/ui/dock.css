@@ -1,0 +1,70 @@
+/* The dock: a tool's controls at the bottom of the screen (src/ui/dock.js) */
+body { --floor: 68px; }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); }
+.dock[hidden] { display: none; }
+.dock.at-edge { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.dk-in { max-width: 760px; margin: 0 auto; display: grid; gap: 8px; padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+.dk-main { display: flex; align-items: center; gap: 6px; }
+.dk-main:empty, .dk-done[hidden] { display: none; }
+.dk-tempo { flex: none; display: flex; align-items: center; gap: 2px; }
+.dk-btn, .dock .micbtn { flex: none; display: grid; place-items: center; width: 46px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: 700 1.3rem var(--font-body); cursor: pointer; }
+.dk-btn:hover, .dk-btn:focus-visible, .dk-btn[aria-expanded="true"] { background: var(--sunk); }
+.dk-btn[hidden] { display: none; }
+.dk-btn svg, .dock .micbtn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.dk-btn .fill { fill: currentColor; }
+.dk-bpm { min-width: 50px; text-align: center; line-height: 1; }
+.dock .dk-bpm > :first-child { font: 700 1.35rem var(--font-mono); letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
+.dk-bpm:not(:has(.dk-unit)) { max-width: 56px; }
+.dock .dk-bpm:not(:has(.dk-unit)) > :first-child { font-size: 1.05rem; white-space: normal; }
+.dk-unit { display: block; font-size: 0.72rem; color: var(--muted); }
+.dock .dk-play, .dock .dk-extra { flex: 1 1 0; min-width: 0; min-height: 52px; justify-content: center; border-radius: 26px; padding-inline: 8px; font-size: 1.02rem; line-height: 1.1; text-align: center; }
+.dock .dk-play { white-space: nowrap; flex-grow: 1.35; }
+.dock .dk-extra { font-size: 0.92rem; }
+/* the mic, as an icon: gold while it listens, with its level underneath */
+.dock .micbtn { position: relative; }
+.dock .micbtn > span:not(.micmeter) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dock .micbtn[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: #fff; }
+.dock .micbtn .micmeter { position: absolute; left: 8px; right: 8px; bottom: 5px; width: auto; margin: 0; height: 3px; }
+.microw:not(:has(.micbtn)) .mic-note:empty { display: none; }
+/* a session's way on */
+.dk-done { display: flex; gap: 8px; }
+.dk-done .btn { min-height: 48px; justify-content: center; border-radius: 24px; min-width: 0; }
+.dk-done .dk-next { flex: 1 1 auto; line-height: 1.15; }
+/* a tool's options on a phone */
+.dk-opts { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--floor); z-index: 49; width: min(720px, calc(100% - 12px)); max-height: min(64vh, calc(100vh - var(--floor) - 60px)); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 26px rgb(0 0 0 / 0.2); }
+.dk-opts:focus { outline: none; }
+.dk-opts > .card { border: 0; box-shadow: none; background: none; }
+.dk-opts > .stack:not(.card) { padding: 16px; }
+.dk-x { position: sticky; float: right; top: 6px; margin: 6px 6px 0 0; z-index: 2; background: var(--surface); }
+/* what stands on the floor */
+main, html.compact main, html.compact body.in-tool main { padding-bottom: calc(var(--floor) + 28px); }
+.toast { bottom: calc(var(--floor) + 14px); }
+.sr-padbox.live, .sr-runbar.live, html.compact body.in-tool .sr-padbox.live, html.compact body.in-tool .sr-runbar.live { bottom: calc(var(--floor) + 4px); }
+body.playing .tabs, body.in-session .tabs { display: none; }
+body.stand-docked .dock { right: 348px; }
+/* a tool with everything (tempo, two buttons, mic, options) takes two rows on a phone */
+@media (max-width: 480px) {
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) { flex-wrap: wrap; row-gap: 8px; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-tempo { flex: 1 1 auto; justify-content: space-between; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-play { flex: 1 1 46%; order: 5; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-extra { flex: 1 1 40%; order: 6; }
+}
+@media (max-width: 300px) {
+  .dk-in { padding-inline: 6px; gap: 6px; }
+  .dk-main:has(.dk-tempo) { flex-wrap: wrap; gap: 5px; }
+  .dk-tempo { flex: 1 1 auto; justify-content: space-between; }
+  .dk-bpm { min-width: 40px; }
+  .dk-bpm:not(:has(.dk-unit)) { max-width: 44px; }
+  .dock .dk-play { flex: 1 1 46%; order: 5; min-height: 46px; }
+  .dock .dk-extra { flex: 1 1 40%; order: 6; min-height: 46px; }
+  .dk-btn, .dock .micbtn { width: 40px; height: 42px; }
+  .dk-done .btn { min-height: 44px; font-size: 0.92rem; }
+}
+/* a tap pad started from the dock stays in reach of the thumb */
+.pad-live:not(:empty) { position: sticky; bottom: calc(var(--floor) + 6px); z-index: 3; background: var(--surface); border-radius: 14px; }
+html.compact .pad-live .tappad { min-height: 0; height: 84px; }
+html.compact .pad-live .mic-note { display: none; }
+/* full screen covers the dock, so its run line keeps a Stop of its own */
+.sr-fsstop { display: none; }
+.sr-fs .sr-fsstop { display: inline-flex; }
+html.compact .tappad { font-size: 1.05rem; }

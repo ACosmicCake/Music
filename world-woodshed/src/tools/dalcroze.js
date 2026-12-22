@@ -61,7 +61,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const stats = h('div', { class: 'gym-stats small mono' });
   const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
   const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
-  const padHolder = h('div'), result = h('div', { class: 'stack' });
+  const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
   let ctl = {};
   const mkOpts = () => { const o = E.state.settings.dzHands || {}; return { every: HANDS_EVERY.includes(o.every) ? o.every : 4, ctl }; };
   const asked = h('span', { class: 'small muted', 'aria-live': 'polite' });
@@ -83,9 +83,10 @@ export function dalcrozeView(holder, ex, ctx, o) {
   card.append(h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: o.back }, '← All exercises'), h('span', { class: 'eyebrow', text: 'Dalcroze · level ' + ex.tier })),
     h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('gym', ex.id, ex.name)), h('p', { class: 'small', text: ex.desc }),
     label, tl.el, status, stats,
-    h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'), bpmLbl, h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'), handsBox),
+    handsBox,
     ex.rhythmCtl ? rhythmRow() : '',
-    h('div', { class: 'row' }, practiceBtn, testBtn, ctlBtns), padHolder, result, how);
+    ctlBtns || '', padHolder, result, how);
+  ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
   tl.draw(ex.make(run, mkOpts())(0), { two: twoOn(), hide: ex.hide });
 
   /* Walk and clap: how often a new rhythm comes (settings.dzHands.every, in bars; 0 keeps one), and while practising

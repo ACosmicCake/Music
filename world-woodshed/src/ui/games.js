@@ -2,7 +2,7 @@
    The scores are personal: kept in state.games (src/games.js) and synced to your other devices with the rest
    of your progress, never sent anywhere else. */
 import E from '../engine.js';
-import { h } from './core.js';
+import { h, hooks } from './core.js';
 
 export const GAMES = {
   tower: { title: 'The Tower', tool: 'tower' },
@@ -35,12 +35,13 @@ export function Leaderboard(id, { detail, mark } = {}) {
 
 /* The card after a run: the score, where it placed, and the buttons to go again */
 export function endCard({ title, score, rank, lines = [], again, extra }) {
+  startInDock({ dock: hooks.dock }, '▶ Play again', again);
   return h('div', { class: 'card game-end' + (rank === 1 ? ' best' : '') },
     h('span', { class: 'eyebrow', text: rank === 1 ? 'New high score!' : rank ? 'Number ' + rank + ' on your table' : 'Run over' }),
     h('h2', { text: title }),
     h('div', { class: 'game-big mono', text: score.toLocaleString() }),
     lines.map(l => h('p', { class: 'small', text: l })),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: again }, 'Play again'), extra || ''));
+    extra ? h('div', { class: 'row' }, extra) : '');
 }
 
 /* How a game is played, the same on every game's first screen: what you do, how it scores, when the run ends.
@@ -55,6 +56,11 @@ export function HowTo({ game, goal, steps = [], scoring = [], ends, note }) {
     note ? h('p', { class: 'small muted', text: note }) : '');
   return h('div', { class: 'game-how' }, goal ? h('p', { class: 'game-goal', text: goal }) : '', rules);
 }
+
+/* A game's first screen: its Start is in the dock (src/ui/dock.js), in view however long the rules are.
+   Returns '' to stand where the button was; play() then calls
+   ctx.dock({ live: true }): no controls, and the tabs away until the run ends (endCard, whose Play again is there too). */
+export function startInDock(ctx, label, go) { ctx.dock({ play: h('button', { class: 'btn primary', onclick: go }, label) }); return ''; }
 
 /* Your best on a Games tile */
 export const bestLine = id => { const b = E.gameScores(id)[0]; return b ? 'Best ' + b.s.toLocaleString() : 'new'; };

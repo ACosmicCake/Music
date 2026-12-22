@@ -189,6 +189,7 @@ tool('repertoire', {
     function stopLoop() { if (band) { band.stop(); if (stopTune) stopTune(); } band = null; ctx.setActive(false); }
     const dropNotes = () => { if (notesCleanup) { notesCleanup(); notesCleanup = null; } };
     function showList() {
+      ctx.dock(null);
       stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes();
       tuneCard.innerHTML = ''; listCard.innerHTML = '';
       const tile = t => {
@@ -219,7 +220,7 @@ tool('repertoire', {
        a Transcribe song (fromSong: an editor draft with the song's id). Saved tunes have the shape of D.TUNES
        entries, so openTune and the band treat them the same. */
     function editTune(src, fromSong) {
-      stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes();
+      stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes(); ctx.dock(null);
       listCard.innerHTML = ''; tuneCard.innerHTML = '';
       const saved = src && src.mine ? E.getTune(src.id) : null;
       const songOf = fromSong ? fromSong.song : saved ? saved.song : null;
@@ -403,17 +404,20 @@ tool('repertoire', {
         tally,
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
           ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'train' }); } }, '🎮 Play as a game: Lost in the Form') : null);
+      const setUp = h('div', { class: 'stack' }, h('h3', { text: 'Options' }),
+        h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; }, { min: 40, max: 300 }))), tempo),
+        band_);
+      const nowRow = h('div', { class: 'spread' }, nowLbl, where);
       const card = h('div', { class: 'card' },
         h('div', { class: 'spread' }, back, h('span', { class: 'eyebrow', text: g.name })),
         h('h2', { text: t.name }), t.note ? h('p', { class: 'small muted', text: t.note }) : null,
-        h('div', { class: 'row' }, playBtn, blindBtn, drillBtn),
+        h('div', { class: 'row' }, blindBtn, drillBtn),
         h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => editTune(t) }, t.mine ? 'Edit this tune' : 'Make your own version'),
           t.song && E.getSong(t.song) ? h('button', { class: 'btn small ghost', onclick: () => openTool('transcribe', { params: { song: t.song }, returnTab: 'library' }) }, 'Open the song in Transcribe') : null),
-        h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tempoLbl, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; }, { min: 40, max: 300 }))), tempo),
-        band_, shed, checkCard,
-        h('div', { class: 'spread' }, nowLbl, where), fb.el, legend, chartEl, melBox);
+        nowRow, chartEl, fb.el, legend, melBox, shed, checkCard, setUp);
       const notesHolder = h('div');
       tuneCard.append(card, notesHolder, drillHolder);
+      ctx.dock({ play: playBtn, options: setUp, focus: nowRow, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = +tempo.value + d; tempo.dispatchEvent(new Event('input')); tempo.dispatchEvent(new Event('change')); } } });
       if (!t.mine) notesCleanup = drawWhenLoaded(loadTuneNotes, notesHolder, () => { drawMelody(); if (!t.harmony) return; rnRows = chartNumerals(t.harmony); drawChart(); highlight(curBar); notesHolder.append(harmonyCard(t.harmony)); });
       else drawMelody();
       /* The melody under the changes, as a lead sheet (chord symbols over the staff) that follows the band, and
@@ -638,7 +642,7 @@ tool('technique', {
     function stopAll() { if (loop) loop.stop(); loop = null; clearInterval(countTimer); ctx.setActive(false); }
     const dropExtra = () => { if (ctx._cleanupExtra) { ctx._cleanupExtra(); ctx._cleanupExtra = null; } };
     function list() {
-      stopAll(); dropExtra(); holder.innerHTML = '';
+      stopAll(); dropExtra(); ctx.dock(null); holder.innerHTML = '';
       const tl = h('div', { class: 'tools' });
       D.EXERCISES.forEach(ex => {
         const t = E.state.tech[ex.id];
@@ -688,8 +692,6 @@ tool('technique', {
       const big = h('div', { class: 'big-number mono', text: t.bpm });
       const sub = { '16ths': 4, '8ths': 2, '8th triplets': 3, '16th triplets': 6, quarters: 1 }[ex.unit] || 2;
       const playBtn = h('button', { class: 'btn primary' }, '▶ Click');
-      const minus = h('button', { class: 'btn small', onclick: () => { E.setTechBpm(ex.id, t.bpm - 2); big.textContent = t.bpm; restart(); } }, '−2');
-      const plus = h('button', { class: 'btn small', onclick: () => { E.setTechBpm(ex.id, t.bpm + 2); big.textContent = t.bpm; restart(); } }, '+2');
       const cleanBtn = h('button', { class: 'btn brass' }, 'Clean ✓');
       const sloppyBtn = h('button', { class: 'btn' }, 'Not clean');
       const note = h('p', { class: 'small muted', text: 'Play 4 bars per attempt. Be honest: clean means even, relaxed and in time.' });
@@ -723,8 +725,9 @@ tool('technique', {
       function setVar(i) { vi = ((i % vars.length) + vars.length) % vars.length; const o = Object.assign({}, E.state.settings.techVar || {}); o[ex.id] = vi; E.setSetting('techVar', o); drawVar(); }
       const cueEl = VX.cue ? h('p', { class: 'small cue', text: '🎧 ' + VX.cue }) : '';
       const burstBtn = h('button', { class: 'btn small', title: VX.burst || 'One bar at +20% tempo, then back to normal' }, '⚡ Burst');
-      card.append(best, progress, h('div', { class: 'spread' }, h('div', { class: 'row' }, minus, big, plus, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; })), playBtn), varBox, cueEl, h('div', { class: 'row' }, cleanBtn, sloppyBtn, burstBtn), mic.el, meterBox, note,
+      card.append(best, progress, varBox, cueEl, h('div', { class: 'row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note,
         VX.burst ? h('p', { class: 'small muted', text: 'Burst: ' + VX.burst }) : '');
+      ctx.dock({ play: playBtn, focus: varBox, tempo: { label: big, step: 2, nudge: d => { E.setTechBpm(ex.id, t.bpm + d); big.textContent = t.bpm; restart(); } }, mic });
       drawVar();
       let burstNext = false, burstOn = false; // a burst starts on the next downbeat and lasts one bar
       function start(at) {

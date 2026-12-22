@@ -121,6 +121,7 @@ tool('drill', {
     /* The drills listed by style (the regions, your ranked styles first) or by musician (PLAYERS, your favourites
        first, each with their drills, tunes and records) or only your favourites. The choice is kept in settings.drillsBy. */
     function list(filter = 'all', scrollTo) {
+      ctx.dock(null);
       stopAll(); holder.innerHTML = ''; relist = null;
       const by = ['musician', 'favourites'].includes(E.state.settings.drillsBy) ? E.state.settings.drillsBy : 'style';
       relist = by === 'favourites' ? () => list(filter) : null;
@@ -243,9 +244,7 @@ tool('drill', {
         h('ol', { class: 'list steps' }, d.steps.map(x => h('li', { text: x }))),
         SoloTips(d.solo, 'How to solo or make up your own') || '',
         varBox,
-        h('div', { class: 'spread' }, h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setTempo(bpm - 4) }, '−4'), h('div', { class: 'stack', style: { gap: '0', justifyItems: 'center' } }, h('span', { class: 'eyebrow', text: unit }), bpmLbl), h('button', { class: 'btn small', onclick: () => setTempo(bpm + 4) }, '+4')),
-          h('div', { class: 'stack', style: { gap: '2px', justifyItems: 'end' } }, playBtn, roundLbl)),
-        h('p', { class: 'small muted', text: 'Backing: ' + backingName + ' · goal ' + d.tempo[1] + ' ' + unit }),
+        h('div', { class: 'spread' }, h('p', { class: 'small muted', text: 'Backing: ' + backingName + ' · goal ' + d.tempo[1] + ' ' + unit }), roundLbl),
         back.bars ? chordLbl : '', grid ? grid.el : '',
         h('div', { class: 'row' },
           h('button', { class: 'btn brass', onclick: () => { sig.clean++; report(); const best = Object.assign({}, E.state.settings.drillBest || {}); best[d.id] = Math.max(best[d.id] || 0, bpm); E.setSetting('drillBest', best); setTempo(Math.min(d.tempo[1] + 20, bpm + 4)); setVar(vi + 1); toast('Clean. Up to ' + bpm); } }, 'Clean ✓ +4'),
@@ -261,6 +260,7 @@ tool('drill', {
         return h('div', { class: 'callout' }, h('p', { class: 'small', text: 'This drill is written for ' + t.name + ' tuning (' + t.midi.map(m => D.NOTE_NAMES[m % 12]).join(' ') + ', low to high); the app is set to ' + cur + ', so the fretboard and tab would show other frets.' }),
           h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => { E.setGuitar({ tuning: t.id }); toast('The whole app now uses ' + t.name + '. Settings → Your guitar changes it back.'); open(d); } }, 'Use ' + t.name), h('button', { class: 'btn small ghost', onclick: () => openTool('tuner', { returnTab: 'train' }) }, 'Reference tones')));
       }
+      ctx.dock({ play: playBtn, tempo: { label: bpmLbl, unit, nudge: x => setTempo(bpm + x) }, mic, focus: varBox });
       drawVar();
       playBtn.onclick = () => { if (back.loop) { back.stop(); playBtn.textContent = '▶ Play'; ctx.setActive(false); } else { meter.reset(); back.start(); playBtn.textContent = '■ Stop'; ctx.setActive(true); } };
     }

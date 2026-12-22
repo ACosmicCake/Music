@@ -183,12 +183,11 @@ function warmUp(body, ctx) {
     const roundLbl = h('span', { class: 'small muted mono' });
     const rampLbl = h('p', { class: 'small mono warm-ramp', hidden: true });
     card.append(
-      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'), h('div', { class: 'stack', style: { gap: '0', justifyItems: 'center' } }, h('span', { class: 'eyebrow', text: 'bpm' }), bpmLbl), h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'))),
+      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now), roundLbl),
       rampLbl, fb.el, info, timeLbl,
-      h('div', { class: 'row' }, playBtn,
+      h('div', { class: 'row' },
         h('button', { class: 'btn brass', onclick: () => { saveBest(); setBpm(bpm + 4); sig.clean++; report(); toast('Clean. Up to ' + bpm + ' bpm'); } }, 'Clean ✓ +4'),
-        h('button', { class: 'btn', onclick: () => { setBpm(bpm - 6); sig.notClean++; report(); toast('Back to ' + bpm + ' bpm. Rebuild it clean.'); } }, 'Not clean'), roundLbl));
+        h('button', { class: 'btn', onclick: () => { setBpm(bpm - 6); sig.notClean++; report(); toast('Back to ' + bpm + ' bpm. Rebuild it clean.'); } }, 'Not clean')));
 
     // Listening: each note you play is checked against the note due at that moment, and its timing
     const steps = [];            // recent scheduled steps: { t, i }
@@ -214,6 +213,7 @@ function warmUp(body, ctx) {
       },
       onOff: () => { listenBox.hidden = true; meter.stop(); if (micNoteOff) micNoteOff(); micNoteOff = null; } });
     card.append(mic.el, listenBox);
+    ctx.dock({ play: playBtn, tempo: { label: bpmLbl, nudge: d => setBpm(bpm + d) }, mic, options: ctl, focus: fb.el });
 
     function persist() { E.setSetting('warm', { scale: st.scale, tonic: st.tonic, pattern: st.pattern, sub: st.sub, guide: st.guide, climb: st.climb, autoPos: st.autoPos, posEvery: st.posEvery, ramp: st.ramp, rampStep: st.rampStep, rampMin: st.rampMin }); follow(); }
     // in a planned session block, the block (its title, rating and what is graded) follows the scale you pick

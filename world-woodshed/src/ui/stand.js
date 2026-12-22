@@ -8,6 +8,7 @@ import { h, ui, openTool, TOOLS, hooks, gearIcon } from './core.js';
 import { Click, Drone, ClickCard, DroneCard, onKeep, stopKeep, keepLabel } from './keep.js';
 import { NameItPane, hasSong } from './nameit.js';
 import { Take } from './recorder.js';
+import { floor as dockFloor, closeOptions } from './dock.js';
 import { settingsPage } from '../pages.js';
 import './stand.css';
 
@@ -51,16 +52,16 @@ function setPart(id, opts) {
   if (pane.start) pane.start();
   paintButtons();
 }
-/* above the tab bar, or Transcribe's deck */
+/* above the tab bar and the dock, or Transcribe's deck */
 function floor() {
-  const shown = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
-  const deck = document.querySelector('.tr-deck'), tabs = document.querySelector('.tabs');
-  const el = shown(deck) ? deck : shown(tabs) && !fullView() ? tabs : null;
-  return el ? Math.max(0, Math.round(window.innerHeight - el.getBoundingClientRect().top)) : 0;
+  const deck = document.querySelector('.tr-deck');
+  if (deck && deck.getClientRects().length) return Math.max(0, Math.round(window.innerHeight - deck.getBoundingClientRect().top));
+  return fullView() ? 0 : dockFloor();
 }
 function place() {
   const side = !!panel && docked();
   document.body.classList.toggle('stand-docked', side);
+  document.body.classList.toggle('stand-open', !!panel);
   const y = floor();
   if (panel) {
     panel.classList.toggle('side', side);
@@ -74,6 +75,7 @@ function place() {
 export const standOpen = id => !!panel && (!id || part === id);
 export function openStand(id, opts) {
   id = id || last;
+  closeOptions();
   if (!panel) {
     from = document.activeElement;
     body = h('div', { class: 'st-body' });
@@ -139,6 +141,7 @@ export function bootStand() {
   npBar = h('div', { class: 'np-bar', role: 'status', hidden: true });
   document.body.append(npBar);
   onKeep(paintBar); Take.watch(paintBar);
+  hooks.closeStand = closeIfOver;
   // a new screen: tools that listen to you or play things to recognise need the room quiet, and a session's end is quiet too
   hooks.onScreen.push((id, same) => {
     if (id === 'session-end' || (id && TOOLS[id] && TOOLS[id].quiet)) stopKeep();

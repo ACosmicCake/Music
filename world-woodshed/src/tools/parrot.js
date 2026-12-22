@@ -7,7 +7,7 @@ import E from '../engine.js';
 import { h, s, tool, hooks } from '../ui/core.js';
 import { TapPad, tapTime } from './rhythm.js';
 import { matchShifted, delayTracker, parrotCell, phraseNotes, echoPassed, echoPoints } from '../games.js';
-import { Leaderboard, endCard, HowTo } from '../ui/games.js';
+import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
 const BPMS = [60, 75, 90, 105];
@@ -72,11 +72,12 @@ tool('parrot', {
           scoring: ['A phrase passes when every note is in time and you add at most one extra tap.', '10 to 20 points a note, the most for one right on time, times the phrase\'s length in beats.'],
           ends: 'after three slips (🪶). A missed phrase comes again.' }),
         h('div', { class: 'chips' }, h('span', { class: 'small muted', text: 'Tempo' }), BPMS.map(chip)),
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => play() }, '▶ Start'))),
+        startInDock(ctx, '▶ Start', () => play())),
       Leaderboard('parrot', { mark, detail }));
     }
 
     function play() {
+      ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
       const bpm = bpmNow(), bd = 60 / bpm, lat = (E.state.settings.latencyMs || 0) / 1000, win = Math.max(0.05, Math.min(0.09, bd / 4 * 0.45));

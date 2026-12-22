@@ -27,8 +27,8 @@ tool('intervals', {
       });
     }
     const gameBtn = TOOLS.tower && !ctx.block ? h('button', { class: 'btn small ghost', onclick: () => openTool('tower', { returnTab: 'train' }) }, '🎮 Play as a game') : '';
-    body.append(h('div', { class: 'row' }, anchorsBtn, gameBtn), editor);
-    return Quiz(body, ctx, () => {
+    const quizBox = h('div'); body.append(quizBox, h('div', { class: 'row' }, anchorsBtn, gameBtn), editor);
+    return Quiz(quizBox, ctx, () => {
       const item = pickFor('intervals', ctx);
       const [ivId, dir] = item.id.split(':');
       const iv = D.INTERVALS.find(i => i.id === ivId);
@@ -103,8 +103,9 @@ tool('degrees', {
   quiet: true, tab: 'ear', skill: 'degrees', title: 'Scale degrees', eyebrow: 'Ear · functional hearing',
   desc: 'A cadence sets the key, then one note sounds. Name its degree. This is the core skill for playing by ear.',
   render(body, ctx) {
+    const quizBox = h('div'); body.append(quizBox);
     if (TOOLS.lighthouse && !ctx.block) body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('lighthouse', { returnTab: 'train' }) }, '🎮 Play as a game: Lighthouse Keeper')));
-    return Quiz(body, ctx, () => {
+    return Quiz(quizBox, ctx, () => {
       const item = pickFor('degrees', ctx);
       const dg = D.DEGREES.find(d => d.id === item.id);
       const t = rand(55, 63);

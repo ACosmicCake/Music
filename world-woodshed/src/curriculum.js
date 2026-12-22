@@ -108,29 +108,39 @@ const overdue = (it, now = Date.now()) => (it.last ? (now - it.last) / DAY / it.
 const GRADES = { again: 0, hard: 1, good: 2, easy: 3 };
 export const GRADE_LABEL = { again: 'Lost it', hard: 'Hard', good: 'Good', easy: 'Easy' };
 
+/* The stability (days until it is due) a grade gives: g 0 to 3; it is null for something new */
+function nextStability(it, g, now, kind) {
+  let st;
+  if (!it) st = [0.3, 0.5, 1, 3][g];
+  else {
+    const days = (now - it.last) / DAY;
+    if (g === 0) st = Math.max(0.5, it.s * 0.3);
+    else if (days < 2 / 24) st = it.s * 1.05;              // massed: barely helps long-term
+    else if (days < 0.5) st = it.s * (g >= 2 ? 1.15 : 1);  // same day: the real spaced review is tomorrow
+    // spacing: reviewing near or after the due point grows stability most
+    else st = it.s * (1 + Math.max(0.25, Math.min(1.5, days / it.s)) * [0, 0.2, 1.5, 2.5][g]);
+  }
+  return Math.min(st, MOTOR.has(kind) ? 90 : 365);
+}
+/* When it would come back after each grade, in whole days (0: later today), without changing anything */
+export function previewDays(id, now = Date.now()) {
+  const it = cur().items[id] || null, kind = (byId(id) || {}).kind;
+  return Object.fromEntries(Object.entries(GRADES).map(([k, g]) => { const d = nextStability(it, g, now, kind); return [k, d < 0.75 ? 0 : Math.round(d)]; }));
+}
 /* Update an item after practising it. grade: again | hard | good | easy */
 export function review(id, grade, info = {}) {
   const c = cur(), now = Date.now(), g = GRADES[grade] ?? 2;
   let it = c.items[id];
-  const isNew = !it;
+  const isNew = !it, kindOf = (byId(id) || {}).kind;
   if (!it) {
-    it = c.items[id] = { s: [0.3, 0.5, 1, 3][g], last: now, n: 1, lapses: 0, intro: now, g };
-    const kind = (byId(id) || {}).kind;
+    it = c.items[id] = { s: nextStability(null, g, now, kindOf), last: now, n: 1, lapses: 0, intro: now, g };
     // a Library piece or a starred favourite is your own choice, so it doesn't use up the day's budget of new material
-    today().fresh.push({ id, t: now, motor: MOTOR.has(kind) && kind !== 'piece' && !isFavItem(id) });
+    today().fresh.push({ id, t: now, motor: MOTOR.has(kindOf) && kindOf !== 'piece' && !isFavItem(id) });
   } else {
-    const elapsedDays = (now - it.last) / DAY;
-    if (g === 0) { it.s = Math.max(0.5, it.s * 0.3); it.lapses++; }
-    else if (elapsedDays < 2 / 24) it.s *= 1.05;              // massed: barely helps long-term
-    else if (elapsedDays < 0.5) it.s *= g >= 2 ? 1.15 : 1;    // same day: the real spaced review is tomorrow
-    else {
-      // spacing: reviewing near or after the due point grows stability most
-      const f = Math.max(0.25, Math.min(1.5, elapsedDays / it.s));
-      it.s = it.s * (1 + f * [0, 0.2, 1.5, 2.5][g]);
-    }
+    it.s = nextStability(it, g, now, kindOf);
+    if (g === 0) it.lapses++;
     it.last = now; it.n++; it.g = g;
   }
-  it.s = Math.min(it.s, MOTOR.has((byId(id) || {}).kind) ? 90 : 365);
   if (info.bpm) it.bpm = info.bpm;
   if (info.key !== undefined) { it.keys = it.keys || {}; it.keys[info.key] = now; }
   if (info.pattern) it.pattern = info.pattern;
@@ -628,4 +638,4 @@ export function dueAt(t = Date.now()) {
     .sort((a, b) => b.overdue - a.overdue);
 }
 
-export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, gradeFromScore, choose, context, planSession, warmDetails, arpDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };
+export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, context, planSession, warmDetails, arpDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };
