@@ -122,19 +122,31 @@ export const ui = { tab: 'today', cleanup: null, runner: null, plan: null, secti
    through ROUTES. */
 export const ROUTES = {}; // first part of the address → fn(rest, hash): draws that screen, or returns false
 const navStack = [];
-let navIdx = (history.state && typeof history.state.ww === 'number') ? history.state.ww : 0, restoring = false;
+let navIdx = (history.state && typeof history.state.ww === 'number') ? history.state.ww : 0, restoring = false, replacing = false;
+// the app draws its pages itself, so it also puts the scroll back itself (popstate below)
+try { history.scrollRestoration = 'manual'; } catch (e) { /* old browser */ }
 const tabPage = hash => /^#[a-z]+(\/[a-z]+)?$/.test(hash) && TABS.some(t => '#' + t[0] === hash.split('/')[0]);
 export function remember(hash, restore) {
   const cur = navStack[navIdx], st = history.state;
   const fresh = !(st && typeof st.ww === 'number'); // an entry the browser made itself: a typed or followed link
   const same = !!cur && (cur.hash === hash || (tabPage(cur.hash) && tabPage(hash)));
-  let push = false;
-  if (!restoring && navStack.length) {
-    if (fresh) { navIdx++; navStack.length = navIdx; }
-    else if (!same) { navIdx++; navStack.length = navIdx; push = true; }
+  let push = false, prev = st && st.prev; // prev: the address of the screen before this one, kept across a reload
+  if (!restoring && !replacing && navStack.length) {
+    if (fresh || !same) { if (cur) { cur.y = window.scrollY; prev = cur.hash; } navIdx++; navStack.length = navIdx; push = !fresh; }
   }
   navStack[navIdx] = { hash, restore };
-  try { history[push ? 'pushState' : 'replaceState']({ ww: navIdx, hash }, '', hash); } catch (e) { /* ignore */ }
+  try { history[push ? 'pushState' : 'replaceState']({ ww: navIdx, hash, prev }, '', hash); } catch (e) { /* ignore */ }
+}
+/* The same, but the new screen takes the place of the one on show (its key changed, a draft became a tune) */
+function replaceScreen(draw) { const was = replacing; replacing = true; try { draw(); } finally { replacing = was; } }
+/* A way up, such as ← Library or ← All drills: one step back when that is the screen we came from, otherwise it takes
+   this screen's place, so Back never returns to the page just left. isUp(hash) says whether a screen is that one. */
+export function up(isUp, draw) {
+  const prev = history.state && history.state.prev;
+  if (navIdx > 0 && prev && isUp(prev)) history.back(); else replaceScreen(draw);
+}
+export function upTab(tab, section) {
+  up(p => p === '#' + tab || (section ? p === '#' + tab + '/' + section : p.startsWith('#' + tab + '/') && tabPage(p)), () => go(tab, section));
 }
 export const canGoBack = () => navIdx > 0;
 /* the in-app ← Back: one screen back, or to fallback when this is the first screen of the visit */
@@ -149,16 +161,32 @@ export function openRoute(hash) {
   if (TABS.some(t => t[0] === head) || TAB_ALIASES[head]) { go(head, rest[0] || undefined); return true; }
   return false;
 }
-ROUTES.tool = ([id]) => { if (!TOOLS[id]) return false; openTool(id, { returnTab: TOOLS[id].tab }); };
+ROUTES.tool = ([id, ...rest]) => { if (!TOOLS[id]) return false; openTool(id, { returnTab: TOOLS[id].tab, params: itemParams(TOOLS[id], rest) }); };
+ROUTES.routine = () => { go('routine'); };
+/* A tool that opens one thing at a time (a tune, a drill, a scale) names the params that say which in def.item, and
+   that thing has its own address: #tool/repertoire/<tune>. */
+function itemParams(t, parts) {
+  const p = {};
+  (t.item || []).forEach((k, i) => { if (parts[i]) p[k] = k === 'tonic' ? +parts[i] : parts[i]; });
+  return p;
+}
+function toolHash(t, p) {
+  const parts = [];
+  for (const k of t.item || []) { if (!p || p[k] === undefined || p[k] === null || p[k] === '') break; parts.push(encodeURIComponent(p[k])); }
+  return ['#tool/' + t.id, ...parts].join('/');
+}
 window.addEventListener('popstate', e => {
   const st = e.state;
   if (!st || typeof st.ww !== 'number') return; // a typed link: the hashchange listener in main.js opens it
+  if (navStack[navIdx]) navStack[navIdx].y = window.scrollY;
   navIdx = st.ww;
   restoring = true;
   try {
     const entry = navStack[navIdx];
     if (entry && entry.hash === st.hash) entry.restore();
     else if (!openRoute(st.hash || location.hash)) go('today');
+    // back to where you were on a long list, once it has its height
+    if (entry && entry.y) { const y = entry.y, at = navStack[navIdx]; nextFrame(() => { if (navStack[navIdx] === at) window.scrollTo(0, y); }); }
   } finally { restoring = false; }
 });
 
@@ -215,8 +243,8 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || !ui.runner) return;
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (document.querySelector('[role="dialog"]')) return;
-  const back = view.querySelector('.rh-back');
-  if (back) back.click(); else go(ui.tab || 'today');
+  const bk = view.querySelector('.rh-back');
+  if (bk) bk.click(); else back();
 });
 export function go(tab, section) {
   if (TAB_ALIASES[tab]) { section = TAB_ALIASES[tab][1]; tab = TAB_ALIASES[tab][0]; }
@@ -279,7 +307,10 @@ export function openTool(id, opts = {}) {
   teardown();
   const t = TOOLS[id];
   ui.runner = { id, opts };
-  remember('#tool/' + id, () => openTool(id, opts));
+  // a session's block keeps the tool's own address: which thing it opens belongs to the plan
+  const planned = !!(opts.block || opts.session);
+  const hashOf = p => (planned ? '#tool/' + id : toolHash(t, p));
+  remember(hashOf(opts.params), () => openTool(id, opts));
   renderTabs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
@@ -348,6 +379,19 @@ export function openTool(id, opts = {}) {
       completeIfDone(); renderBlockBar();
     },
     setActive(v) { active = v; },
+    /* The tool shows one thing (p, the params in def.item): give it its address, before drawing it. replace: it takes
+       the place of what was on show (another key of the same scale). */
+    showItem(p, replace) {
+      const hash = hashOf(p);
+      if (planned || (navStack[navIdx] || {}).hash === hash) return;
+      const set = () => remember(hash, () => openTool(id, Object.assign({}, opts, { params: p })));
+      if (replace) replaceScreen(set); else { set(); window.scrollTo(0, 0); }
+    },
+    // the tool's own ← All tunes, ← All drills: back to its list
+    toList(draw) {
+      if (planned) { draw(); return; }
+      up(p => p === '#tool/' + id, () => { ctx.showItem(null); draw(); window.scrollTo(0, 0); });
+    },
     get blockDone() { return !!(block && block.done); }
   };
   const timer = setInterval(() => {

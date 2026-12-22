@@ -1,7 +1,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, ROUTES } from '../ui/core.js';
+import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, upTab, ROUTES } from '../ui/core.js';
 import { parseChord, prettySym, degreeLabel, spell, keyPrefersFlats } from '../theory.js';
 import { RhythmGrid, playRhythmStep, stepDurFn } from './rhythm.js';
 import { CircleWidget } from './practice.js';
@@ -107,7 +107,7 @@ function drawStylePage(r) {
   const sec = (id, title, ...kids) => { const el = h('section', { class: 'card', id: 'st-' + id }, h('h2', { text: title }), ...kids); sections.push([id, title, el]); return el; };
 
   const hero = h('div', { class: 'hero style-hero area-' + slug(r.area) },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => go('learn', 'styles') }, '← All styles'), h('span', { class: 'eyebrow', text: r.area })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('learn', 'styles') }, '← All styles'), h('span', { class: 'eyebrow', text: r.area })),
     h('h1', { text: r.name }),
     h('p', { class: 'muted', text: r.places + (r.era ? ' · ' + r.era : '') }),
     h('p', { class: 'lede', text: r.summary }),
@@ -257,7 +257,7 @@ function theoryIndex() {
 export function lessonPage(l) {
   teardown(); ui.runner = { id: 'lesson', opts: {} }; ui.tab = 'learn'; remember('#lesson/' + l.id, () => lessonPage(l)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
-  view.append(h('div', { class: 'runner-head' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => go('learn', 'theory') }, '← Course'), h('span', { class: 'eyebrow', text: l.level + ' · ' + l.minutes + ' min' }))));
+  view.append(h('div', { class: 'runner-head' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('learn', 'theory') }, '← Course'), h('span', { class: 'eyebrow', text: l.level + ' · ' + l.minutes + ' min' }))));
   const body = h('div', { class: 'section' }); view.append(body);
   const cleanup = renderLesson(body, l, { onNav: lessonPage });
   ui.cleanup = cleanup;
@@ -457,7 +457,7 @@ function drawTechniquePage(t, back) {
   const sections = [];
   const sec = (id, title, ...kids) => { const el = h('section', { class: 'card', id: 'st-' + id }, h('h2', { text: title }), ...kids); sections.push([id, title, el]); return el; };
   view.append(h('div', { class: 'hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => goBack(() => (back ? back() : go('learn', 'techniques'))) }, '← Back'), h('span', { class: 'eyebrow', text: t.family })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => goBack(() => (back ? back() : go('learn', 'techniques'))) }, '← Back'), h('span', { class: 'eyebrow', text: t.family })),
     h('h1', { text: t.name }), h('p', { class: 'lede', text: t.summary }),
     h('div', { class: 'row' },
       ex ? h('button', { class: 'btn brass small', onclick: () => openTool('technique', { params: { exercise: ex.id }, returnTab: 'learn' }) }, '▶ Practise on the tempo ladder') : null,

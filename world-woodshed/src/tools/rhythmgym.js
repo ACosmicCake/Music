@@ -87,7 +87,7 @@ function gameBtn(ex, ctx) {
 }
 
 tool('gym', {
-  tab: 'rhythm', skill: 'tuplets', title: 'Rhythm gym', eyebrow: 'Rhythm · tuplets, polyrhythms, 16ths',
+  item: ['ex'], tab: 'rhythm', skill: 'tuplets', title: 'Rhythm gym', eyebrow: 'Rhythm · tuplets, polyrhythms, 16ths',
   desc: 'Tuplets from triplets to septuplets, polyrhythms, every spot in the 16th grid, displaced clicks, echo and Dalcroze exercises that change under you. Guided bars alternate with silent ones, all over a felt 16th pulse.',
   render(body, ctx) {
     const holder = h('div', { class: 'section' }); body.append(holder);
@@ -105,8 +105,9 @@ tool('gym', {
       });
     }
     function open(ex) {
+      ctx.showItem({ ex: ex.id });
       stop(); holder.innerHTML = '';
-      if (ex.dz) return dalcrozeView(holder, ex, ctx, { back: list, setStop: fn => { stopFn = fn; }, TwoPads });
+      if (ex.dz) return dalcrozeView(holder, ex, ctx, { back: () => ctx.toList(list), setStop: fn => { stopFn = fn; }, TwoPads });
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
       const card = h('div', { class: 'card' }); holder.append(card);
@@ -135,7 +136,7 @@ tool('gym', {
         if (running) go(running);
       } }), 'Two hands: left taps the beat, right your part') : '';
       const f16 = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: feel16On() ? true : null, onchange: e => E.setSetting('feel16', e.target.checked) }), 'Feel the 16ths (soft pulse)');
-      card.append(h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: list }, '← All exercises'), h('span', { class: 'eyebrow', text: CATS[ex.cat] + ' · level ' + ex.tier })),
+      card.append(h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => ctx.toList(list) }, '← All exercises'), h('span', { class: 'eyebrow', text: CATS[ex.cat] + ' · level ' + ex.tier })),
         h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('gym', ex.id, ex.name)), h('p', { class: 'small', text: ex.desc }),
         builder, label, tl.el, status, stats,
         h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setBpm(bpm - 4) }, '−4'), bpmLbl, h('button', { class: 'btn small', onclick: () => setBpm(bpm + 4) }, '+4'), f16, handsBox),

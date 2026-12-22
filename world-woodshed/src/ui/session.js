@@ -1,7 +1,7 @@
 /* World Woodshed — practice session runner: timer, session bar, time-up chime, finish screen */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS, remember } from './core.js';
+import { h, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS, remember, ROUTES } from './core.js';
 import { paramsFor, blockTitle, describe, fmtClock, fmtMin, totalOf, blockDef } from '../routines.js';
 import Cur from '../curriculum.js';
 import D from '../data.js';
@@ -288,13 +288,15 @@ function render() {
 }
 
 /* ---------- finish ---------- */
+ROUTES.finish = () => finishScreen();
 export function finishScreen() {
-  const s = E.session(); if (!s) { go('routine'); return; }
-  teardown(); ui.runner = { id: 'session-end', opts: {} }; ui.tab = 'today'; remember('#routine', () => go('routine')); renderTabs();
+  const s = E.session(); if (!s) { go('today'); return; }
+  teardown(); ui.runner = { id: 'session-end', opts: {} }; ui.tab = 'today'; remember('#finish', finishScreen); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   const sec = s.blocks.reduce((a, b) => a + (b.elapsed || 0), 0) / 1000;
   const done = s.blocks.filter(b => b.done).length;
   const early = s.blocks.some(b => !b.done && !b.skipped);
+  const nothing = !done && sec < 60; // every block skipped, or closed at once
   const note = h('textarea', { rows: 4, id: 'journal-note', placeholder: 'What went well? What to fix next time? Tempos reached, songs learned…' });
   // leaving this screen any other way than Back to the session saves the session as it is, with the note typed,
   // rather than leaving it half open until it times out hours later
@@ -304,8 +306,8 @@ export function finishScreen() {
   render();
   view.append(
     h('div', { class: 'hero done-hero' },
-      h('span', { class: 'eyebrow', text: early ? 'Finished early' : 'Session complete' }),
-      h('h1', { text: 'Nice work.' }),
+      h('span', { class: 'eyebrow', text: nothing ? 'Session closed' : early ? 'Finished early' : 'Session complete' }),
+      h('h1', { text: nothing ? 'Nothing played this time.' : 'Nice work.' }),
       h('div', { class: 'stats' },
         h('div', { class: 'stat' }, h('b', { class: 'mono', text: fmtMin(sec / 60) }), h('span', { text: 'practised' })),
         h('div', { class: 'stat' }, h('b', { class: 'mono', text: done + '/' + s.blocks.length }), h('span', { text: 'blocks done' })),
@@ -317,7 +319,7 @@ export function finishScreen() {
         h('span', { class: 'dot' }), h('span', { text: blockTitle(b) }),
         h('span', { class: 'mono small muted', text: b.done ? fmtClock(b.elapsed / 1000) : b.skipped ? 'skipped' : (b.elapsed || 0) >= 1000 ? fmtClock(b.elapsed / 1000) + ' of ' + fmtClock(b.minutes * 60) : 'not done' }))))),
     h('div', { class: 'card' },
-      h('label', { class: 'stack', for: 'journal-note' }, h('h3', { text: 'Practice journal' }), h('span', { class: 'small muted', text: 'A line or two for future you. It shows on the Today page.' })), note,
+      h('label', { class: 'stack', for: 'journal-note' }, h('h3', { text: 'Practice journal' }), h('span', { class: 'small muted', text: 'A line or two for future you. It shows on your Progress page.' })), note,
       h('div', { class: 'row' },
         h('button', { class: 'btn brass', onclick: () => { save(); toast('Session saved'); go('today'); } }, 'Save & finish'),
         h('button', { class: 'btn ghost', onclick: () => { saved = true; const st = E.session(); const i = st.blocks.findIndex(b => !b.done); jump(i >= 0 ? i : 0); } }, 'Back to the session'))));
@@ -336,8 +338,8 @@ export function bootSession() {
   const s = E.state.session;
   if (s) {
     const idle = Date.now() - (s.lastTick || s.started || 0);
-    // the app was closed on the finish screen: save it now
-    if (s.idx >= s.blocks.length || idle > (s.parked ? PARK_DAYS * 86400000 : IDLE_END)) discardSession();
+    // the app was closed on the finish screen: save it now (a reload of that screen shows it again)
+    if ((s.idx >= s.blocks.length && location.hash !== '#finish') || idle > (s.parked ? PARK_DAYS * 86400000 : IDLE_END)) discardSession();
     else if (idle > IDLE_PAUSE && !s.paused) { s.paused = true; s.autoAt = null; E.sessionChanged(); }
   }
   if (E.session()) ensureTicker();
