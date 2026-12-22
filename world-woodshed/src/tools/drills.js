@@ -103,7 +103,7 @@ function names(d, v) {
 }
 
 tool('drill', {
-  tab: 'train', skill: null, title: 'Style drills', eyebrow: 'Play · exercises from each tradition',
+  item: ['drill'], tab: 'train', skill: null, title: 'Style drills', eyebrow: 'Play · exercises from each tradition',
   desc: 'Concrete exercises for every style, with a backing loop, notation, variations that change as you go, and a tempo that climbs when you play clean.',
   render(body, ctx) {
     const holder = h('div', { class: 'section' }); body.append(holder);
@@ -172,6 +172,7 @@ tool('drill', {
       if (scrollTo) { const el = document.getElementById('pl-' + scrollTo); if (el) el.scrollIntoView({ block: 'start' }); }
     }
     function open(d) {
+      ctx.showItem({ drill: d.id });
       stopAll(); holder.innerHTML = '';
       const vars = d.variations || [];
       const saved = E.state.settings.drillBpm || {};
@@ -235,7 +236,7 @@ tool('drill', {
       const backingName = b.rhythm ? (back.rhythm ? back.rhythm.name : b.rhythm) : b.groove ? D.GROOVES[b.groove].name + (b.bars ? ': ' + b.bars.map(prettySym).join(' · ') : '') : 'Click';
       const unit = back.rhythm && back.rhythm.unit ? back.rhythm.unit + '/min' : 'bpm';
       card.append(
-        h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => list() }, '← All drills'), h('div', { class: 'row' }, h('span', { class: 'eyebrow', text: regionName(d.style) + ' · ' + FOCUS[d.focus] + ' · level ' + d.level }), starBtn(d))),
+        h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => ctx.toList(() => list()) }, '← All drills'), h('div', { class: 'row' }, h('span', { class: 'eyebrow', text: regionName(d.style) + ' · ' + FOCUS[d.focus] + ' · level ' + d.level }), starBtn(d))),
         h('h2', { text: d.name }), h('p', { class: 'lede', text: d.goal }),
         h('p', { class: 'small muted', text: d.why }),
         tuningNote(d),

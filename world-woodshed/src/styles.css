@@ -1253,3 +1253,11 @@ html.compact .rel-tile { padding: 7px 9px; }
 .my-routine .mr-min { white-space: nowrap; }
 .my-routine .mr-what > summary { cursor: pointer; color: var(--muted); }
 .my-routine .mr-what[open] > summary { margin-bottom: 8px; }
+/* the narrowest phones: a one-word title such as Intervals stays on one line beside its star and ⓘ */
+@media (max-width: 280px) {
+  html.compact .runner-head { column-gap: 5px; }
+  html.compact .runner-head .rh-title { font-size: 0.94rem; }
+  html.compact .runner-head .rh-info, html.compact .runner-head .rh-back { padding: 4px 6px; min-width: 38px; }
+  html.compact .rh-titlerow { gap: 2px; }
+  html.compact .rh-titlerow > .fav-star { min-width: 34px; padding-left: 4px; padding-right: 4px; }
+}

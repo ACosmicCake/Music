@@ -7,7 +7,7 @@
 import './library.css';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
-import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, ROUTES } from './core.js';
+import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES } from './core.js';
 import Cur from '../curriculum.js';
 import E from '../engine.js';
 import { shareBlob, openBlob, isNative } from '../native.js';
@@ -28,7 +28,7 @@ function dropUrls() { urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); }
 let closeViewer = null; // the photo viewer, closed when the page goes (the Android back button, a tab)
 function leave() { if (closeViewer) closeViewer(); dropUrls(); }
 const AUTO_FETCH_MB = 25; // opening an entry downloads its missing files by itself up to this much
-const syncOffNote = 'To sync the files themselves, turn on automatic sync: Settings (the gear at the top) → Your progress on every device.';
+const syncOffNote = 'To sync the files themselves, turn on automatic sync: Settings (in the toolbox at the top) → Your progress on every device.';
 const READ_SUFFIX = ' (notes read).musicxml';
 const titleBase = t => String(t || 'Score').slice(0, 120);
 const pdfReadName = n => String(n || 'Score').replace(/\.[a-z0-9]{1,8}$/i, '').slice(0, 120) + READ_SUFFIX;
@@ -300,7 +300,7 @@ export function entryPage(id, opts = {}) {
   if (!e) { go('library'); return; }
   const title = h('h1', { text: e.title }), byLine = h('p', { class: 'muted', text: e.by, hidden: !e.by });
   view.append(h('div', { class: 'hero lib-hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => go('library') }, '← Library'), h('span', { class: 'eyebrow', text: 'Library' })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('library') }, '← Library'), h('span', { class: 'eyebrow', text: 'Library' })),
     title, byLine));
 
   // status
@@ -441,7 +441,7 @@ export function entryPage(id, opts = {}) {
     const n = (L.getEntry(id) || e).files.length;
     delWrap.append(h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + tIn.value + '"' + (n ? ' and its ' + (n === 1 ? 'file' : n + ' files') : '') + ' from every device?' }),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: ev => ev.currentTarget.closest('.confirm').remove() }, 'Keep it'),
-        h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(id); toast('Deleted'); go('library'); } }, 'Delete'))));
+        h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(id); toast('Deleted'); upTab('library'); } }, 'Delete'))));
   } }, 'Delete from the library'));
   view.append(delWrap);
 

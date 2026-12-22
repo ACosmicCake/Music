@@ -79,7 +79,7 @@ export function tasteSettingsCard() {
   function draw() {
     card.innerHTML = '';
     card.append(h('span', { class: 'eyebrow', text: 'Favourite players' }),
-      h('p', { class: 'small muted', text: 'Their drills and tunes come first in your plan, and Today suggests them. Spotify adds players it finds in your top artists.' }),
+      h('p', { class: 'small muted', text: 'Their drills and tunes come first in your plan, and Practice suggests them. Spotify adds players it finds in your top artists.' }),
       playerChips());
     card.append(h('span', { class: 'eyebrow', text: 'Spotify' }));
     const st = Sp.status(), t = taste();

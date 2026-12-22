@@ -112,13 +112,13 @@ function libraryList(box) {
 
 /* ---------------- One scale on the whole neck ---------------- */
 tool('scale', {
-  tab: 'learn', skill: null, title: 'Scale', eyebrow: 'Scale library',
+  item: ['id', 'tonic'], tab: 'learn', skill: null, title: 'Scale', eyebrow: 'Scale library',
   desc: 'One scale in any key, on the whole neck. Notes between the frets are drawn as diamonds.',
   render(body, ctx) {
-    return drawWhenLoaded(loadScaleLib, body, () => scalePage(body, ctx.params || {}));
+    return drawWhenLoaded(loadScaleLib, body, () => scalePage(body, ctx.params || {}, ctx));
   }
 });
-function scalePage(body, p) {
+function scalePage(body, p, ctx) {
   const sc = byId(p.id);
   if (!sc) { body.append(h('div', { class: 'card' }, h('p', { class: 'muted', text: 'This scale isn’t in the library on this device (it may have been deleted).' }))); return; }
   const st = { tonic: p.tonic ?? (sc.own ? sc.tonic : (E.state.settings.scaleLibKey ?? 0)), labels: 'deg', sev: false };
@@ -139,7 +139,7 @@ function scalePage(body, p) {
       same ? h('p', { class: 'small' }, 'Same notes as ', h('button', { class: 'linkbtn', onclick: () => openTool('scale', { params: { id: same.id, tonic: st.tonic }, returnTab: 'learn' }) }, same.name), '.') : null,
       also.length ? h('p', { class: 'small muted', text: 'Also known as: ' + [...new Set(also)].join(' · ') }) : null,
       h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
-        h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
+        h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
       h('div', { class: 'kv' },
         h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: sc.steps.map(x => noteName(st.tonic, x, flats)).join('  ') }),
         h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: sc.steps.map(degName).join(' ') }),

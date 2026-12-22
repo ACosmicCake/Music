@@ -176,7 +176,7 @@ tool('callresp', {
 /* ---- Chords for repertoire ---- */
 
 tool('repertoire', {
-  tab: 'play', skill: 'repertoire', title: 'Repertoire gym', eyebrow: 'Play · standards & world grooves',
+  item: ['tune'], tab: 'play', skill: 'repertoire', title: 'Repertoire gym', eyebrow: 'Play · standards & world grooves',
   desc: 'Loop the changes in the right groove, see guide tones on the neck, and drill them until you hear the form.',
   render(body, ctx) {
     // a preset from D.TUNES, or one of your own (checked again here: it may come from another device)
@@ -266,7 +266,7 @@ tool('repertoire', {
         if (!r.tune) { const first = Object.keys(warn).find(k => r.errors[k]); if (first) { const f = warn[first].closest('label'); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.querySelector('input, textarea, select').focus({ preventScroll: true }); } return; }
         const t = E.saveTune(saved ? Object.assign({ id: saved.id, created: saved.created }, r.tune) : r.tune);
         toast(saved ? 'Tune saved' : 'Tune added to Your tunes');
-        openTune(TN.playable(t));
+        openTune(TN.playable(t), !!fromSong);
       } }, saved ? 'Save changes' : 'Save tune');
       const head = h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: leave }, src ? '← Back to the tune' : fromSong ? '← Back to the song' : '← All tunes'), h('span', { class: 'eyebrow', text: 'Your tunes' }));
       const FROM = { sections: 'one chart section for each of its sections', loop: 'the bars of its loop', song: 'the whole song, bar by bar' };
@@ -285,14 +285,15 @@ tool('repertoire', {
           saved ? h('button', { class: 'btn ghost', onclick: () => {
             if (card.querySelector('.confirm')) return;
             const c = h('div', { class: 'confirm' }, h('b', { text: 'Delete "' + saved.name + '"?' }),
-              h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'), h('button', { class: 'btn small danger', onclick: () => { E.deleteTune(saved.id); toast('Tune deleted'); showList(); } }, 'Delete')));
+              h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'), h('button', { class: 'btn small danger', onclick: () => { E.deleteTune(saved.id); toast('Tune deleted'); ctx.toList(showList); } }, 'Delete')));
             card.append(c); c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           } }, 'Delete') : null));
       tuneCard.append(card);
       redraw();
       if (!src && !fromSong) name.focus();
     }
-    function openTune(t) {
+    function openTune(t, replace) {
+      ctx.showItem({ tune: t.id }, replace);
       tune = t; listCard.innerHTML = ''; tuneCard.innerHTML = ''; dropNotes();
       const g = D.GROOVES[t.groove];
       const engine = t.groove === 'swing' ? 'swing' : t.groove === 'bossa' ? 'bossa' : 'pattern';
@@ -307,7 +308,7 @@ tool('repertoire', {
       // AABA for letter sections (A1, A2 count as A), the names in turn for longer ones
       const formName = f => { const l = f.map(x => x[0].replace(/^([A-Z])\d+$/, '$1')); return l.join(l.every(x => x.length <= 1) ? '' : ' '); };
       const sectionOf = bi => { let n = 0; for (const [lbl, len] of form) { if (bi < n + len) return lbl; n += len; } return ''; };
-      const back = h('button', { class: 'btn ghost small', onclick: showList }, '← All tunes');
+      const back = h('button', { class: 'btn ghost small', onclick: () => ctx.toList(showList) }, '← All tunes');
       const chartEl = h('div', { class: 'cform' });
       const barEls = [];
       let check = !!ctx.params.ear, checks = 0, right = 0, askAt = -1, curBar = 0; // ear: start in 'follow the form by ear' (On the go)
@@ -629,7 +630,7 @@ tool('repertoire', {
 });
 
 tool('technique', {
-  tab: 'play', skill: 'technique', title: 'Technique ladders', eyebrow: 'Play · speed with control',
+  item: ['exercise'], tab: 'play', skill: 'technique', title: 'Technique ladders', eyebrow: 'Play · speed with control',
   desc: 'Play with the click. Clean? It goes up 4 bpm. Two sloppy runs in a row? It drops 8. Your best clean tempo is tracked against a goal.',
   render(body, ctx) {
     const holder = h('div', { class: 'section' }); body.append(holder);
@@ -648,11 +649,12 @@ tool('technique', {
       holder.append(tl);
     }
     function open(ex) {
+      ctx.showItem({ exercise: ex.id });
       stopAll(); dropExtra(); holder.innerHTML = '';
       const t = E.techState(ex.id);
       const card = h('div', { class: 'card' });
       holder.append(card);
-      const back = h('button', { class: 'btn ghost small', onclick: list }, '← All exercises');
+      const back = h('button', { class: 'btn ghost small', onclick: () => ctx.toList(list) }, '← All exercises');
       const guide = D.TECHNIQUES.find(g => g.id === ex.id);
       card.append(h('div', { class: 'spread' }, back, h('span', { class: 'eyebrow', text: ex.unit })), h('div', { class: 'spread' }, h('h2', { text: ex.name }), favStar('tech', ex.id, ex.name)), h('p', { class: 'small', text: ex.how }),
         guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : null);
@@ -745,7 +747,8 @@ tool('technique', {
       sloppyBtn.onclick = () => { sig.notClean++; report(); const before = t.bpm; E.techResult(ex.id, false); big.textContent = t.bpm; refreshStats(); restart(); afterAttempt(); toast(t.bpm < before ? 'Dropped to ' + t.bpm + ' bpm. Rebuild it clean.' : 'Stay at ' + t.bpm + ' and try again'); };
       refreshStats();
     }
-    if (ctx.params.exercise) open(D.EXERCISES.find(e => e.id === ctx.params.exercise)); else list();
+    const wanted = D.EXERCISES.find(e => e.id === ctx.params.exercise);
+    if (wanted) open(wanted); else list();
     return () => { stopAll(); ctx._cleanupExtra && ctx._cleanupExtra(); };
   }
 });
