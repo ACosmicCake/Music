@@ -97,6 +97,12 @@ describe('awayBlocks', () => {
     expect(out[1].settings.drill).toBe('fingers');
     expect(out[0].reason).toBe('Instead of scale warm-up');
   });
+  it('hands the scale or arpeggio of a planned block to the drill', () => {
+    const out = awayBlocks([blk('scalewarm', 5, { params: { scale: 'dorian', tonic: 2 } }), blk('arpwarm', 5, { params: { chord: 'min7', root: 9 } }), blk('arpchanges', 5)]);
+    expect(paramsFor(out[0])).toMatchObject({ drill: 'visualise', scale: 'dorian', tonic: 2 });
+    expect(paramsFor(out[1])).toMatchObject({ drill: 'arps', chord: 'min7', root: 9 });
+    expect(paramsFor(out[2])).toMatchObject({ drill: 'arps', mode: 'changes' });
+  });
   it('does not change the original routine', () => {
     const blocks = [blk('intervals', 6)];
     const out = awayBlocks(blocks);

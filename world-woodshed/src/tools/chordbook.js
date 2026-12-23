@@ -119,6 +119,7 @@ export function openChordSheet(sym, o = {}) {
   const back = h('div', { class: 'sheet-back cbk-sheet-back', onclick: e => { if (e.target === back) close(); } },
     h('div', { class: 'sheet cbk-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ways to play ' + pretty(sym) },
       h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Chord lookup' }), closeBtn), body));
+  closeBtn.setAttribute('data-back-close', '');
   document.body.append(back);
   const saved = E.state.settings.chordBook || {};
   ChordView(body, sym, { compact: true, fam: o.fam || saved.fam, onFam: f => E.setSetting('chordBook', Object.assign({}, E.state.settings.chordBook || {}, { fam: f })), onLeave: () => close() });

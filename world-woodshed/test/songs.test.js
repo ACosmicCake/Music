@@ -24,6 +24,8 @@ describe('songs', () => {
   });
   it('knows one song by two titles', () => {
     expect(alike('Autumn Leaves', '03 - Autumn Leaves (Remastered).mp3')).toBe(1);
+    expect(alike('Feather', '02 Feather.mp3')).toBe(1); // “feat” only as a word of its own
+    expect(alike('Feather', 'Feature')).toBeLessThan(1);
     expect(alike('Bill Evans - Autumn Leaves [Official Audio]', 'autumn leaves')).toBe(1);
     expect(alike('Lágrimas negras', 'Trio Matamoros – Lagrimas Negras')).toBe(1);
     expect(alike('Round Midnight', '’Round Midnight')).toBe(1);

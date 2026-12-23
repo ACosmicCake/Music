@@ -219,8 +219,8 @@ tool('listening', {
         const i = r.essential.indexOf(e);
         card.append(h('span', { class: 'eyebrow', text: 'Recording ' + (i + 1) + ' of ' + r.essential.length }),
           h('h2', { class: 'rec-now', text: e.work }), h('p', {}, e.artist, h('span', { class: 'mono muted', text: (e.year ? ' · ' + e.year : '') + ' · ' + e.kind })),
-          e.note ? h('p', { class: 'lede', text: e.note }) : null,
-          r.listenFor ? h('div', { class: 'callout' }, h('b', { text: 'While it plays, listen for' }), h('ul', { class: 'list' }, shuffle(r.listenFor).slice(0, 3).map(x => h('li', { text: x })))) : null,
+          e.note ? h('p', { class: 'lede', text: e.note }) : '',
+          r.listenFor ? h('div', { class: 'callout' }, h('b', { text: 'While it plays, listen for' }), h('ul', { class: 'list' }, shuffle(r.listenFor).slice(0, 3).map(x => h('li', { text: x })))) : '',
           h('div', { class: 'row' }, onSpotify(e) ? spotify(e, 'Open in Spotify', 'btn primary') : null,
             ext(yt(e.artist + ' ' + e.work), onSpotify(e) ? 'YouTube' : 'Find it on YouTube', onSpotify(e) ? 'btn' : 'btn primary'),
             h('button', { class: 'btn brass', onclick: () => { E.setHeard(heardKey(r, e), true); toast('Marked as heard'); draw(); } }, 'Heard it ✓')),

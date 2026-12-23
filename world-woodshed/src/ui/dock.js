@@ -6,7 +6,7 @@
    - mic: its MicToggle; only the button moves, as an icon, and its hint stays on the page.
    - extra: buttons of the same weight as Start (Take the test).
    - options: its Set up card. On a phone it leaves the page and opens from ⋯; from 900 px wide it stays on the page.
-   - focus: what you play from (the neck, the chart): brought to the top of the screen when you press Start.
+   - focus: what you play from (the neck, the chart), or a function that finds it: brought to the top of the screen when you press Start.
    - live: true for a game's run, which has no controls here: the tabs hide while it lasts.
    ctx.dock(null) takes the dock away (a tool's list of items); leaving the tool does too.
    Everything fixed at the bottom of the screen stands on floor(): the height of the tabs and the dock, kept in the
@@ -32,12 +32,15 @@ function paint() {
 }
 /* what you play from comes to the top of the screen when you start, unless all of it shows already */
 function showFocus() {
-  const f = now.focus; if (!f || !f.isConnected) return;
+  const f = typeof now.focus === 'function' ? now.focus() : now.focus; if (!f || !f.isConnected) return;
   const bar = document.querySelector('.topbar'), top = bar ? bar.getBoundingClientRect().bottom : 0, r = f.getBoundingClientRect();
   // with a tap pad under it, always: the pad stands above the dock and would cover the line you tap to
   if (r.top >= top && r.bottom <= window.innerHeight - floor() && !document.querySelector('.pad-live:not(:empty), .sr-padbox.live')) return;
   window.scrollBy({ top: r.top - top - 10, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+
+/* a tempo label with its unit small under the number, as { unit } draws it, for a unit that changes */
+export const tempoText = (el, n, unit = 'bpm') => el.replaceChildren(String(n), ' ', h('span', { class: 'dk-unit', text: unit }));
 
 /* ---------- options ---------- */
 const dots = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [5, 12, 19].map(x => s('circle', { cx: x, cy: 12, r: 1.6, class: 'fill' })));

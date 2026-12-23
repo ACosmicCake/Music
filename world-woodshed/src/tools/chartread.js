@@ -10,6 +10,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, tool, tapButton, toast } from '../ui/core.js';
+import { tempoText } from '../ui/dock.js';
 import { MicToggle } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { parseChord } from '../theory.js';
@@ -129,7 +130,7 @@ tool('chartread', {
         ta.value = st.own;
         setupCard.append(ta,
           h('p', { class: 'small muted', text: 'Bars split by | or new lines, one to four chords a bar (two or four share it evenly, three are 2 + 1 + 1 beats). % repeats the bar before. |: and :| are repeat signs, 1. and 2. start the endings, [A] names a section, and > before a chord pushes it an eighth early. Any chord the lookup reads works, slash chords too.' }),
-          errors.length ? h('ul', { class: 'small bad-text' }, errors.slice(0, 6).map(e => h('li', { text: e }))) : null,
+          errors.length ? h('ul', { class: 'small bad-text' }, errors.slice(0, 6).map(e => h('li', { text: e }))) : '',
           h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { st.own = ta.value.slice(0, 4000); stop(); persist(); build(); drawAll(); } }, 'Read this chart'),
             h('button', { class: 'btn ghost', onclick: () => { ta.value = OWN_EXAMPLE; } }, 'Example')));
       } else {
@@ -167,9 +168,9 @@ tool('chartread', {
     function drawPlay() {
       playCard.innerHTML = '';
       playBtn.textContent = running ? '■ Stop' : '▶ Play'; newBtn.hidden = st.src !== 'new';
-      tempo = h('input', { type: 'range', min: 40, max: 260, value: bpm, 'aria-label': 'Tempo', disabled: !!running, oninput: () => { bpm = +tempo.value; tempoLbl.textContent = bpm + ' bpm'; st.bpm = bpm; persist(); } });
-      tempoLbl.textContent = bpm + ' bpm';
-      const tap = tapButton(v => { if (running) return; bpm = Math.max(40, Math.min(260, v)); tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; st.bpm = bpm; persist(); }, { min: 40, max: 260 });
+      tempo = h('input', { type: 'range', min: 40, max: 260, value: bpm, 'aria-label': 'Tempo', disabled: !!running, oninput: () => { bpm = +tempo.value; tempoText(tempoLbl, bpm); st.bpm = bpm; persist(); } });
+      tempoText(tempoLbl, bpm);
+      const tap = tapButton(v => { if (running) return; bpm = Math.max(40, Math.min(260, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); st.bpm = bpm; persist(); }, { min: 40, max: 260 });
       const grooveSel = h('select', { 'aria-label': 'Groove', disabled: !!running, onchange: () => { st.groove = grooveSel.value; persist(); } },
         h('option', { value: 'auto', text: 'Groove: ' + ((D.GROOVES[chart.groove] || D.GROOVES.swing).name) }), GROOVE_IDS.filter(g => D.GROOVES[g]).map(g => h('option', { value: g, text: D.GROOVES[g].name })));
       grooveSel.value = st.groove;
@@ -381,7 +382,7 @@ tool('chartread', {
     }
 
     chartCard.after(h('div', { class: 'stack' }, resultEl, mic.el));
-    ctx.dock({ play: playBtn, extra: [newBtn], mic, options: setUp, focus: chartCard, tempo: { label: tempoLbl, unit: '', nudge: d => { if (running) { toast('Stop first, then change the tempo.'); return; } tempo.value = bpm + d; tempo.oninput(); } } });
+    ctx.dock({ play: playBtn, extra: [newBtn], mic, options: setUp, focus: chartCard, tempo: { label: tempoLbl, unit: '', nudge: d => { if (running) { toast('Stop first, then change the tempo.'); return; } tempo.value = bpm + d; tempo.dispatchEvent(new Event('input')); } } });
     function drawAll() { drawSetup(); drawPlay(); drawChart(); }
     build();
     drawAll();

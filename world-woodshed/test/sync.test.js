@@ -241,6 +241,15 @@ describe('your own tunes', () => {
   });
 });
 
+describe('lessons done and records heard', () => {
+  it('stay unmarked after a sync, until marked again', () => {
+    const phone = base({ lessons: { l2: 5 }, tomb: { 'lesson:l1': 20, 'heard:r1': 20 } });
+    const desk = base({ lessons: { l1: 10 }, heard: { r1: 10, r2: 10 } });
+    [merge(phone, desk), merge(desk, phone)].forEach(m => { expect(m.lessons).toEqual({ l2: 5 }); expect(m.heard).toEqual({ r2: 10 }); });
+    expect(merge(phone, base({ lessons: { l1: 30 } })).lessons.l1).toBe(30);
+  });
+});
+
 describe('digest', () => {
   it('matches the same progress whatever order its keys were added in', () => {
     const a = base({ skills: { intervals: { items: { P5: { n: 1 }, M3: { n: 2 } } } }, lessons: { l1: 5, l2: 6 } });
