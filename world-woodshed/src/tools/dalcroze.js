@@ -55,7 +55,11 @@ export function dalcrozeView(holder, ex, ctx, o) {
   let bpm = (E.state.settings.gymBpm || {})[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000), stopFn = null;
   const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
   o.setStop(stop);
+<<<<<<< HEAD
   const card = h('div', { class: 'card' });
+=======
+  const card = h('div', { class: 'card' }); holder.append(card);
+>>>>>>> origin/main
   const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
   const label = h('div', { class: 'prompt gym-label', 'aria-live': 'polite', text: 'Press Practise: a bar of count-in, then go.' });
   const status = h('div', { class: 'phase', role: 'status' });
