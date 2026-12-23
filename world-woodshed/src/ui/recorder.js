@@ -124,7 +124,7 @@ function rollingPanel() {
     savedRow.innerHTML = '';
     savedRow.hidden = !R.saved && !R.failed;
     if (R.failed) savedRow.append(h('span', { class: 'rec-failed', text: 'The last Save didn’t reach Songs (' + R.failed.why + '). The recording is still here, so try again' + (R.failed.file ? ', or ' : '.') }),
-      R.failed.file ? h('button', { class: 'btn small', onclick: () => shareBlob(R.failed.file.name, R.failed.file, R.failed.file.name) }, 'download it again') : null);
+      R.failed.file ? h('button', { class: 'btn small', onclick: () => shareBlob(R.failed.file.name, R.failed.file, R.failed.file.name) }, 'download it again') : '');
     else if (R.saved) savedRow.append('Saved ', h('b', { text: R.saved.title }), ' ', h('button', { class: 'btn small ghost', onclick: () => { closePop(); entryPage(R.saved.id); } }, 'Open it'));
   }
   paint();

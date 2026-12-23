@@ -50,7 +50,7 @@ export function openSwap({ block, used = [], onPick, title }) {
   drawRef();
   const back = h('div', { class: 'sheet-back', onclick: e => { if (e.target === back) close(); } },
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Swap this block' },
-      h('div', { class: 'spread' }, h('h2', { text: title || 'Swap this block' }), h('button', { class: 'btn small ghost', onclick: close }, 'Close')),
+      h('div', { class: 'spread' }, h('h2', { text: title || 'Swap this block' }), h('button', { class: 'btn small ghost', 'data-back-close': '', onclick: close }, 'Close')),
       h('p', { class: 'small muted', text: 'Now: ' + blockTitle(block) + ' · ' + describe(block) + '. The time stays the same; the plan records what you actually practise, so reviews still come back at the right time.' }),
       h('span', { class: 'eyebrow', text: 'Let the plan choose' }),
       alts.length ? h('div', { class: 'swapgrid' }, alts.map(a => h('button', { class: 'swapcard cat-' + blockDef(a.block.type).cat, onclick: () => pick(Object.assign(a.block, { minutes: block.minutes })) },

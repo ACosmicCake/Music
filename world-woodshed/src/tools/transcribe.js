@@ -750,7 +750,7 @@ export default function transcribe(UI) {
           body.replaceChildren(
             say('small muted', track ? 'The best match for ' + (FS.cleanTitle(track.name) || track.name) + ' (tap to load it):' : 'Tap one to load it:'),
             h('div', { class: 'tr-songs' }, row(cands[0], true)),
-            cands.length > 1 ? h('button', { class: 'btn small ghost', onclick: ev => { more.hidden = false; ev.target.remove(); } }, 'Not this one? ' + Math.min(5, cands.length - 1) + ' more') : null,
+            cands.length > 1 ? h('button', { class: 'btn small ghost', onclick: ev => { more.hidden = false; ev.target.remove(); } }, 'Not this one? ' + Math.min(5, cands.length - 1) + ' more') : '',
             more,
             h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: ask }, 'Back')));
         }
@@ -2117,7 +2117,7 @@ export default function transcribe(UI) {
       function showKeys() {
         if (keySheet) { keySheet.close(); return; }
         const close = () => { back.remove(); keySheet = null; };
-        const closeBtn = h('button', { class: 'btn small ghost', 'aria-label': 'Close', onclick: close }, '✕');
+        const closeBtn = h('button', { class: 'btn small ghost', 'aria-label': 'Close', 'data-back-close': '', onclick: close }, '✕');
         const row = x => [h('dt', {}, x.keys.map((k, i) => [i ? ' ' : '', h('kbd', { text: k })])), h('dd', { text: x.label })];
         const back = h('div', { class: 'sheet-back sr-keys-back', onclick: e => { if (e.target === back) close(); } },
           h('div', { class: 'sheet sr-keys', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Keyboard shortcuts' },

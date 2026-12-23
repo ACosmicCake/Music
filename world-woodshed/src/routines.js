@@ -77,7 +77,7 @@ export const DRILLS = {
 
 /* Blocks that need the guitar in your hands, and what to do instead without it */
 const AWAY_SWAP = {
-  scalewarm: b => ({ drill: 'visualise', scale: (b.settings || {}).scale, tonic: (b.settings || {}).tonic }),
+  scalewarm: b => { const st = b.settings || {}, p = b.params || {}, own = st.scale && st.scale !== 'auto'; return { drill: 'visualise', scale: own ? st.scale : p.scale, tonic: own ? st.tonic : p.tonic }; },
   arpwarm: b => ({ drill: 'arps', chord: (b.params || {}).chord, root: (b.params || {}).root }),
   arpchanges: () => ({ drill: 'arps', mode: 'changes' }),
   constraint: () => ({ drill: 'sing' }),
@@ -116,7 +116,7 @@ export function describe(b) {
     }
     case 'drone': parts.push(st.scale ? D.NOTE_NAMES[st.tonic ?? 2] + ' ' + scale(st.scale) : 'Pick on the day'); break;
     case 'technique': { const ex = st.exercise || (b.params && b.params.exercise); parts.push(ex && ex !== 'auto' ? (D.EXERCISES.find(e => e.id === ex) || {}).name : 'Smart choice: rotates for you'); break; }
-    case 'rhythms': { const rid = st.rhythm || (b.params && b.params.rhythm); parts.push(rid && rid !== 'auto' ? (D.RHYTHMS.find(r => r.id === rid) || {}).name : 'Smart choice: rotates for you'); break; }
+    case 'rhythms': { const rid = st.rhythm || (b.params && b.params.rhythm); parts.push(rid && rid !== 'auto' ? (D.RHYTHMS.find(r => r.id === rid) || E.listRhythms().find(r => r.id === rid || 'mine:' + r.id === rid) || {}).name : 'Smart choice: rotates for you'); break; }
     case 'repertoire': { const tid = st.tune || (b.params && b.params.tune); parts.push(tid && tid !== 'auto' ? (D.TUNES.find(t => t.id === tid) || E.getTune(tid) || {}).name : 'Smart choice: rotates for you'); break; }
     case 'drill': { const did = st.drill && st.drill !== 'auto' ? st.drill : b.params && b.params.drill; const dd = did && (D.DRILLS || []).find(x => x.id === did); parts.push(dd ? dd.name + ' (' + ((D.REGIONS.find(r => r.id === dd.style) || {}).name || dd.style) + ')' : 'Smart choice: from the styles you put first'); break; }
     case 'phrases': { const L = (b.params || {}).len; parts.push(L ? (PHRASE_LENGTHS.find(x => x.id === String(L)) || {}).name : 'Smart choice: from one-bar phrases up to eight'); break; }
@@ -196,7 +196,7 @@ export function paramsFor(b, used = new Set()) {
     case 'free': Object.assign(out, { title: st.title || 'Free practice', notes: st.notes || '', bpm: st.bpm || 0 }); break;
     case 'metronome': if (st.bpm) out.bpm = st.bpm; break;
     case 'gym': if (!out.ex) out.auto = true; break;
-    case 'away': Object.assign(out, { drill: st.drill || Object.keys(DRILLS)[Math.floor(Math.random() * Object.keys(DRILLS).length)] }); if (st.scale) out.scale = st.scale; if (st.tonic !== undefined) out.tonic = st.tonic; break;
+    case 'away': Object.assign(out, { drill: st.drill || Object.keys(DRILLS)[Math.floor(Math.random() * Object.keys(DRILLS).length)] }); ['scale', 'tonic', 'chord', 'root', 'mode'].forEach(k => { if (st[k] !== undefined) out[k] = st[k]; }); break;
   }
   return out;
 }

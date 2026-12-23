@@ -141,6 +141,7 @@ PAGES.library = function () {
   const search = h('input', { type: 'search', class: 'search', placeholder: 'Search titles, composers, notes', 'aria-label': 'Search your songs', value: filter.q });
   const chips = h('div', { class: 'chips song-filters', role: 'group', 'aria-label': 'Show' }, filters.map(([id, label]) =>
     h('button', { class: 'chip', 'aria-pressed': String(filter.status === id), onclick: () => { filter.status = id; redraw(); } }, label + ' ' + n[id])));
+  if (all.length <= 6) filter.q = ''; // no search box to clear it with
   view.append(...(all.length > 6 ? [search] : []), chips);
   if (filter.status === 'takes') { view.append(improvisations(takes)); return; }
   const sortSel = h('select', { 'aria-label': 'Sort by', onchange: e => { filter.sort = e.target.value; drawList(); } },
@@ -452,7 +453,7 @@ function fileRow(entry, f, local, redraw, fetch) {
       row.append(h('audio', { class: 'lib-audio', controls: true, autoplay: true, src: urlFor(typed(got)) }));
       btn.setAttribute('aria-expanded', 'true');
     }) }, 'Listen'));
-    if (f.kind === 'audio' && TOOLS.transcribe) acts.append(h('button', { class: 'btn small', onclick: withFile(got => openTool('transcribe', { returnTab: 'library', params: { file: got.blob instanceof File ? got.blob : new File([got.blob], got.name, { type: got.type }) } })) }, 'Transcribe'));
+    if (f.kind === 'audio' && TOOLS.transcribe) acts.append(h('button', { class: 'btn small', onclick: withFile(got => openTool('transcribe', { returnTab: 'library', params: { file: got.blob instanceof File ? got.blob : new File([got.blob], got.name, { type: got.type }), entry: Songs.isTake(entry) ? undefined : entry.id } })) }, 'Transcribe'));
     acts.append(h('button', { class: 'btn small', onclick: withFile(got => share(got, '')) }, isNative() ? 'Share' : 'Share or save'));
   }
   if (!local && fetch) acts.append(h('button', { class: 'btn small brass', onclick: fetch }, 'Download'));
