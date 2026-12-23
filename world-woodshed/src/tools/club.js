@@ -132,6 +132,7 @@ tool('club', {
       scene.stop(); scene = s3;
       wrap.classList.add('is3d'); wrap.replaceChildren(s3.el); hint.hidden = false; buildBtn.hidden = false;
       s3.draw(sceneModel(m, (m.today || {}).crowd || 0));
+      if (tab === 'build') drawPanel(); // it was drawn for the flat club, with the catalogue as a list
       setTimeout(() => { if (alive) saveShot(s3.snapshot()); }, 2500);
     }).catch(e => console.error(e));
     const nameEl = h('h2', { class: 'cl-name', text: nameOf() });

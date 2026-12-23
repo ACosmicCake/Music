@@ -15,7 +15,7 @@ import { keepAwake } from '../native.js';
 import { spell, keyPrefersFlats, degreeLabel } from '../theory.js';
 import { voicing } from '../voicings.js';
 import { nameChord, ChordEar } from '../chordid.js';
-import { chordsWith, scalesWith, pcsOf } from '../identify.js';
+import { chordsWith, scalesWith, pcsOf, snapNote } from '../identify.js';
 import { libraryCards, finderList, buildLibrary, neckSpots, microName } from '../scalelib.js';
 import { loadScaleLib } from '../content/lazy.js';
 import { stylePage } from '../tools/learn.js';
@@ -54,7 +54,7 @@ export function Identifier(opts = {}) {
   const stopEar = () => { offs.forEach(f => f()); offs = []; ear = null; };
   const startEar = () => {
     stopEar();
-    if (st.ear === 'notes') offs.push(Mic.on('note', ev => { if (ev.t - lastT < 0.05) return; lastT = ev.t; if (!st.notes.some(n => near(n.midi, ev.midi))) add({ midi: ev.midi }); }));
+    if (st.ear === 'notes') offs.push(Mic.on('note', ev => { if (ev.t - lastT < 0.05) return; lastT = ev.t; const m = snapNote(ev.midi); if (!st.notes.some(n => near(n.midi, m))) add({ midi: m }); }));
     else {
       ear = ChordEar(Mic.sampleRate || A.ensure().sampleRate, { onChord: c => { st.notes = c.notes.map(m => ({ midi: m })); st.sel = null; draw(); } });
       offs.push(Mic.on('block', (b, t0) => ear && ear.push(b, t0)), Mic.on('onset', ev => ear && ear.strum(ev.t)));
