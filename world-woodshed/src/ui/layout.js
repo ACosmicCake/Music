@@ -22,9 +22,10 @@ export function cols(left, right, into = view) {
 
 /* A tool's page, with what you play from first (Pan's request): the notes, the neck or the chart, and what you do with
    them (play); then the words about it (read), folded under label on a phone and open beside it on a laptop; then its
-   cards of options and whatever else belongs with it (side). read and side make the right column from 1100 px wide. */
+   cards of options and whatever else belongs with it (side). read and side make the right column from 1100 px wide;
+   even: the right column is the wider one (you pick at the left and see it at the right). */
 const TWO = window.matchMedia ? window.matchMedia('(min-width: 1100px) and (min-height: 480px)') : { matches: false, addEventListener() {}, removeEventListener() {} };
-export function stage({ play, read, side, label = 'How to play it' }) {
+export function stage({ play, read, side, even, label = 'How to play it' }) {
   const list = x => [x].flat(2).filter(Boolean), r = list(read);
   const more = r.length ? h('details', { class: 'card st-read', open: TWO.matches ? true : null }, h('summary', { text: label }), h('div', { class: 'stack' }, r)) : null;
   if (more) {
@@ -32,6 +33,6 @@ export function stage({ play, read, side, label = 'How to play it' }) {
     TWO.addEventListener('change', wide);
   }
   const right = [more, ...list(side)].filter(Boolean);
-  const box = h('div', { class: 'stage' }, h('div', { class: 'st-play' }, list(play)), right.length ? h('div', { class: 'st-side' }, right) : null);
+  const box = h('div', { class: 'stage' + (even ? ' even' : '') }, h('div', { class: 'st-play' }, list(play)), right.length ? h('div', { class: 'st-side' }, right) : null);
   return box;
 }

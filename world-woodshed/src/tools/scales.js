@@ -150,12 +150,12 @@ function scalePage(body, p, ctx) {
     ].filter(Boolean));
     page.querySelector('.st-read').hidden = !about.children.length;
     card.append(...[
-      h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
-        h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
       sc.micro ? h('p', { class: 'small sc-microhint', text: '◆ Diamonds sit between the frets: microtones, off the twelve notes. With an extra fret there (a custom fret job) you can play them as written; on a standard neck, bend up from the fret below or slide into them.' }) : null,
       h('div', { class: 'row' },
         h('div', { class: 'seg' }, [['deg', 'Intervals'], ['name', 'Notes']].map(([k, t]) => h('button', { 'aria-pressed': String(st.labels === k), onclick: () => { st.labels = k; draw(); } }, t)))),
       fb.el,
+      h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
+        h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
       h('div', { class: 'kv' },
         h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: sc.steps.map(x => noteName(st.tonic, x, flats)).join('  ') }),
         h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: sc.steps.map(degName).join(' ') }),
@@ -195,7 +195,7 @@ tool('scalefinder', {
 /* the identifier (src/ui/identify.js): the neck first, every chord and scale the notes could be under it */
 function finder(body) {
   const id = Identifier({ mic: true });
-  body.append(id.el);
+  body.append(h('div', { class: 'id-page' }, id.el));
   return () => id.cleanup();
 }
 

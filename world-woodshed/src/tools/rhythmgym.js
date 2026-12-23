@@ -126,7 +126,7 @@ tool('gym', {
       const tl = Timeline(ex.beats);
       const stats = h('div', { class: 'gym-stats small mono' });
       const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
-      const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
+      const testBtn = h('button', { class: 'btn brass' }, 'Test');
       const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
       const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); tempoText(bpmLbl, bpm); const o = Object.assign({}, E.state.settings.gymBpm || {}); o[ex.id] = bpm; E.setSetting('gymBpm', o); };
       const hands = handsOf(ex);

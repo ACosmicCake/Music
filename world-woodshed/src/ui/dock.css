@@ -65,9 +65,11 @@ body.stand-docked .dock { right: 348px; }
   .dock .dk-play, .dock .dk-extra { min-height: 46px; padding-inline: 4px; font-size: 0.92rem; }
   .dock .dk-extra { font-size: 0.84rem; }
   .dk-btn, .dock .micbtn { width: 38px; height: 46px; }
-  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-play { display: block; flex: 0 0 44px; order: 0; font-size: 0; white-space: nowrap; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-play { display: block; flex: 0 0 40px; padding: 0; order: 0; font-size: 0; white-space: nowrap; }
   .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-play::first-letter { font-size: 1.05rem; }
-  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-extra { flex: 1 1 0; order: 0; font-size: 0.8rem; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) .dk-extra { flex: 1 1 0; order: 0; padding-inline: 2px; font-size: 0.76rem; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) :is(.dk-more, .micbtn) { width: 35px; }
+  .dk-main:has(.dk-extra):has(.dk-mic):has(.dk-more) > * { min-width: 0; }
   .dk-done .btn { min-height: 44px; font-size: 0.92rem; }
 }
 /* a tap pad started from the dock stays in reach of the thumb */

@@ -47,8 +47,6 @@ html.compact .stage, html.compact .stage > .st-play, html.compact .stage > .st-s
   .toast, .np-bar, .app-banner, .dk-opts, .tr-deck, .st-panel:not(.side) { margin-left: calc(var(--side) / 2); }
   /* the stand at the right, the menu at the left, the page in what is between */
   body.stand-docked nav.tabs { right: auto; }
-  body.stand-docked main, body.stand-docked .save-banner { margin-right: calc(348px + max(0px, (100vw - var(--side) - 348px - 760px) / 2)); }
-  body.stand-docked main { margin-left: max(0px, calc((100vw - var(--side) - 348px - 760px) / 2)); }
   /* a session, or something playing: the sections make room, as on a phone */
   body.in-session { --side: 0px; }
   body.in-session nav.tabs { display: none; }
@@ -59,7 +57,18 @@ html.compact .stage, html.compact .stage > .st-play, html.compact .stage > .st-s
 @media (min-width: 1100px) and (min-height: 480px) {
   main:has(> .cols), main:has(.stage > .st-side) { max-width: 1120px; }
   .stage:has(> .st-side) { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .stage.even:has(> .st-side) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  /* the identifier: the neck stays while the answers narrow beside it */
+  main:has(.id-page) { max-width: 1120px; }
+  .id-page > .id-wrap { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 24px; }
+  .id-page > .id-wrap > * { grid-column: 1; }
+  .id-page > .id-wrap > .id-out { grid-column: 2; grid-row: 1 / span 3; }
   .cols:has(> .col:nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
 }
 /* the stand takes the right side: two columns only when there is room for both */
-@media (min-width: 1100px) and (max-width: 1599px) { body.stand-docked .cols:has(> .col:nth-child(2)), body.stand-docked .stage:has(> .st-side) { grid-template-columns: minmax(0, 1fr); } body.stand-docked main:has(.stage > .st-side) { max-width: 760px; } }
+@media (min-width: 1100px) and (max-width: 1599px) {
+  body.stand-docked .cols:has(> .col:nth-child(2)), body.stand-docked .stage:has(> .st-side), body.stand-docked .id-page > .id-wrap { grid-template-columns: minmax(0, 1fr); }
+  body.stand-docked .id-page > .id-wrap > .id-out { grid-column: 1; grid-row: auto; }
+  body.stand-docked main:has(> .cols), body.stand-docked main:has(.stage > .st-side), body.stand-docked main:has(.id-page) { max-width: 760px; }
+}
+@media (min-width: 1600px) { main:has(> .cols), main:has(.stage > .st-side), main:has(.id-page) { --page: 1120px; } }

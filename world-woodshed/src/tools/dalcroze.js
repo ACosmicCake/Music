@@ -62,7 +62,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const tl = Timeline();
   const stats = h('div', { class: 'gym-stats small mono' });
   const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
-  const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
+  const testBtn = h('button', { class: 'btn brass' }, 'Test');
   const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
   let ctl = {};
   const mkOpts = () => { const o = E.state.settings.dzHands || {}; return { every: HANDS_EVERY.includes(o.every) ? o.every : 4, ctl }; };

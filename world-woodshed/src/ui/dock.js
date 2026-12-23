@@ -4,7 +4,7 @@
    - play: its Start button. While it reads ■ the player is playing (body.playing) and the tabs hide.
    - tempo: the element that shows the tempo, and nudge(d) to change it by d; − and + go either side.
    - mic: its MicToggle; only the button moves, as an icon, and its hint stays on the page.
-   - extra: buttons of the same weight as Start (Take the test).
+   - extra: buttons of the same weight as Start (Test).
    - options: its Set up card. On a phone it leaves the page and opens from ⋯; from 900 px wide it stays on the page.
    - focus: what you play from (the neck, the chart), or a function that finds it: brought to the top of the screen when you press Start.
    - live: true for a game's run, which has no controls here: the tabs hide while it lasts.
