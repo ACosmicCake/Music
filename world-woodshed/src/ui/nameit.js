@@ -226,7 +226,8 @@ function drawChord(from) {
   if (from !== 'neck' && S.history.filter(x => (x.t != null) === (from === 'song')).length > 1) body.append(h('div', { class: 'stack ni-hist' }, h('span', { class: 'eyebrow', text: from === 'song' ? 'Chords heard, in song order' : 'Heard so far' }),
     h('div', { class: 'chips' }, S.history.filter(x => (x.t != null) === (from === 'song')).map(x => h('button', { class: 'chip', title: x.t != null ? 'Go back to ' + fmt(x.t) : null, onclick: () => {
       if (x.t != null && song && song.seek && from === 'song') { song.seek(x.t); S.hold = false; }
-      else { S.hold = true; if (from === 'mic') S.heard = { notes: S.heard ? S.heard.notes : [], names: x.names }; }
+      else { S.hold = true; if (from === 'mic') S.heard = { notes: [], names: x.names }; // its own shape is played, not the last strum's notes
+        }
       S.pick = 0; draw();
     } }, (x.t != null ? fmt(x.t) + ' ' : '') + x.sym)))));
   // the neck: what you tap, or a shape for the chord named

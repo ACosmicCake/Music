@@ -6,7 +6,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, tool, toast, Fretboard, openTool } from '../ui/core.js';
-import { noteLabel } from '../ui/mic.js';
+import { noteLabel, letGo } from '../ui/mic.js';
 import { renderStaff, parseTime, keyName, KEYS } from '../notation.js';
 import { cleanDraft, quantize, takeNotes, keyOf, guessKey, placeFrets, toMusicXML, toMidi, fileBase, TIMES } from '../notate.js';
 import { keepAwake, openBlob } from '../native.js';
@@ -83,7 +83,7 @@ tool('notate', {
         status.textContent = Mic.state === 'denied' ? 'The microphone is blocked. Allow it for this site in your browser settings, or write the notes by tapping below.' : 'This browser can’t use a microphone here. Write the notes by tapping below.';
         openStep(true); return;
       }
-      if (!alive) return;
+      if (!alive) { letGo(); return; } // left while the mic was opening
       A.ensure();
       const ts = parseTime(draft.time), beatS = 60 / draft.bpm;
       const end = lastEnd();
@@ -202,7 +202,7 @@ tool('notate', {
     const clearBtn = h('button', { class: 'btn small ghost', type: 'button', onclick: () => {
       if (!draft.notes.length) return;
       if (!confirm('Start a new score? This one is cleared (Undo brings it back while you stay here).')) return;
-      snapshot(); draft.notes = []; draft.title = ''; title.value = ''; sel = null; stepAt = null; store.entry = null; save(); draw();
+      snapshot(); draft.notes = []; draft.title = ''; title.value = ''; sel = null; stepAt = null; store.entry = null; save(); draw(); paintLib();
     } }, 'New score');
     let staff = null, flat = [];
     function draw(extra) {
@@ -325,7 +325,7 @@ tool('notate', {
         Object.assign(draft, d);
         store.entry = id; sel = null; stepAt = null;
         title.value = draft.title; timeSeg.paint(draft.time); gridSeg.paint(draft.grid); hold.checked = draft.hold; bpmOut.textContent = String(draft.bpm);
-        save(); draw();
+        save(); draw(); paintLib();
         status.textContent = 'Opened “' + e.title + '” from Songs. Record to add bars, or tap a note to fix it.';
       } catch (err) { toast('That draft couldn’t be read'); }
     }

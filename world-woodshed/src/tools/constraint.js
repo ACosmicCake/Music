@@ -1,6 +1,7 @@
 import A from '../audio.js';
 import D from '../data.js';
 import E from '../engine.js';
+import Cur from '../curriculum.js';
 import { h, toast, tool, Fretboard } from '../ui/core.js';
 import { parseChord, prettySym } from '../theory.js';
 import { Band } from '../band.js';
@@ -109,7 +110,7 @@ tool('constraint', {
       persist(); show();
     }
     function newRoll(byHand) {
-      const players = (E.state.prefs && E.state.prefs.players) || [];
+      const players = Cur.prefs().players || [];
       useInsts(roll(vamp, { cats: st.cats, only: st.onlyKept ? st.kept : null, recent: st.recent, stack: st.stack, players }));
       if (band) { left = st.mins * 60; started = Date.now(); paintTime(); }
       if (byHand && band) toast('New rule: ' + built.map(b => b.name).join(' + '));
