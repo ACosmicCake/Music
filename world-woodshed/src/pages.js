@@ -279,7 +279,7 @@ Object.assign(PAGES, {
     // the styles to work on first, folded
     if (!ses && !st.settings.prefsDismissed) {
       const chosen = (Cur.prefs().styles || []).map(id => (D.REGIONS.find(r => r.id === id) || {}).name).filter(Boolean);
-      view.append(h('details', { class: 'foldwrap prefs-fold' }, h('summary', {}, h('span', { class: 'stack', style: { gap: '1px' } }, 'Your learning plan',
+      view.append(h('details', { class: 'foldwrap prefs-fold', id: 'learning-plan' }, h('summary', {}, h('span', { class: 'stack', style: { gap: '1px' } }, 'Your learning plan',
         h('span', { class: 'small muted', style: { fontFamily: 'var(--font-body)', fontWeight: 400 }, text: chosen.length ? chosen.join(', ') : 'Pick the styles to work on first' }))),
         learningPrefsCard({ compact: true, dismiss: () => { E.setSetting('prefsDismissed', true); } })));
     }
@@ -371,13 +371,26 @@ export function settingsPage() {
   const danger = h('div', { class: 'card' });
   danger.append(h('h3', { text: 'Reset progress' }), h('div', { class: 'spread' }, h('span', { class: 'small muted', text: E.storageNote() + '. Timing correction: ' + (st.settings.latencyMs || 0) + ' ms.' }),
     h('button', { class: 'btn small ghost', onclick: () => { if (!danger.querySelector('.confirm')) danger.append(resetConfirm()); } }, 'Reset progress')));
-  view.append(h('div', { class: 'stack settings' },
-    fold(guitarCard(), 'Your guitar'), fold(tasteSettingsCard(), 'Your music taste'), fold(displayCard(), 'Display and sounds'), fold(micSettingsCard(), 'Microphone'), fold(remindersCard(), 'Reminders'),
-    fold(backupCard(), 'Your progress on every device'), fold(impactSettingsCard(), 'Real impact for your practice'), fold(h('div', { class: 'card' }, updateBox()), 'App updates'), fold(danger, 'Reset progress')));
+  view.append(h('div', { class: 'stack settings' }, [
+    ['Your guitar', guitarCard()], ['Your music taste', tasteSettingsCard()], ['Display and sounds', displayCard()], ['Microphone', micSettingsCard()], ['Reminders', remindersCard()],
+    ['Your progress on every device', backupCard()], ['Real impact for your practice', impactSettingsCard()], ['App updates', h('div', { class: 'card' }, updateBox())], ['Reset progress', danger]
+  ].map(([title, card]) => { const el = fold(card, title); el.dataset.sec = title; return el; })));
   focusView();
 }
 
 ROUTES.settings = () => settingsPage();
+hooks.openPlan = () => { go('today'); const el = view.querySelector('#learning-plan'); if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); } };
+/* Settings at one of its sections, and at the control with these words on it (the search) */
+hooks.openSetting = (section, words) => {
+  settingsPage();
+  const el = [...view.querySelectorAll('[data-sec]')].find(x => x.dataset.sec === section); if (!el) return;
+  if (el.tagName === 'DETAILS') el.open = true;
+  const starts = n => n.nodeType === 3 && n.data.trim().toLowerCase().startsWith(words.toLowerCase());
+  const at = words && [...el.querySelectorAll('*')].find(x => [...x.childNodes].some(starts));
+  for (let d = at && at.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  (at || el).scrollIntoView({ block: at ? 'center' : 'start' });
+  el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 1600);
+};
 const CONTRAST_SKILLS = ['intervals', 'chords', 'degrees', 'scales', 'rhythmId'];
 /* A link from another device (Link another device), opened from a scanned code: Settings asks to join it */
 let pendingLink = null;
@@ -751,7 +764,3 @@ function updateBox() {
   return h('div', { class: 'stack update-box' }, h('span', { class: 'eyebrow', text: 'App updates' }), h('div', { class: 'row' }, btn, ver), status, get);
 }
 
-const FINDERS = ['whatchord', 'whatscale', 'chordbook'];
-// the magnifier beside the tuner opens the finder (chord, arpeggio, scale) from anywhere, at the one used last
-const finder = document.getElementById('finder-btn');
-if (finder) finder.addEventListener('click', () => { if (!(ui.runner && FINDERS.includes(ui.runner.id))) openTool(ui.lastFinder || 'whatchord', { returnTab: ui.tab }); });

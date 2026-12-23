@@ -1,4 +1,4 @@
-/* World Woodshed — What chord is this? and What scale is this? (the magnifier in the top bar)
+/* World Woodshed — What chord is this? and What scale is this? (found from the search, or from Name it on the stand)
    Name a chord strummed into the mic or tapped on the neck (src/chordid.js), and find the scales, ragas,
    maqamat and modes that a phrase fits (src/scalefind.js), with the styles each belongs to. */
 import D from '../data.js';
@@ -21,7 +21,7 @@ import './whatis.css';
 const NOTE = p => D.NOTE_NAMES[pcOf(p)];
 
 /* ---------------- the finder's switch: Chord · Arpeggio · Scale · By name ---------------- */
-/* The finders are one place, opened from the magnifier in the top bar beside the tuner: the switch at the
+/* The finders are one place, opened from the search or from Name it on the stand: the switch at the
    top of each moves between them and keeps where Back goes. By name is the Chord lookup (src/tools/chordbook.js),
    a chord typed or picked by its name with every way to play it. */
 let MODE = 'chord';   // the last of chord and arpeggio picked, so the top bar opens there again
@@ -62,7 +62,6 @@ tool('whatchord', {
   desc: 'Strum a chord into the mic, or tap where your fingers are on the neck, and see its name: the root, the bass, an inversion or slash chord, what each note is (R, ♭3, ♭7, 9…) and the other chords the same notes could be. Arpeggio names the arpeggio in notes tapped one at a time.',
   render(body, ctx) {
     if (ctx.params && (ctx.params.mode === 'arp' || ctx.params.mode === 'chord')) MODE = ctx.params.mode;
-    ui.lastFinder = 'whatchord';
     const st = { frets: [null, null, null, null, null, null], heard: null, pick: 0, from: 'neck', taps: [], apick: 0 };
     const nav = h('div');
     // the name above the neck, every other name it could be under it: the neck stays put as they change
@@ -221,7 +220,6 @@ tool('whatscale', {
     const inCard = h('div', { class: 'card' });
     const outCard = h('div', { class: 'card wi-result', 'aria-live': 'polite' });
     const neckCard = h('div', { class: 'card' });
-    ui.lastFinder = 'whatscale';
     // the notes, then the neck, then the scales that fit: what changes as you tap is under the neck, and the
     // notes' card above it keeps its tallest height so far (src/ui/steady.js), so the neck stays put
     const steady = Steady(body);

@@ -6,7 +6,7 @@
    over any page (the chord chart reader opens it when a chord is tapped). */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, tool, openTool, Fretboard, ui, hooks } from '../ui/core.js';
+import { h, tool, openTool, Fretboard, hooks } from '../ui/core.js';
 import { parseSym, pretty, rootSpelling, CHORD_BOOK } from '../chordsym.js';
 import { shapesFor, FAMILIES } from '../chordshapes.js';
 import { spellTone } from '../chordid.js';
@@ -131,7 +131,6 @@ tool('chordbook', {
   item: ['sym'], tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Scales & chords · ways to play a chord',
   desc: 'Any chord, from triads to altered dominants: its tones and every way to play it on your guitar, from full grips to shells, drop 2 and drop 3, rootless voicings and upper structures. Tap a shape to hear it.',
   render(body, ctx) {
-    ui.lastFinder = 'chordbook';
     const saved = E.state.settings.chordBook || {};
     const p = ctx.params || {};
     let sym = (p.sym && parseSym(p.sym) && p.sym) || saved.sym || 'C7#9';

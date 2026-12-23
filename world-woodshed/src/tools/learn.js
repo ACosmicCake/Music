@@ -93,15 +93,16 @@ function tile(id, params) {
 
 /* ---------- Style page ---------- */
 hooks.openLesson = l => lessonPage(l);
-hooks.openStyle = id => { const r = D.REGIONS.find(x => x.id === id); if (r) stylePage(r); };
+hooks.openStyle = (id, part) => { const r = D.REGIONS.find(x => x.id === id); if (r) stylePage(r, part); };
 hooks.openGuide = id => { const t = D.TECHNIQUES.find(x => x.id === id); if (t) techniquePage(t); };
 ROUTES.style = ([id]) => { const r = D.REGIONS.find(x => x.id === id); if (!r) return false; stylePage(r); };
 ROUTES.lesson = ([id]) => { const l = D.LESSONS.find(x => x.id === id); if (!l) return false; lessonPage(l); };
 ROUTES.guide = ([id]) => { const t = (D.TECHNIQUES || []).find(x => x.id === id); if (!t) return false; techniquePage(t); };
-export function stylePage(r) {
+// part: the section to show first (listen: the listening path)
+export function stylePage(r, part) {
   teardown(); ui.runner = { id: 'style', opts: {} }; ui.tab = 'learn'; remember('#style/' + r.id, () => stylePage(r)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
-  whenLoaded(loadEssays, ui, view, toast, () => drawStylePage(r));
+  whenLoaded(loadEssays, ui, view, toast, () => { drawStylePage(r); const el = part && view.querySelector('#st-' + part); if (el) el.scrollIntoView({ block: 'start' }); });
 }
 function drawStylePage(r) {
   const rw = E.regionOfWeek();

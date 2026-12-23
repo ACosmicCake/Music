@@ -88,8 +88,8 @@ html.compact .topbar-inner:has(.session-pill:not([hidden])) .brand-name { displa
 .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .head-row .gear, html.compact .head-row .gear { margin: -8px -8px -8px 0; }
 .gear svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-body.in-settings #settings-btn, #tuner-btn[aria-pressed="true"], #finder-btn[aria-pressed="true"] { color: var(--brass); }
-#tuner-btn, #finder-btn { margin-right: -2px; }
+body.in-settings #settings-btn, #tuner-btn[aria-pressed="true"] { color: var(--brass); }
+#tuner-btn, #search-btn { margin-right: -2px; }
 /* Train → Guitar: the tools under small headings */
 .tool-group { gap: 8px; }
 .tool-group + .tool-group { margin-top: 10px; }
@@ -1324,3 +1324,4 @@ html.compact .sl-what > span { display: none; }
 .add-short { display: none; }
 html.compact .add-long { display: none; }
 html.compact .add-short { display: inline; }
+.settings [data-sec].found { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 16px; }

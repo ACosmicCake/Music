@@ -6,7 +6,7 @@
    What is still playing or recording shows in a small bar above the tabs (npBar) while its controls are out of sight. */
 import { h, ui, openTool, TOOLS, hooks, gearIcon } from './core.js';
 import { Click, Drone, ClickCard, DroneCard, onKeep, stopKeep, keepLabel } from './keep.js';
-import { NameItPane, hasSong } from './nameit.js';
+import { NameItPane } from './nameit.js';
 import { Take } from './recorder.js';
 import { floor as dockFloor, closeOptions } from './dock.js';
 import { settingsPage } from '../pages.js';
@@ -133,11 +133,9 @@ function paintButtons() {
 }
 
 export function bootStand() {
-  const fork = document.getElementById('tuner-btn'), btn = document.getElementById('stand-btn'), finder = document.getElementById('finder-btn');
+  const fork = document.getElementById('tuner-btn'), btn = document.getElementById('stand-btn');
   if (fork) fork.addEventListener('click', () => toggleStand('tuner'));
   if (btn) btn.addEventListener('click', () => { if (panel) closeStand(true); else openStand(); });
-  // with a song open in Transcribe the magnifier names what the recording plays, on the stand
-  if (finder) finder.addEventListener('click', ev => { if (!hasSong() && !standOpen('name')) return; ev.stopImmediatePropagation(); toggleStand('name', { fromSong: true }); }, true);
   npBar = h('div', { class: 'np-bar', role: 'status', hidden: true });
   document.body.append(npBar);
   onKeep(paintBar); Take.watch(paintBar);
