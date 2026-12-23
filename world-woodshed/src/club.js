@@ -431,11 +431,19 @@ export function canBuy(club, id, rep, money = balance(club)) {
   if (money < x.cost) return { ok: false, why: 'Needs ' + (x.cost - money) + ' more tips' };
   return { ok: true, why: '' };
 }
+/* A fixture just built stands at its own place: furniture there moves to the first free spot, or is sold if there is none */
+function makeWay(club, a, now) {
+  if (!a.at || a.flat) return;
+  live(club).filter(([, p]) => !itemOf(p.k).flat && overlap(footprint(p.k, p.x, p.z, p.r), cellsOf(a.at))).forEach(([uid, p]) => {
+    const to = freeSpot(club, p.k, a.room);
+    if (!to || !move(club, uid, to.x, to.z, to.r, now).ok) sell(club, uid, now);
+  });
+}
 /* Buy a room (with its free starter pieces) or a fixture; a piece goes to its first free spot */
 export function buy(club, id, rep, now = Date.now()) {
   if (isPiece(id)) { const at = freeSpot(club, id, itemOf(id).room); return at ? place(club, id, at.x, at.z, at.r, now) : { ok: false, why: 'No room for it: sell or move something' }; }
   const r = canBuy(club, id, rep);
-  if (r.ok) { club.bought[id] = now; if (isRoom(id)) addStarters(club, id, now); }
+  if (r.ok) { club.bought[id] = now; if (isRoom(id)) addStarters(club, id, now); else makeWay(club, itemOf(id), now); }
   return r;
 }
 

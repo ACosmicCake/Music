@@ -71,6 +71,14 @@ function nextIdeas() {
   return out;
 }
 
+/* a weak spot's own practice: the tune, the rhythm, the key or the level it is about, otherwise the skill's tool */
+function openWeak(w) {
+  const m = /^(key|sig):(.+)$/.exec(w.id), l = /^L(\d+):(rhythm|melody)$/.exec(w.id);
+  const params = w.skill === 'repertoire' ? { tune: w.id } : w.skill === 'rhythmTap' ? { rhythm: w.id } : w.skill === 'tuplets' ? { ex: w.id }
+    : w.skill === 'reading' && m ? { mode: 'keys', key: m[2], ex: m[1] === 'sig' ? 'sigs' : undefined }
+      : w.skill === 'reading' && l ? { level: +l[1], mode: l[2] } : undefined;
+  openTool(E.SKILLS[w.skill].tool, { params, returnTab: 'today' });
+}
 /* Progress: the goal and streaks, the week, every skill, weak spots and the journal (Today used to hold all of it) */
 ROUTES.progress = () => progressPage();
 hooks.openProgress = () => progressPage();
@@ -115,8 +123,8 @@ export function progressPage() {
 
     const weak = E.weakItems(6), conf = E.confusions(4);
     if (weak.length || conf.length) {
-      const wc = h('div', { class: 'card' }, h('h2', { text: 'Weak spots' }), h('p', { class: 'small muted', text: 'Lowest-scoring items you have tried at least twice. The smart plan and the drills serve these more often.' }));
-      weak.forEach(w => wc.append(h('div', { class: 'skillrow' }, h('span', { text: w.label }), h('span', { class: 'mono', style: { textAlign: 'right' }, text: Math.round(w.ema * 100) + '%' }), h('span', { class: 'small muted', text: E.SKILLS[w.skill].name.split(' ')[0] }), bar(w.ema * 100, 'brass'))));
+      const wc = h('div', { class: 'card' }, h('h2', { text: 'Weak spots' }), h('p', { class: 'small muted', text: 'Lowest-scoring items you have tried at least twice. The smart plan and the drills serve these more often. Tap one to practise it.' }));
+      weak.forEach(w => wc.append(h('button', { class: 'tile weakrow', style: { gridTemplateColumns: '1fr' }, 'aria-label': 'Practise ' + w.label, onclick: () => openWeak(w) }, h('div', { class: 'skillrow' }, h('span', { text: w.label }), h('span', { class: 'mono', style: { textAlign: 'right' }, text: Math.round(w.ema * 100) + '%' }), h('span', { class: 'small muted', text: E.SKILLS[w.skill].name.split(' ')[0] }), bar(w.ema * 100, 'brass')))));
       if (conf.length) {
         wc.append(h('h3', { text: 'Most confused' }));
         wc.append(h('ul', { class: 'list' }, conf.map(c => h('li', { class: 'confrow' }, h('span', { text: c.la + ' heard as ' + c.lb + ' (' + c.count + '×)' }),

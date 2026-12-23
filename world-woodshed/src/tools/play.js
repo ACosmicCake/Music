@@ -4,6 +4,7 @@ import E from '../engine.js';
 import { guitarMidis } from '../voicings.js';
 import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
+import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import { withStar } from '../ui/favs.js';
 import { TapPad } from './rhythm.js';
 import { parseChord, flatName, prettySym } from '../theory.js';
@@ -266,6 +267,7 @@ tool('repertoire', {
         const r = TN.checkTune(draft());
         showErrors(r.errors);
         if (!r.tune) { const first = Object.keys(warn).find(k => r.errors[k]); if (first) { const f = warn[first].closest('label'); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.querySelector('input, textarea, select').focus({ preventScroll: true }); } return; }
+        if (saved && saved.bpm !== r.tune.bpm) keepBpmOf('tuneBpm', saved.id, 0, 0); // a new tempo in the chart is the one to play
         const t = E.saveTune(saved ? Object.assign({ id: saved.id, created: saved.created }, r.tune) : r.tune);
         toast(saved ? 'Tune saved' : 'Tune added to Your tunes');
         if (forSong && forSong.entry && hooks.joinSong) hooks.joinSong(forSong.entry, 'tune:' + t.id);
@@ -300,7 +302,7 @@ tool('repertoire', {
       tune = t; listCard.innerHTML = ''; tuneCard.innerHTML = ''; dropNotes();
       const g = D.GROOVES[t.groove];
       const engine = t.groove === 'swing' ? 'swing' : t.groove === 'bossa' ? 'bossa' : 'pattern';
-      let bpm = t.bpm, blind = false;
+      let bpm = keptBpm('tuneBpm', t.id, t.bpm, 40, 300), blind = false; // the tempo you left it at
       const bars = t.bars.map(b => b.split(' ').map(parseChord));
       const pref = Object.assign({ who: 'full', comp: 'piano', feel: 'walk', countIn: true }, E.state.settings.band || {});
       if (ctx.params.ear) pref.who = 'bd'; // on the go: bass and drums, to hear the form
@@ -361,6 +363,10 @@ tool('repertoire', {
       const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2) });
       const tempo = h('input', { type: 'range', min: 40, max: 300, value: bpm, id: 'tune-tempo', 'aria-label': 'Tempo' });
       const tempoLbl = h('span', { class: 'mono small' }); tempoText(tempoLbl, bpm);
+      const writtenBtn = h('button', { class: 'btn small ghost', style: { justifySelf: 'start' }, onclick: () => { tempo.value = t.bpm; tempo.oninput(); keepBpm(); } }, 'Back to ' + t.bpm + ' bpm, as written');
+      const keepBpm = () => { keepBpmOf('tuneBpm', t.id, bpm, t.bpm); writtenBtn.hidden = bpm === t.bpm; };
+      writtenBtn.hidden = bpm === t.bpm;
+      tempo.onchange = keepBpm;
       const playBtn = h('button', { class: 'btn primary' }, '▶ Play changes');
       const blindBtn = h('button', { class: 'btn small', 'aria-pressed': 'false' }, 'Hide chord names');
       const drillBtn = h('button', { class: 'btn brass' }, 'Drill guide tones');
@@ -408,7 +414,7 @@ tool('repertoire', {
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
           ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
       const setUp = h('div', { class: 'card stack' }, h('h3', { text: 'Options' }),
-        h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); }, { min: 40, max: 300 }))), tempo),
+        h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); keepBpm(); }, { min: 40, max: 300 }))), tempo, writtenBtn),
         band_);
       const nowRow = h('div', { class: 'spread' }, nowLbl, where);
       const card = h('div', { class: 'card' },

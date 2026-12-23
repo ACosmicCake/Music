@@ -3,6 +3,7 @@ import { place } from '../places.js';
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
+import Mic from '../listen.js';
 import { tapper } from '../taptempo.js';
 import { relatedFor } from '../related.js';
 import { favStar } from './favs.js';
@@ -97,6 +98,36 @@ export function tapButton(onBpm, o = {}) {
   b.addEventListener('pointerdown', e => { if (e.button === 0 || e.pointerType !== 'mouse') hit(); });
   b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); hit(); } });
   return b;
+}
+/* A window over the page (a sheet, the search, a score): the keys are for it, not for the tool underneath */
+export const covered = () => !!document.querySelector('.sheet-back, .lib-viewer');
+/* A tempo you can also type: a tap on box puts a number field in the place of shown (the element with the number,
+   which stays the tool's own); Enter or leaving the field sets it, Esc leaves it as it was. set(v) gets the number. */
+export function typeNumber(box, shown, set, o = {}) {
+  let field = null;
+  const now = () => parseFloat(shown.textContent) || 0;
+  const open = () => {
+    if (field || (o.when && !o.when())) return;
+    const was = now();
+    field = h('input', { class: 'type-num', type: 'number', inputmode: 'numeric', step: 1, value: was || '', 'aria-label': o.label || 'Tempo' });
+    const f = field, done = keep => {
+      if (field !== f) return;
+      field = null; const v = Math.round(+f.value);
+      const here = f.isConnected; f.remove(); shown.hidden = false;
+      if (keep && here && v > 0 && v !== now()) set(v, now());
+    };
+    f.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation(); done(e.key === 'Enter'); box.focus({ preventScroll: true });
+    });
+    f.addEventListener('blur', () => done(true));
+    f.addEventListener('click', e => e.stopPropagation());
+    shown.hidden = true; shown.before(f); f.focus({ preventScroll: true }); f.select();
+  };
+  box.classList.add('type-box');
+  box.setAttribute('role', 'button'); box.tabIndex = 0; box.title = 'Type a tempo';
+  box.addEventListener('click', open);
+  box.addEventListener('keydown', e => { if (e.target === box && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
 }
 export function bar(pct, cls) { return h('div', { class: 'bar ' + (cls || '') }, h('i', { style: { width: Math.max(0, Math.min(100, pct)) + '%' } })); }
 export function regionName(id) { const r = D.REGIONS.find(x => x.id === id); return r ? r.name : id; }
@@ -227,6 +258,7 @@ export function teardown() {
   if (hooks.clearDock) hooks.clearDock();
   A.stopLoops();
   A.stopAll();
+  Mic.unmute(); // whatever it was told not to hear has stopped too
 }
 /* After a navigation, move keyboard and screen-reader focus to the new view's heading (without scrolling),
    so the next Tab starts in the new content instead of on the button that was just removed. */
@@ -592,7 +624,7 @@ export function Quiz(container, ctx, gen, opts = {}) {
     if (correct && !opts.noAuto) autoTimer = setTimeout(next, q.autoDelay || 1300);
   }
   function onKey(e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+    if (covered() || (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))) return;
     // Enter and Space on a focused button (an answer, Next, Hear yours) belong to that button
     if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
     // with Ctrl, Cmd or Alt held the key is the browser's (Ctrl+1 switches tab, Cmd+R reloads), not an answer

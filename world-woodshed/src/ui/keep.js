@@ -7,7 +7,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, tapButton } from './core.js';
+import { h, tapButton, typeNumber, covered } from './core.js';
 
 const fns = new Set();
 const tell = () => fns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
@@ -77,11 +77,12 @@ export function keepLabel(hide = {}) {
 /* ---------- controls ---------- */
 export function ClickCard() {
   const big = h('b', { class: 'big-number mono', text: '' }), dots = h('div', { class: 'kc-dots', 'aria-hidden': 'true' });
+  const bigBox = h('span', {}, big);
   const range = h('input', { type: 'range', min: 30, max: 260, id: 'met-bpm', 'aria-label': 'Tempo', oninput: () => { big.textContent = range.value; }, onchange: () => Click.set({ bpm: +range.value }) });
   const nudge = d => h('button', { class: 'btn small' + (Math.abs(d) === 5 ? ' five' : ''), type: 'button', 'aria-label': (d < 0 ? 'Slower by ' : 'Faster by ') + Math.abs(d), onclick: () => Click.set({ bpm: Click.opts.bpm + d }) }, (d < 0 ? '−' : '+') + Math.abs(d));
   const tap = tapButton(v => Click.set({ bpm: v }), { min: 30, max: 260 });
   // T taps too, so a laptop player can tap with a free hand (not while typing)
-  const onKey = e => { if ((e.key === 't' || e.key === 'T') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && el.isConnected && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) tap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
+  const onKey = e => { if (!covered() && (e.key === 't' || e.key === 'T') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && el.isConnected && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) tap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
   document.addEventListener('keydown', onKey);
   const segs = [];
   const seg = (label, key, fmt) => {
@@ -92,7 +93,7 @@ export function ClickCard() {
   const go = h('button', { class: 'btn primary', type: 'button', onclick: () => Click.toggle() });
   const light = k => { [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k)); };
   const el = h('div', { class: 'card kc-click' },
-    h('div', { class: 'spread' }, h('div', { class: 'row kc-bpm' }, nudge(-5), nudge(-1), big, nudge(1), nudge(5)), dots),
+    h('div', { class: 'spread' }, h('div', { class: 'row kc-bpm' }, nudge(-5), nudge(-1), bigBox, nudge(1), nudge(5)), dots),
     range, h('div', { class: 'row' }, go, tap),
     h('div', { class: 'row kc-segs' }, seg('Beats', 'beats'), seg('Subdivision', 'sub', v => ['♩', '♫', '3', '4'][v - 1])),
     h('div', { class: 'row kc-segs' }, seg('Play bars', 'play'), seg('Then mute bars', 'mute', v => (v === 0 ? 'off' : String(v)))));
@@ -103,6 +104,7 @@ export function ClickCard() {
     if (dots.children.length !== o.beats) dots.replaceChildren(...Array.from({ length: o.beats }, () => h('span')));
     if (!Click.on) light(-1);
   }
+  typeNumber(bigBox, big, v => Click.set({ bpm: v }));
   paint(); beatFns.add(light);
   const off = onKeep(paint);
   return { el, cleanup() { off(); beatFns.delete(light); document.removeEventListener('keydown', onKey); } };

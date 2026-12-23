@@ -152,6 +152,8 @@ export const Mic = {
   onState(fn) { stateSubs.add(fn); return () => stateSubs.delete(fn); },
   // ignore onsets until this audio time (e.g. while the app itself plays a phrase)
   muteUntil(t) { mutedUntil = Math.max(mutedUntil, t); },
+  // what the app was playing has been stopped: listen again at once
+  unmute() { mutedUntil = 0; },
   get wanted() { return !!E.state.settings.micOn; },
   setWanted(v) { E.setSetting('micOn', !!v); }
 };

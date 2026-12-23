@@ -4,6 +4,7 @@ import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
 import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
+import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import Mic from '../listen.js';
 import { MicToggle, micSettingsCard } from '../ui/mic.js';
 import { Click, ClickCard, onKeep } from '../ui/keep.js';
@@ -314,8 +315,10 @@ tool('rhythms', {
       stop(); r = nr; bpm = r.bpm; sel.value = r.id; opt.fixed = undefined;
       opt.laya = false; // every rhythm starts at a steady tempo; speed up is a choice
       const lo = r.var && r.var.tempo ? r.var.tempo[0] : Math.round(r.bpm * 0.45), hi = r.var && r.var.tempo ? r.var.tempo[1] : Math.round(r.bpm * 1.6);
-      tempo.min = Math.min(40, lo, r.bpm); tempo.max = Math.max(hi, r.bpm); tempo.value = bpm; // every rhythm can be slowed to 40 to learn it
-      tempoRange.textContent = tempo.min + ' to ' + tempo.max;
+      tempo.min = Math.min(40, lo, r.bpm); tempo.max = Math.max(hi, r.bpm);
+      bpm = keptBpm('rhythmBpm', r.id, r.bpm, +tempo.min, +tempo.max); // the tempo you left it at
+      tempo.value = bpm; // every rhythm can be slowed to 40 to learn it
+      tempoRange.textContent = tempo.min + ' to ' + tempo.max + ', usually ' + r.bpm;
       tempoText(tempoLbl, bpm, unitLbl());
       head.innerHTML = '';
       const st = E.skillState('rhythmTap').items[r.id];
@@ -401,7 +404,7 @@ tool('rhythms', {
     }
     playBtn.onclick = () => (loop ? stop() : play());
     // the studio reads the tempo on every step, so it changes on the next note without starting over
-    tempo.oninput = () => { if (testing) { tempo.value = Math.round(bpm); return; } bpm = +tempo.value; tempoText(tempoLbl, bpm, unitLbl()); };
+    tempo.oninput = () => { if (testing) { tempo.value = Math.round(bpm); return; } bpm = +tempo.value; tempoText(tempoLbl, bpm, unitLbl()); keepBpmOf('rhythmBpm', r.id, bpm, r.bpm); };
     sel.onchange = () => { if (sel.value === NEW) { sel.value = r.id; openEditor(null); return; } closeEditor(); setR(findR(sel.value) || D.RHYTHMS[0]); };
 
     /* ---------- Your own rhythm: a run of sixteenths of any length, one row per sound ---------- */
@@ -492,6 +495,8 @@ tool('rhythms', {
     function saveDraft() {
       const err = checkRhythm(draft);
       if (err) { toast(err); return; }
+      const was = draft.id && E.state.myRhythms[draft.id];
+      if (was && was.bpm !== draft.bpm) keepBpmOf('rhythmBpm', MINE + draft.id, 0, 0); // the tempo just given is the one to play
       const saved = E.saveRhythm(draft);
       closeEditor();
       r = toAtlas(saved); fillSel(); setR(r);

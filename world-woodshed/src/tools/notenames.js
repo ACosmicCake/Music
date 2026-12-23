@@ -3,7 +3,7 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool } from '../ui/core.js';
+import { h, tool, covered } from '../ui/core.js';
 import { MicToggle, noteLabel } from '../ui/mic.js';
 import { renderStaff } from '../notation.js';
 import { LETTERS, LEVELS, STAVES, QUALITIES, INVERSIONS, poolFor, openLevel, noteCard, chordCard, qualitiesAt, nameOf } from '../content/notenames.js';
@@ -260,7 +260,8 @@ function quizMode(root, o, ctx) {
     else finish(false, 'Heard ' + noteLabel(m).split(' ')[0] + '.');
   }
   function onKey(e) {
-    if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    // with Ctrl, Cmd or Alt held the key is the browser's (Ctrl+F finds, Ctrl+D bookmarks), not an answer
+    if (covered() || e.ctrlKey || e.metaKey || e.altKey || (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName))) return;
     const k = e.key;
     if (!answered && /^[a-gA-G]$/.test(k)) { e.preventDefault(); onLetter(k.toUpperCase()); }
     else if (!answered && (k === '#' || k === '+')) { accSel = 1; paintAcc(); }
