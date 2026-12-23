@@ -12,6 +12,15 @@ html.compact .cols, html.compact .cols > .col { gap: 10px; }
 @media (max-width: 1099px) { .cols > .col { display: contents; } .cols > .col > * { min-width: 0; } .col-late { order: 1; } }
 /* a small phone: two lines about each tool, the rest on its page */
 html.compact .tool-group .t-desc, html.compact .fav-page .t-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* a tool's page: what you play from, then the words and the options (stage in layout.js) */
+.stage, .stage > .st-play, .stage > .st-side { display: grid; gap: 18px; min-width: 0; align-content: start; }
+html.compact .stage, html.compact .stage > .st-play, html.compact .stage > .st-side { gap: 10px; }
+.stage > div > * { min-width: 0; }
+.st-read > summary { min-height: 44px; margin: -8px 0; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; list-style: none; }
+.st-read > summary::-webkit-details-marker { display: none; }
+.st-read > summary::before { content: '▸'; color: var(--muted); transition: transform 0.15s; }
+.st-read[open] > summary::before { transform: rotate(90deg); }
+.st-read > .stack { margin-top: 10px; }
 .moved { border-color: var(--brass); }
 
 /* A laptop: the sections and the search at the left, pages in two columns, the stand at the right */
@@ -48,8 +57,9 @@ html.compact .tool-group .t-desc, html.compact .fav-page .t-desc { display: -web
   body.tr-fs-on, body:has(.sr-fs) { --side: 0px; }
 }
 @media (min-width: 1100px) and (min-height: 480px) {
-  main:has(> .cols) { max-width: 1120px; }
+  main:has(> .cols), main:has(.stage > .st-side) { max-width: 1120px; }
+  .stage:has(> .st-side) { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   .cols:has(> .col:nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
 }
 /* the stand takes the right side: two columns only when there is room for both */
-@media (min-width: 1100px) and (max-width: 1599px) { body.stand-docked .cols:has(> .col:nth-child(2)) { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1100px) and (max-width: 1599px) { body.stand-docked .cols:has(> .col:nth-child(2)), body.stand-docked .stage:has(> .st-side) { grid-template-columns: minmax(0, 1fr); } body.stand-docked main:has(.stage > .st-side) { max-width: 760px; } }

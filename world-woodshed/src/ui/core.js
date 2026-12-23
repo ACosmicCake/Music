@@ -332,12 +332,15 @@ export function openTool(id, opts = {}) {
   const eyebrow = h('span', { class: 'eyebrow rh-eyebrow', text: t.eyebrow || '' }), titleRow = h('div', { class: 'rh-titlerow' }, title);
   const sub = h('p', { class: 'small muted rh-sub', hidden: true }), acts = h('div', { class: 'row rh-acts' });
   const own = !block && !opts.session; // a session's block has its own way on, and is in a routine already
+  // a small phone has one row: what adds to a routine, lists the rest and explains the tool is behind ⋯
+  const more = own ? h('button', { class: 'btn ghost small rh-more', 'aria-label': 'More about this', 'aria-expanded': 'false', onclick: () => { const open = head.classList.toggle('more-open'); more.setAttribute('aria-expanded', String(open)); } }, '⋯') : null;
   function setHead(o) {
+    head.classList.remove('more-open'); if (more) more.setAttribute('aria-expanded', 'false');
     head.classList.toggle('rh-item', !!o);
     title.textContent = o ? o.title : t.title;
     eyebrow.textContent = o ? o.eyebrow || t.title : t.eyebrow || '';
     sub.textContent = (o && o.sub) || ''; sub.hidden = !sub.textContent;
-    titleRow.replaceChildren(...[title, o ? (o.star ? favStar(o.star[0], o.star[1], o.title) : null) : starred ? favStar('tool', id, t.title) : null].filter(Boolean));
+    titleRow.replaceChildren(...[title, o ? (o.star ? favStar(o.star[0], o.star[1], o.title) : null) : starred ? favStar('tool', id, t.title) : null, more].filter(Boolean));
     acts.replaceChildren(...(own ? [...((o && o.actions) || []), addBtn(o ? o.thing : toolThing(id)), o ? (o.all ? h('button', { class: 'btn small ghost rh-all', onclick: o.all[1] }, o.all[0]) : null) : info].filter(Boolean) : []));
     acts.hidden = !acts.children.length;
   }

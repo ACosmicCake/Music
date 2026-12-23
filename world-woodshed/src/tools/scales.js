@@ -16,6 +16,7 @@ import { libraryCards, filterCards, parseSteps, stepsText, toggleStep, listOwn, 
 import { loadScaleLib, loadTuneNotes, drawWhenLoaded } from '../content/lazy.js';
 import { Identifier } from '../ui/identify.js';
 import './scales.css';
+import { stage } from '../ui/layout.js';
 
 const mod12 = x => ((x % 12) + 12) % 12;
 const cards = () => libraryCards(D, E.state.myScales);
@@ -128,7 +129,9 @@ function scalePage(body, p, ctx) {
   const st = { tonic: p.tonic ?? (sc.own ? sc.tonic : (E.state.settings.scaleLibKey ?? 0)), labels: 'deg', sev: false };
   const card = h('div', { class: 'card' }), chordsCard = h('div', { class: 'card' });
   const practise = h('div');
-  body.append(card, practise, chordsCard);
+  // the neck first, then what is said about the scale
+  const about = h('div', { class: 'stack' }), page = stage({ play: [card, chordsCard], read: about, side: practise, label: 'About this scale' });
+  body.append(page);
   const fb = Fretboard({ label: sc.name + ' on the neck', onTap: (si, f) => { A.ensure(); A.fresh(); sound(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2); } });
   const all = cards();
   function draw() {
@@ -139,21 +142,24 @@ function scalePage(body, p, ctx) {
       sub: sc.fam.map(famName).join(' · ') + (sc.region && sc.region !== 'Yours' ? ' · ' + sc.region : ''),
       actions: [h('button', { class: 'btn primary small', onclick: () => playScale(sc.steps, st.tonic) }, '▶ Hear it')], all: ['All scales', () => go('skills', 'scales')] });
     card.innerHTML = '';
-    card.append(...[
+    about.replaceChildren(...[
       sc.aka && !sc.own && !also.length ? h('p', { class: 'small muted', text: sc.aka }) : null,
       same ? h('p', { class: 'small' }, 'Same notes as ', h('button', { class: 'linkbtn', onclick: () => openTool('scale', { params: { id: same.id, tonic: st.tonic }, returnTab: 'skills' }) }, same.name), '.') : null,
       also.length ? h('p', { class: 'small muted', text: 'Also known as: ' + [...new Set(also)].join(' · ') }) : null,
+      sc.note ? h('p', { class: 'small', text: sc.note }) : null
+    ].filter(Boolean));
+    page.querySelector('.st-read').hidden = !about.children.length;
+    card.append(...[
       h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
         h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
-      h('div', { class: 'kv' },
-        h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: sc.steps.map(x => noteName(st.tonic, x, flats)).join('  ') }),
-        h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: sc.steps.map(degName).join(' ') }),
-        h('span', { class: 'muted', text: 'Steps' }), h('span', { class: 'mono', text: stepWords(sc.steps) + '  (' + stepsText(sc.steps) + ')' })),
-      sc.note ? h('p', { class: 'small', text: sc.note }) : null,
       sc.micro ? h('p', { class: 'small sc-microhint', text: '◆ Diamonds sit between the frets: microtones, off the twelve notes. With an extra fret there (a custom fret job) you can play them as written; on a standard neck, bend up from the fret below or slide into them.' }) : null,
       h('div', { class: 'row' },
         h('div', { class: 'seg' }, [['deg', 'Intervals'], ['name', 'Notes']].map(([k, t]) => h('button', { 'aria-pressed': String(st.labels === k), onclick: () => { st.labels = k; draw(); } }, t)))),
-      fb.el
+      fb.el,
+      h('div', { class: 'kv' },
+        h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: sc.steps.map(x => noteName(st.tonic, x, flats)).join('  ') }),
+        h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: sc.steps.map(degName).join(' ') }),
+        h('span', { class: 'muted', text: 'Steps' }), h('span', { class: 'mono', text: stepWords(sc.steps) + '  (' + stepsText(sc.steps) + ')' }))
     ].filter(Boolean));
     fb.mark(neckSpots(sc.steps, st.tonic, E.STRINGS).map(m => ({ s: m.s, f: m.f, kind: m.x === 0 ? 'root' : 'tone', label: st.labels === 'deg' ? (m.x === 0 ? 'R' : degName(m.x)) : noteName(st.tonic, m.x, flats) })));
     const known = D.SCALES.some(x => x.id === sc.id), at = { scale: sc.id, tonic: st.tonic };

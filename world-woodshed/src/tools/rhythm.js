@@ -9,6 +9,7 @@ import { Click, ClickCard, onKeep } from '../ui/keep.js';
 import { soloAt, SOLO_LENS, SOLO_EVERY } from '../solobreak.js';
 import { sayRow, takaRow, sayLegend } from '../syllables.js';
 import { SOUNDS, MIN_STEPS, MAX_STEPS, MINE, soundName, blankRhythm, resize, cycleCell, addSound, removeSound, checkRhythm, toAtlas } from '../myrhythms.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    RHYTHM TOOLS
@@ -231,7 +232,7 @@ tool('rhythms', {
     if (!SOLO_LENS.includes(opt.solo)) opt.solo = 0;
     if (!SOLO_EVERY.includes(opt.soloEvery)) opt.soloEvery = 2;
     const saveOpt = () => E.setSetting('rhythmStudio', { varEvery: opt.varEvery, fills: opt.fills, ghost: opt.ghost, solo: opt.solo, soloEvery: opt.soloEvery, soloClick: opt.soloClick });
-    const card = h('div', { class: 'card' }); body.append(card);
+    const card = h('div', { class: 'card' });
     const sel = h('select', { id: 'rhythm-pick', 'aria-label': 'Rhythm' });
     const NEW = '__new';
     function fillSel() {
@@ -262,10 +263,15 @@ tool('rhythms', {
     const result = h('div', { class: 'stack' });
     const tipsBox = h('div');
     const editor = h('div', { class: 'stack my-rhythm', hidden: true });
-    const setUp = h('div', { class: 'stack' }, h('h3', { text: 'Options' }), h('label', { class: 'stack', for: 'rhythm-tempo' }, h('span', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoRange), tempo), opts);
-    const studio = h('div', { class: 'stack' }, head, gridHolder, now, phase, padHolder, result, setUp, tipsBox);
+    const setUp = h('div', { class: 'card stack' }, h('h3', { text: 'Options' }), h('label', { class: 'stack', for: 'rhythm-tempo' }, h('span', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoRange), tempo), opts);
+    const part = h('p', { class: 'small muted' }), mineRow = h('div', { class: 'row', hidden: true });
+    const studio = h('div', { class: 'stack' }, gridHolder, now, phase, padHolder, result, part, mineRow);
+    // while you make a rhythm of your own, what belongs to the one on show steps aside
+    const page = stage({ play: card, read: [head, tipsBox], side: setUp, label: 'About this rhythm' });
+    body.append(page);
+    const showSide = on => { page.querySelector('.st-side').hidden = !on; };
     const dockStudio = () => ctx.dock({ play: playBtn, extra: [testBtn], focus: gridHolder, options: setUp, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = Math.round(bpm) + d; tempo.oninput(); } } });
-    card.append(h('label', { class: 'stack', for: 'rhythm-pick' }, h('span', { class: 'eyebrow', text: 'Pick a rhythm' }), sel), editor, studio);
+    card.append(sel, editor, studio);
     let grid = null, shownTracks = null;
     const unitLbl = () => (r.unit ? r.unit + '/min' : 'bpm');
     function showGrid(plan) {
@@ -316,9 +322,10 @@ tool('rhythms', {
       // changing the rhythm takes the screen's place: Back leaves the atlas, it does not walk through the ones you tried
       ctx.showItem({ rhythm: r.id }, true);
       ctx.thing('rhythm', r.id);
-      head.append(h('p', { class: 'small muted', text: [nv ? nv + ' variations' : '', nf ? nf + ' fills' : ''].filter(Boolean).join(' · ') + (st ? ' · best recent score ' + Math.round(st.ema * 100) + '%' : '') }), h('p', { class: 'small', text: r.note }),
-        h('p', { class: 'small muted', text: 'Outlined cells are your part: ' + (r.target === 'all' ? 'every dum and tek' : r.mine ? soundName(r.target).toLowerCase() : r.target) + '. It stays the same while the rest varies.' }));
-      if (r.mine) head.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => openEditor(E.state.myRhythms[r.mine]) }, '✎ Edit this rhythm')));
+      head.append(h('p', { class: 'small muted', text: [nv ? nv + ' variations' : '', nf ? nf + ' fills' : ''].filter(Boolean).join(' · ') + (st ? ' · best recent score ' + Math.round(st.ema * 100) + '%' : '') }), h('p', { class: 'small', text: r.note }));
+      part.textContent = 'Outlined cells are your part: ' + (r.target === 'all' ? 'every dum and tek' : r.mine ? soundName(r.target).toLowerCase() : r.target) + '. It stays the same while the rest varies.';
+      mineRow.hidden = !r.mine;
+      mineRow.replaceChildren(...(r.mine ? [h('button', { class: 'btn small', onclick: () => openEditor(E.state.myRhythms[r.mine]) }, '✎ Edit this rhythm')] : []));
       shownTracks = null; showGrid(null); now.innerHTML = '';
       tipsBox.innerHTML = '';
       tipsBox.append(h('details', { class: 'sr-tips' }, h('summary', { class: 'small', text: 'How to say it' }),
@@ -399,11 +406,11 @@ tool('rhythms', {
     /* ---------- Your own rhythm: a run of sixteenths of any length, one row per sound ---------- */
     let draft = null, edLoop = null, delArmed = false;
     const stopHear = () => { if (edLoop) edLoop.stop(); edLoop = null; };
-    function closeEditor() { stopHear(); draft = null; editor.hidden = true; editor.innerHTML = ''; if (studio.hidden) { studio.hidden = false; dockStudio(); } }
+    function closeEditor() { stopHear(); draft = null; editor.hidden = true; editor.innerHTML = ''; if (studio.hidden) { studio.hidden = false; showSide(true); dockStudio(); } }
     function openEditor(saved) {
       stop(); stopHear(); delArmed = false;
       draft = saved ? JSON.parse(JSON.stringify(saved)) : blankRhythm();
-      editor.hidden = false; studio.hidden = true; ctx.dock(null);
+      editor.hidden = false; studio.hidden = true; showSide(false); ctx.dock(null);
       drawEditor();
       const nm = editor.querySelector('input'); if (nm && !saved) nm.focus();
     }

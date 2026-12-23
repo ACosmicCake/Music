@@ -9,6 +9,7 @@ import { MicToggle, TimingMeter, noteLabel } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { selectEl, keyChips } from './practice.js';
 import { ARP_ORDER, ARP_PATTERNS, arpOf, toneLabel, windowNotes, arpPositions, arpSeq, PROGRESSIONS, progOf, progChords, bestPosition, changesLine } from '../arpeggios.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    ARPEGGIOS: the Arpeggio warm-up (one arpeggio in one position, like the Scale warm-up, and the smart plan's
@@ -88,7 +89,7 @@ tool('arpwarm', {
     const report = extra => { Object.assign(sig, extra || {}, { bpm }); if (hooks.signal) hooks.signal('arp:' + st.chord, sig); };
     let loop = null, seq = [], notes = [], rounds = 0;
     const card = h('div', { class: 'card' }), ctl = h('div', { class: 'card' });
-    body.append(card, ctl);
+    body.append(stage({ play: card, side: ctl }));
     const now = h('div', { class: 'big-number mono warm-note', text: '—' });
     const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
     const title = h('h2', { class: 'arp-title' });
@@ -246,7 +247,7 @@ tool('arpchanges', {
     let chords = [], wins = [], line = [], start = 0, errors = [];
     const persist = () => E.setSetting('arpChanges', Object.assign({}, st, { bpm }));
     const card = h('div', { class: 'card' }), ctl = h('div', { class: 'card' });
-    body.append(card, ctl);
+    body.append(stage({ play: card, side: ctl }));
     const nowChord = h('div', { class: 'big-number arp-chord', text: '—' });
     const nextLbl = h('div', { class: 'small muted arp-next' });
     const now = h('div', { class: 'big-number mono warm-note', text: '—' });

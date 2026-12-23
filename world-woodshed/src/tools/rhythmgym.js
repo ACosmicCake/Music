@@ -5,6 +5,7 @@ import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset, feel16On } fro
 import { withStar } from '../ui/favs.js';
 import { dalcrozeView } from './dalcroze.js';
 import { GYM, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf } from '../content/gym.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    RHYTHM GYM: tuplets, polyrhythms, the 16th-note grid, displaced clicks and rhythmic echo.
@@ -112,7 +113,7 @@ tool('gym', {
       if (ex.dz) return dalcrozeView(holder, ex, ctx, { setStop: fn => { stopFn = fn; }, TwoPads });
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
-      const card = h('div', { class: 'card' }); holder.append(card);
+      const card = h('div', { class: 'card' });
       const bpmLbl = h('b', { class: 'mono', text: bpm + ' bpm' });
       const opts = feelOpts(E.state.settings.gymFeel);
       const label = h('div', { class: 'prompt gym-label', text: ex.label(0, run, opts) });
@@ -138,11 +139,9 @@ tool('gym', {
         if (running) go(running);
       } }), 'Two hands: left taps the beat, right your part') : '';
       const f16 = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: feel16On() ? true : null, onchange: e => E.setSetting('feel16', e.target.checked) }), 'Feel the 16ths (soft pulse)');
-      card.append(h('p', { class: 'small', text: ex.desc }),
-        builder, label, tl.el, status, stats,
-        h('div', { class: 'row' }, f16, handsBox),
-        padHolder, result, gameBtn(ex, ctx) ? h('div', { class: 'row' }, gameBtn(ex, ctx)) : '',
-        how);
+      card.append(label, tl.el, status, stats, padHolder, result,
+        h('div', { class: 'row' }, f16, handsBox), gameBtn(ex, ctx) ? h('div', { class: 'row' }, gameBtn(ex, ctx)) : '');
+      holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how], side: builder ? h('div', { class: 'card' }, h('h3', { text: 'Your mix' }), builder) : null }));
       ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
 
       // shared engine for practice (open-ended) and test (fixed bars)
