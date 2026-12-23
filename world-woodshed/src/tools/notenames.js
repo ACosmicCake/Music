@@ -29,7 +29,7 @@ function openNow(staff, kind) {
 }
 
 tool('notenames', {
-  tab: 'train', skill: SKILL, title: 'Note names', eyebrow: 'Reading · treble, bass and grand staff',
+  tab: 'skills', skill: SKILL, title: 'Note names', eyebrow: 'Reading · treble, bass and grand staff',
   desc: 'Name notes and chords on the treble staff, the bass clef and both together, from the lines and spaces out to ledger lines, sharps and flats.',
   render(body, ctx) {
     const p = ctx.params || {};

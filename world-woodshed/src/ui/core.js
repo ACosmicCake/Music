@@ -1,4 +1,5 @@
 /* World Woodshed — UI core: DOM helpers, tabs and routing, tool runner, quiz, fretboard */
+import { place } from '../places.js';
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
@@ -104,16 +105,14 @@ export function regionName(id) { const r = D.REGIONS.find(x => x.id === id); ret
 export const ICONS = {
   today: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>',
   routine: '<svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg>',
-  train: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9a3 3 0 0 1-4-4l7-11z"/><path d="M4 20l3-3"/><path d="M16 6l2 2"/></svg>',
-  learn: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+  skills: '<svg viewBox="0 0 24 24"><path d="M5 20v-9M12 20V4M19 20v-6"/></svg>',
+  world: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
   ear: '<svg viewBox="0 0 24 24"><path d="M7 15c0-6 2-10 6-10s5 3 5 6-3 4-3 6-1 4-3 4-2-1-2-2"/><path d="M11 11a2 2 0 1 1 4 0"/></svg>',
-  rhythm: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8" ry="3"/><path d="M4 8v8c0 1.7 3.6 3 8 3s8-1.3 8-3V8"/><path d="M15 3l3-1M9 3L6 2"/></svg>',
-  play: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9a3 3 0 0 1-4-4l7-11z"/><path d="M4 20l3-3"/><path d="M16 6l2 2"/></svg>'
+  rhythm: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8" ry="3"/><path d="M4 8v8c0 1.7 3.6 3 8 3s8-1.3 8-3V8"/><path d="M15 3l3-1M9 3L6 2"/></svg>'
 };
 // Practice (id today) holds the planner, your session and what to do next; your routines and Progress are pages under it
-export const TABS = [['today', 'Practice'], ['train', 'Train'], ['learn', 'Learn']];
-// old tab names still work in links: #ear opens Train on its Ear section, #atlas opens Learn
-export const TAB_ALIASES = { practice: ['today'], ear: ['train', 'ear'], rhythm: ['train', 'rhythm'], play: ['train', 'play'], atlas: ['learn', 'styles'], transcribe: ['library', 'recordings'] };
+// (Songs, id library, is put second by src/ui/library.js); Skills and World took over from Train and Learn
+export const TABS = [['today', 'Practice'], ['skills', 'Skills'], ['world', 'World']];
 export const ui = { tab: 'today', cleanup: null, runner: null, plan: null, section: {} };
 
 /* ---------- history: every screen has its own address, so Back steps back one screen ----------
@@ -127,7 +126,7 @@ const navStack = [];
 let navIdx = (history.state && typeof history.state.ww === 'number') ? history.state.ww : 0, restoring = false, replacing = false;
 // the app draws its pages itself, so it also puts the scroll back itself (popstate below)
 try { history.scrollRestoration = 'manual'; } catch (e) { /* old browser */ }
-const tabPage = hash => /^#[a-z]+(\/[a-z]+)?$/.test(hash) && TABS.some(t => '#' + t[0] === hash.split('/')[0]);
+const tabPage = hash => TABS.some(t => '#' + t[0] === hash);
 export function remember(hash, restore) {
   const cur = navStack[navIdx], st = history.state;
   const fresh = !(st && typeof st.ww === 'number'); // an entry the browser made itself: a typed or followed link
@@ -150,7 +149,7 @@ export function up(isUp, draw) {
   if (navIdx > 0 && prev && isUp(prev)) history.back(); else replaceScreen(draw);
 }
 export function upTab(tab, section) {
-  up(p => p === '#' + tab || (section ? p === '#' + tab + '/' + section : p.startsWith('#' + tab + '/') && tabPage(p)), () => go(tab, section));
+  up(p => p === '#' + tab + (section ? '/' + section : ''), () => go(tab, section));
 }
 export const canGoBack = () => navIdx > 0;
 /* the in-app ← Back: one screen back, or to fallback when this is the first screen of the visit */
@@ -162,7 +161,7 @@ export function openRoute(hash) {
   try {
     if (ROUTES[head] && ROUTES[head](rest.map(decodeURIComponent), '#' + raw) !== false) return true;
   } catch (e) { console.error(e); }
-  if (TABS.some(t => t[0] === head) || TAB_ALIASES[head]) { go(head, rest[0] || undefined); return true; }
+  if (TABS.some(t => t[0] === place(head)[0])) { go(head, rest[0] || undefined); return true; }
   return false;
 }
 ROUTES.tool = ([id, ...rest]) => { if (!TOOLS[id]) return false; openTool(id, { returnTab: TOOLS[id].tab, params: itemParams(TOOLS[id], rest) }); };
@@ -206,13 +205,13 @@ export function applyDisplay() {
 export function renderTabs() {
   document.body.classList.toggle('in-tool', !!ui.runner);
   document.body.classList.toggle('in-settings', !!ui.runner && ui.runner.id === 'settings');
-  // the Sing it line shows on the practice pages and inside tools, not on Learn, Library or Settings
+  // the Sing it line shows on the practice pages and inside tools, not on Songs, World or Settings
   document.body.classList.toggle('remind-here', ui.runner ? !!TOOLS[ui.runner.id] && ui.runner.id !== 'lesson' : ui.tab === 'today' || ui.tab === 'routine');
   tabsEl.innerHTML = '';
   TABS.forEach(([id, label]) => {
     // inside a tool, the tab it was opened from stays marked (not as the current page), so you know where Back goes
     const back = ui.runner && ((ui.runner.opts && ui.runner.opts.returnTab) || (TOOLS[ui.runner.id] ? TOOLS[ui.runner.id].tab || 'today' : ui.tab));
-    const from = !!back && (TAB_ALIASES[back] ? TAB_ALIASES[back][0] : back === 'routine' ? 'today' : back) === id;
+    const from = !!back && (back === 'routine' ? 'today' : place(back)[0]) === id;
     const here = ui.tab === id || (id === 'today' && ui.tab === 'routine'); // your routines are a page of Practice
     const b = h('button', { class: 'tab' + (from ? ' from' : ''), 'aria-current': here && !ui.runner ? 'page' : null, onclick: () => go(id) });
     b.innerHTML = ICONS[id];
@@ -248,12 +247,11 @@ document.addEventListener('keydown', e => {
   if (bk) bk.click(); else back();
 });
 export function go(tab, section) {
-  if (TAB_ALIASES[tab]) { section = TAB_ALIASES[tab][1]; tab = TAB_ALIASES[tab][0]; }
-  if (section) ui.section[tab] = section;
+  [tab, section] = place(tab, section);
+  if (section && tab === 'skills') { hooks.openSkill(section); return; } // a skill has a page of its own
   teardown();
   ui.tab = tab; ui.runner = null;
-  const sec = ui.section[tab];
-  remember('#' + tab + (sec ? '/' + sec : ''), () => go(tab, sec));
+  remember('#' + tab, () => go(tab));
   renderTabs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
@@ -271,21 +269,23 @@ function pathTo(el) {
   for (let n = el; n && n !== view; n = n.parentElement) { if (!n.parentElement) return null; path.unshift([...n.parentElement.children].indexOf(n)); }
   return path;
 }
+// the page's sections, those in its two columns (src/ui/layout.js) one by one
+const sectionsOn = () => [...view.children].flatMap(n => (n.classList.contains('cols') ? [...n.children].flatMap(c => [...c.children]) : [n]));
 function redrawToday() {
   todayQueued = false;
   if (ui.runner || ui.tab !== 'today') return;
-  const y = window.scrollY, old = [...view.children];
+  const y = window.scrollY, old = sectionsOn();
   const focused = view.contains(document.activeElement) ? document.activeElement : null, fpath = focused && pathTo(focused);
   view.innerHTML = '';
   try { PAGES.today(); } catch (e) { view.innerHTML = ''; failure(view, e, 'Practice'); window.scrollTo(0, y); return; }
   viewHeading(); // as the first draw left it, so an unchanged heading compares equal
-  [...view.children].forEach((n, i) => {
+  sectionsOn().forEach((n, i) => {
     const o = old[i];
     if (!o || o.tagName !== n.tagName) return;
     const od = [...o.querySelectorAll('details')].concat(o.tagName === 'DETAILS' ? [o] : []);
     const nd = [...n.querySelectorAll('details')].concat(n.tagName === 'DETAILS' ? [n] : []);
     if (od.length === nd.length) nd.forEach((d, k) => { d.open = od[k].open; });
-    if (o.isEqualNode(n)) view.replaceChild(o, n);
+    if (o.isEqualNode(n)) n.replaceWith(o);
   });
   if (focused && !focused.isConnected && fpath) {
     let t = view;

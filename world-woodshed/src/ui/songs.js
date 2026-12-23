@@ -173,6 +173,23 @@ export function sectionsCard(e) {
       h('span', { class: 'sec-bar', 'aria-hidden': 'true' }, h('i', { style: { width: Math.min(100, Math.round(r.best / of * 100)) + '%' } })), h('span', { class: 'mono small', text: done ? 'up to speed' : r.best + ' of ' + of }));
   }));
 }
+/* Practice → Pick up where you left off: the songs you worked on last (up to two, from the last month), each one tap
+   from where you were in it. The one open last in Transcribe on this device comes first. */
+export function resumeCard() {
+  let last = null; try { last = localStorage.getItem('ww-tr-last'); } catch (e) { /* private window */ }
+  const items = (E.state.cur && E.state.cur.items) || {}, since = Date.now() - 30 * 86400000;
+  const when = x => Math.max(x.t || 0, (items['piece:' + x.key] || {}).last || 0) + (x.recs.some(r => r.id === last) ? 1e13 : 0);
+  const xs = songs().filter(x => x.recs.length || x.tune || (x.entry && x.entry.status !== 'want')).map(x => [x, when(x)]).filter(([, t]) => t > since).sort((a, b) => b[1] - a[1]).slice(0, 2).map(p => p[0]);
+  if (!xs.length) return null;
+  return h('section', { class: 'card stack resume-card' }, h('div', { class: 'spread' }, h('h2', { text: 'Pick up where you left off' }), h('button', { class: 'btn small ghost', onclick: () => goSongs() }, 'All songs')),
+    xs.map(x => {
+      const rec = x.recs.find(r => r.id === last), weak = !rec && weakest(sectionsOf(x.entry));
+      const [line, open] = rec ? [recLine(rec), () => openRec(rec)] : weak ? ['Bars ' + weak.from + ' to ' + weak.to + ', clean at ' + weak.best + ' of ' + (weak.of || weak.best), () => openSection(x.entry, weak)]
+        : x.tune ? ['With the band', () => openTune(x.tune)] : x.recs[0] ? [recLine(x.recs[0]), () => openRec(x.recs[0])] : [x.by || 'Its page', () => lib.entryPage(x.key)];
+      return h('div', { class: 'part' }, h('button', { class: 'resume-name', type: 'button', onclick: () => lib.entryPage(x.key) }, h('b', { text: x.title }), h('span', { class: 'small muted', text: line })),
+        h('button', { class: 'btn small', type: 'button', 'aria-label': 'Pick up ' + x.title, onclick: open }, '▶ Pick up'));
+    }));
+}
 /* The one thing to practise: the section furthest from its tempo, or the best way to play the song */
 export function practiseBtn(song) {
   const weak = weakest(sectionsOf(song.entry)), b = (label, fn) => h('button', { class: 'btn primary', type: 'button', onclick: fn }, label);

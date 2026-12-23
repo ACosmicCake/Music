@@ -76,7 +76,7 @@ export const Rolling = {
       if (E.saveNow) await E.saveNow(); // the entry itself, now, not in the next batch of saves
       if (R.ring === ring) ring.dropUntil(snap.end); // start afresh: keep only what was played while it saved
       R.saved = { id, title, at: Date.now() };
-      toast('Saved to the Library: ' + title);
+      toast('Saved to Songs: ' + title);
       return id;
     } catch (err) {
       console.error(err);
@@ -98,7 +98,7 @@ function rollingPanel() {
   const status = h('p', { class: 'rec-status', 'aria-live': 'polite' });
   const btns = h('div', { class: 'row' });
   const savedRow = h('p', { class: 'small', hidden: true });
-  const note = h('p', { class: 'small muted', text: 'It is kept in memory on this computer only. Nothing is saved until you press Save; then it goes to your Library, where you can listen to it, transcribe it or download it.' });
+  const note = h('p', { class: 'small muted', text: 'It is kept in memory on this computer only. Nothing is saved until you press Save; then it goes to your songs, where you can listen to it, transcribe it or download it.' });
   const el = h('div', { class: 'stack rec-roll' }, status, btns, savedRow, note);
   function paint() {
     const st = R.state;
@@ -123,7 +123,7 @@ function rollingPanel() {
     }
     savedRow.innerHTML = '';
     savedRow.hidden = !R.saved && !R.failed;
-    if (R.failed) savedRow.append(h('span', { class: 'rec-failed', text: 'The last Save didn’t reach the Library (' + R.failed.why + '). The recording is still here, so try again' + (R.failed.file ? ', or ' : '.') }),
+    if (R.failed) savedRow.append(h('span', { class: 'rec-failed', text: 'The last Save didn’t reach Songs (' + R.failed.why + '). The recording is still here, so try again' + (R.failed.file ? ', or ' : '.') }),
       R.failed.file ? h('button', { class: 'btn small', onclick: () => shareBlob(R.failed.file.name, R.failed.file, R.failed.file.name) }, 'download it again') : null);
     else if (R.saved) savedRow.append('Saved ', h('b', { text: R.saved.title }), ' ', h('button', { class: 'btn small ghost', onclick: () => { closePop(); entryPage(R.saved.id); } }, 'Open it'));
   }
@@ -236,14 +236,14 @@ async function keepTake(title) {
   T.state = 'saving'; onTake();
   try {
     T.savedId = await addToLibrary({ title: T.title, status: 'want', source: 'recorder', files: [new File([T.blob], fileName(T.title, T.ext), { type: T.blob.type })] });
-    T.state = 'saved'; toast('Kept in the Library');
+    T.state = 'saved'; toast('Kept in Songs');
   } catch (e) { console.error(e); T.state = 'ready'; toast('Could not keep it' + (e && e.message ? ': ' + e.message : '')); }
   onTake();
 }
 
 tool('recorder', {
   tab: 'play', skill: null, title: 'Record a take', eyebrow: 'Record yourself · listen back',
-  desc: 'Record yourself playing, listen back, then keep it in the Library or delete it. On a laptop the app can also keep the last 20 minutes all the time, so a good improvisation can be saved after you played it.',
+  desc: 'Record yourself playing, listen back, then keep it in Songs or delete it. On a laptop the app can also keep the last 20 minutes all the time, so a good improvisation can be saved after you played it.',
   render(body) {
     const card = h('div', { class: 'card stack rec-take' });
     let tick = null, confirmDel = false;
@@ -251,7 +251,7 @@ tool('recorder', {
       card.innerHTML = '';
       clearInterval(tick); tick = null;
       if (T.state === 'idle' || T.state === 'starting') {
-        card.append(h('p', { text: 'Play something, then listen back. Keep the take in the Library, or delete it and try again.' }),
+        card.append(h('p', { text: 'Play something, then listen back. Keep the take in Songs, or delete it and try again.' }),
           h('div', { class: 'row' }, h('button', { class: 'btn brass rec-go', disabled: T.state === 'starting' ? true : null, onclick: async () => { T.why = ''; const p = startTake(); draw(); await p; draw(); } }, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), T.state === 'starting' ? 'Opening the mic…' : 'Record')));
         if (T.why) card.append(h('p', { class: 'small muted', text: T.why }));
       } else if (T.state === 'recording') {
@@ -271,14 +271,14 @@ tool('recorder', {
         const name = h('input', { type: 'text', class: 'rec-name', value: T.title, 'aria-label': 'Name', maxlength: '120', disabled: T.state !== 'ready' ? true : null });
         card.append(h('audio', { controls: true, src: T.url, preload: 'metadata', class: 'rec-audio' }));
         if (T.state === 'saved') {
-          card.append(h('p', null, 'Kept in the Library as ', h('b', { text: T.title }), '.'),
-            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { dropTake(); draw(); } }, 'Record another'), h('button', { class: 'btn small', onclick: () => entryPage(T.savedId) }, 'Open it in the Library')));
+          card.append(h('p', null, 'Kept in Songs as ', h('b', { text: T.title }), '.'),
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { dropTake(); draw(); } }, 'Record another'), h('button', { class: 'btn small', onclick: () => entryPage(T.savedId) }, 'Open it in Songs')));
         } else if (confirmDel) {
           card.append(h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete this take? It was never saved.' }),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { confirmDel = false; draw(); } }, 'Keep it'), h('button', { class: 'btn small danger', onclick: () => { confirmDel = false; dropTake(); draw(); } }, 'Delete'))));
         } else {
           card.append(h('label', { class: 'stack field' }, h('span', { class: 'eyebrow', text: 'Name' }), name),
-            h('div', { class: 'row' }, h('button', { class: 'btn brass', disabled: T.state === 'saving' ? true : null, onclick: () => keepTake(name.value) }, T.state === 'saving' ? 'Keeping it…' : 'Keep it in the Library'),
+            h('div', { class: 'row' }, h('button', { class: 'btn brass', disabled: T.state === 'saving' ? true : null, onclick: () => keepTake(name.value) }, T.state === 'saving' ? 'Keeping it…' : 'Keep it in Songs'),
               h('button', { class: 'btn small ghost', onclick: () => { confirmDel = true; draw(); } }, 'Delete')));
         }
       }

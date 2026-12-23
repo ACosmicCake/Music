@@ -29,7 +29,7 @@ const HINT_FAMS = [['auto', 'Best for the chart'], ['grip', 'Full grips'], ['she
 const OWN_EXAMPLE = '[A] |: Dm9 | G13 | Cmaj9 | A7alt :|\n[B] Fm7 >Bb13 | Ebmaj7#11 | Dm7b5 | G7b9#11 |';
 
 tool('chartread', {
-  tab: 'train', skill: 'reading', title: 'Chord charts', eyebrow: 'Reading · chord symbols in time',
+  tab: 'skills', skill: 'reading', title: 'Chord charts', eyebrow: 'Reading · chord symbols in time',
   desc: 'Read a chord chart and play it in time with the band or a click: pop, jazz, blues, funk or free charts with no key, in triads up to altered and extended chords, with repeats, endings and pushes. Tap any chord to see the ways to play it.',
   render(body, ctx) {
     const saved = E.state.settings.chartRead || {};

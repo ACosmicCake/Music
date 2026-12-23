@@ -104,15 +104,17 @@ export function setDone(kids) {
 
 /* ---------- the floor ---------- */
 const shown = x => x && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden';
+// the tabs, when they are at the bottom (on a laptop they are a menu at the left, skills.css)
+const tabBar = () => { const t = document.querySelector('.tabs'); return shown(t) && t.getBoundingClientRect().top > 60 ? t : null; };
 export function floor() {
-  const top = [document.querySelector('.tabs'), el].filter(shown).reduce((t, x) => Math.min(t, x.getBoundingClientRect().top), window.innerHeight);
+  const top = [tabBar(), el].filter(shown).reduce((t, x) => Math.min(t, x.getBoundingClientRect().top), window.innerHeight);
   return Math.max(0, Math.round(window.innerHeight - top));
 }
 export function setFloor() {
   // the dock stands on the tabs when they show
-  const tabs = document.querySelector('.tabs');
-  el.style.bottom = (shown(tabs) ? Math.round(tabs.getBoundingClientRect().height) : 0) + 'px';
-  el.classList.toggle('at-edge', !shown(tabs));
+  const tabs = tabBar();
+  el.style.bottom = (tabs ? Math.round(tabs.getBoundingClientRect().height) : 0) + 'px';
+  el.classList.toggle('at-edge', !tabs);
   const f = floor() + 'px';
   if (document.body.style.getPropertyValue('--floor') === f) return;
   document.body.style.setProperty('--floor', f);

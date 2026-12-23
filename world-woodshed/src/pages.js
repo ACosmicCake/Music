@@ -1,7 +1,7 @@
 import D from './data.js';
 import E from './engine.js';
 import { practiceDate } from './day.js';
-import { view, h, s, toast, bar, ui, go, TOOLS, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks, gearIcon } from './ui/core.js';
+import { view, h, s, toast, bar, ui, go, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks, gearIcon } from './ui/core.js';
 import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
 import { ribbon, awayButton } from './ui/routine.js';
@@ -21,7 +21,6 @@ import { goalCard, applyRamp } from './ui/goal.js';
 import { weekReviewCard } from './ui/weekreview.js';
 import { impactSettingsCard } from './ui/garden.js';
 import { islandCard } from './ui/islandcard.js';
-import { clubCard } from './tools/club.js';
 import Samples from './samples.js';
 import A from './audio.js';
 import { VOICES } from './guitars.js';
@@ -29,79 +28,15 @@ import { SAMPLE_SOURCES } from './content/samples.js';
 import * as Rem from './reminder.js';
 import { statsPage, heatmap, dayChart } from './ui/stats.js';
 import { tasteSettingsCard, becauseCard } from './ui/taste.js';
-import { favList, withStar, repaintStars } from './ui/favs.js';
-import { GYM } from './content/gym.js';
-import { bestLine } from './ui/games.js';
+import './ui/skills.js';
+import { cols } from './ui/layout.js';
+import './ui/library.js'; // before songs.js, which it fills in
+import { resumeCard } from './ui/songs.js';
 import { nextUpLine } from './ui/things.js';
 
 /* ======================================================
    PAGES
    ====================================================== */
-function toolTile(id, extra) {
-  const t = TOOLS[id];
-  let m = t.skill && E.SKILLS[t.skill] ? Math.round(E.mastery(t.skill)) : null;
-  if (m === 0 && !(E.state.skills[t.skill] || {}).last) m = null; // not tried yet: no score, rather than a 0% that reads as failing
-  // a game shows your high score instead
-  const meter = t.meter ? t.meter() : t.game ? bestLine(t.game) : m !== null ? m + '%' : '';
-  const tile = h('button', { class: 'tile' + (t.game ? ' game-tile' : ''), onclick: () => openTool(id, extra || {}) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: t.desc }), h('span', { class: 't-meter', text: meter }));
-  return extra && extra.star ? withStar(tile, 'tool', id, t.title, extra.star) : tile;
-}
-/* A favourite's tile on Train → ★ Favourites: tools, Rhythm gym and technique exercises, style drills (src/ui/favs.js) */
-function favTile(f, redraw) {
-  const go = (tool, params, title, desc) => withStar(h('button', { class: 'tile', onclick: () => openTool(tool, { params, returnTab: 'train' }) }, h('span', { class: 't-title', text: title }), h('span', { class: 't-desc', text: desc })), f.kind, f.id, title, redraw);
-  if (f.kind === 'tool') return TOOLS[f.id] ? toolTile(f.id, { returnTab: 'train', star: redraw }) : null;
-  if (f.kind === 'gym') { const x = GYM.find(g => g.id === f.id); return x && TOOLS.gym ? go('gym', { ex: x.id }, x.name, 'Rhythm gym · ' + x.desc.split('. ')[0] + '.') : null; }
-  if (f.kind === 'tech') { const x = D.EXERCISES.find(e => e.id === f.id); return x && TOOLS.technique ? go('technique', { exercise: x.id }, x.name, 'Technique · ' + (x.how || '').split('. ')[0]) : null; }
-  if (f.kind === 'drill') { const x = D.DRILLS.find(d => d.id === f.id); return x && TOOLS.drill ? go('drill', { drill: x.id }, x.name, 'Style drill · ' + (x.goal || '')) : null; }
-  return null;
-}
-/* Train → ★ Favourites: everything starred, grouped by kind. Unstarring a tile here takes it off the page. */
-const FAV_GROUPS = [
-  ['Tools', f => f.kind === 'tool' && !(TOOLS[f.id] || {}).game],
-  ['Games', f => f.kind === 'tool' && !!(TOOLS[f.id] || {}).game],
-  ['Rhythm gym', f => f.kind === 'gym'],
-  ['Technique', f => f.kind === 'tech'],
-  ['Style drills', f => f.kind === 'drill']
-];
-function favPage() {
-  const page = h('div', { class: 'stack fav-page' });
-  const draw = () => {
-    page.innerHTML = '';
-    const all = favList();
-    FAV_GROUPS.forEach(([name, test]) => {
-      const tiles = all.filter(test).map(f => favTile(f, draw)).filter(Boolean);
-      if (tiles.length) page.append(h('section', { class: 'stack tool-group' }, h('h2', { class: 'eyebrow', text: name }), h('div', { class: 'tools' }, tiles)));
-    });
-    if (!page.childNodes.length) page.append(h('div', { class: 'card stack' }, h('h2', { text: 'Nothing starred yet' }),
-      h('p', { class: 'small', text: 'Tap ☆ beside any tool or game in Train, a Rhythm gym or technique exercise, or a style drill, and it comes here, so what you practise most is one tap away. Your favourites sync to your other devices with the rest of your progress.' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => go('train', 'all') }, 'See every tool'))));
-  };
-  draw();
-  return page;
-}
-/* Train: every tool once, in one list grouped by what it trains. Favourites, No guitar and Games are filters
-   over it (No guitar and Games used to be copies of tools from the other sections), and the search field
-   narrows it as you type. Old section links (#ear, #rhythm, #play) open the list at their group. */
-const TRAIN_GROUPS = [
-  ['ear', 'Ear', ['intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'drone']],
-  ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmid', 'clock', 'metronome']],
-  ['play', 'Hands and the neck', ['tuner', 'scalewarm', 'arpwarm', 'arpchanges', 'technique', 'fretboard', 'frets']],
-  ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate']],
-  ['tunes', 'Tunes, improvising and recording', ['drill', 'repertoire', 'callresp', 'constraint', 'phrases', 'recorder']],
-  ['games', 'Games', ['tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']],
-  ['away', 'Away from the guitar', ['commute', 'away']]
-];
-// the tools that need nothing but the phone (the No guitar filter)
-const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'tower', 'lighthouse', 'firefly', 'tightrope', 'twodrums', 'parrot', 'formgame']);
-const TRAIN_FILTERS = [['all', 'All'], ['favs', '★ Favourites'], ['away', 'No guitar'], ['games', 'Games']];
-const TRAIN_TIPS = {
-  all: 'Scale warm-up and Technique ladders raise the tempo only when you play clean. Be honest with yourself. No sound on an iPhone? Turn off silent mode; it mutes web audio.',
-  favs: 'Stars are kept with your progress, so they follow you to every device you sync. Smart practice mixes one into most sessions, after what is due for review.',
-  away: 'Ear training, rhythm taps, fretboard quizzes and reading all work with just the phone. Any routine can also run in no-guitar mode: Practice → Your routines.',
-  games: 'Every game counts as practice: its time goes to the skill it trains and its answers into your progress there. High scores are your own, synced to your other devices. Your club grows with every kind of practice.'
-};
-const trainQ = { q: '' };
-hooks.trainTools = new Set(TRAIN_GROUPS.flatMap(g => g[2])); // the search, kept while the app is open
 // when a session put aside with Finish for now was left: today, yesterday or the weekday
 function parkedWhen(ts) {
   const d = practiceDate(ts), ago = Math.round((practiceDate() - d) / 86400000);
@@ -125,10 +60,10 @@ function nextIdeas() {
   const lessonsDone = D.LESSONS.filter(l => E.lessonDone(l.id)).length;
   const nl = D.LESSONS.find(l => !E.lessonDone(l.id));
   if (nl) out.push(card('Theory course · ' + lessonsDone + '/' + D.LESSONS.length, nl.title, nl.summary,
-    [h('button', { class: 'btn small brass', onclick: () => lessonPage(nl) }, (lessonsDone ? 'Continue' : 'Start') + ' · ' + nl.minutes + ' min'), h('button', { class: 'btn small ghost', onclick: () => go('learn', 'theory') }, 'All lessons')]));
+    [h('button', { class: 'btn small brass', onclick: () => lessonPage(nl) }, (lessonsDone ? 'Continue' : 'Start') + ' · ' + nl.minutes + ' min'), h('button', { class: 'btn small ghost', onclick: () => go('skills', 'theory') }, 'All lessons')]));
   const rw = E.regionOfWeek(), rec = nextRecording(rw);
   out.push(card('Style of the week', rw.name, rec ? 'Next to hear: ' + rec.work + ', ' + rec.artist + ' (' + rec.year + ').' : rw.summary,
-    [h('button', { class: 'btn small brass', onclick: () => openTool('listening', { params: { region: rw.id }, returnTab: 'today' }) }, '▶ Listen'), h('button', { class: 'btn small', onclick: () => regionPage(rw) }, 'Explore'), h('button', { class: 'btn small ghost', onclick: () => go('learn', 'styles') }, 'Pick another')],
+    [h('button', { class: 'btn small brass', onclick: () => openTool('listening', { params: { region: rw.id }, returnTab: 'today' }) }, '▶ Listen'), h('button', { class: 'btn small', onclick: () => regionPage(rw) }, 'Explore'), h('button', { class: 'btn small ghost', onclick: () => go('world') }, 'Pick another')],
     'area-' + rw.area.toLowerCase().replace(/[^a-z]+/g, '-')));
   // drills, tunes and styles that match your favourite players and what you listen to on Spotify
   const because = becauseCard();
@@ -138,6 +73,7 @@ function nextIdeas() {
 
 /* Progress: the goal and streaks, the week, every skill, weak spots and the journal (Today used to hold all of it) */
 ROUTES.progress = () => progressPage();
+hooks.openProgress = () => progressPage();
 export function progressPage() {
   teardown(); ui.runner = { id: 'progress', opts: {} }; ui.tab = 'today'; remember('#progress', progressPage); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
@@ -254,74 +190,38 @@ Object.assign(PAGES, {
       } else pc.append(smartPlanner({ compact: true }));
     }
     const waiting = ses && !ses.parked ? '' : nextUpLine();
-    if (waiting) view.append(waiting);
-    view.append(pc);
+    const main = [waiting, pc], side = []; // on a laptop, what to do now at the left and the rest at the right
     // the ways in besides the planner, on one row
-    view.append(h('div', { class: 'row practice-ways' },
+    main.push(h('div', { class: 'row practice-ways' },
       h('button', { class: 'btn small', onclick: () => go('routine') }, E.routines().length ? 'New or edit routines →' : 'Build your own routine →'),
       h('button', { class: 'btn small', onclick: () => openTool('commute', { returnTab: 'today' }) }, 'On the go, no guitar →')));
 
+    // the songs you were in the middle of
+    side.push(resumeCard());
+
     // last week, from Monday until you put it away
     const review = ses ? null : weekReviewCard({ today: true });
-    if (review) view.append(review);
+    if (review) side.push(review);
 
     // next up: one suggestion, the rest folded under it
     const ideas = nextIdeas();
     if (ideas.length) {
-      view.append(h('section', { class: 'stack next-up' }, h('h2', { class: 'eyebrow', text: 'Next up' }), ideas[0],
+      side.push(h('section', { class: 'stack next-up' }, h('h2', { class: 'eyebrow', text: 'Next up' }), ideas[0],
         ideas.length > 1 ? h('details', { class: 'foldwrap more-ideas' }, h('summary', {}, 'More ideas (' + (ideas.length - 1) + ')'), h('div', { class: 'stack' }, ideas.slice(1))) : null));
     }
 
     // your island: the club on it (guests and tips from today's practice) and, once the daily Action has started
     // counting, a real tree, kelp plant or bottles collected for every 10 hours
-    view.append(islandCard());
+    side.push(islandCard());
 
     // the styles to work on first, folded
     if (!ses && !st.settings.prefsDismissed) {
       const chosen = (Cur.prefs().styles || []).map(id => (D.REGIONS.find(r => r.id === id) || {}).name).filter(Boolean);
-      view.append(h('details', { class: 'foldwrap prefs-fold', id: 'learning-plan' }, h('summary', {}, h('span', { class: 'stack', style: { gap: '1px' } }, 'Your learning plan',
+      side.push(h('details', { class: 'foldwrap prefs-fold', id: 'learning-plan' }, h('summary', {}, h('span', { class: 'stack', style: { gap: '1px' } }, 'Your learning plan',
         h('span', { class: 'small muted', style: { fontFamily: 'var(--font-body)', fontWeight: 400 }, text: chosen.length ? chosen.join(', ') : 'Pick the styles to work on first' }))),
         learningPrefsCard({ compact: true, dismiss: () => { E.setSetting('prefsDismissed', true); } })));
     }
-  },
-  train() {
-    // the filter, or an old section name (#ear, #rhythm, #play) that opens All at its group
-    const asked = ui.section.train;
-    const jump = TRAIN_GROUPS.some(g => g[0] === asked) && asked !== 'games' && asked !== 'away' ? asked : null;
-    const filter = TRAIN_FILTERS.some(f => f[0] === asked) ? asked : jump ? 'all' : favList().length ? 'favs' : 'all';
-    view.append(h('div', { class: 'pagehead' }, h('span', { class: 'eyebrow', text: 'Train' }), h('h1', { text: 'Every tool, by what it trains' })));
-    const search = h('input', { type: 'search', class: 'search', placeholder: 'Search the tools: metronome, clave, sight-reading…', 'aria-label': 'Search the tools', value: trainQ.q });
-    view.append(h('div', { class: 'stack train-top' }, search,
-      h('div', { class: 'chips train-filters', role: 'group', 'aria-label': 'Show' }, TRAIN_FILTERS.map(([k, label]) =>
-        h('button', { class: 'chip', 'aria-pressed': String(k === filter), onclick: () => go('train', k) }, label)))));
-    const redraw = () => repaintStars(view);
-    const list = h('div', { class: 'stack train-list' });
-    view.append(list);
-    const words = t => [t.title, t.desc, t.eyebrow].join(' ').toLowerCase();
-    function draw() {
-      list.innerHTML = '';
-      const q = trainQ.q.trim().toLowerCase();
-      if (filter === 'favs' && !q) { list.append(favPage()); return; }
-      if (filter === 'games' && !q && TOOLS.club) list.append(clubCard({ where: 'games' }));
-      let shown = 0;
-      TRAIN_GROUPS.forEach(([gid, name, ids]) => {
-        const keep = ids.filter(id => TOOLS[id]
-          && (filter !== 'away' || NO_GUITAR.has(id))
-          && (filter !== 'games' || gid === 'games')
-          && (filter !== 'favs' || favList().some(f => f.kind === 'tool' && f.id === id))
-          && (!q || q.split(/\s+/).every(w => words(TOOLS[id]).includes(w))));
-        if (!keep.length) return;
-        shown += keep.length;
-        list.append(h('section', { class: 'stack tool-group', id: 'tg-' + gid }, h('h2', { class: 'eyebrow', text: name }),
-          h('div', { class: 'tools' }, keep.map(id => toolTile(id, { returnTab: 'train', star: redraw })))));
-      });
-      if (!shown) list.append(h('p', { class: 'muted', text: q ? 'No tool matches “' + trainQ.q.trim() + '”. Try another word, or look in Learn for styles, lessons and scales.' : 'Nothing here yet.' }));
-    }
-    search.addEventListener('input', () => { trainQ.q = search.value; draw(); });
-    draw();
-    if (jump) { const g = view.querySelector('#tg-' + jump); if (g) g.scrollIntoView({ block: 'start' }); }
-    view.append(h('p', { class: 'small muted', text: TRAIN_TIPS[filter] }));
-    view.append(settingsLink('Your guitar (tuning, capo, left-handed), display, sounds and microphone'));
+    cols(main, side);
   }
 });
 
@@ -352,11 +252,6 @@ function resetConfirm() {
 
 // Settings, from the top of Practice (the stand has the same gear)
 const gearBtn = () => h('button', { class: 'gear', type: 'button', 'aria-label': 'Settings', title: 'Settings', onclick: () => settingsPage() }, gearIcon());
-/* A way to Settings at the foot of a page (the gear on Practice and on the stand are the others) */
-function settingsLink(what) {
-  return h('button', { class: 'tile settings-link', onclick: () => settingsPage() }, h('span', { class: 't-title', text: 'Settings' }), h('span', { class: 't-desc', text: what }), h('span', { class: 't-meter', 'aria-hidden': 'true', text: '→' }));
-}
-
 /* ======================================================
    SETTINGS: everything about this device and your progress, in one place (the gear on Practice and on the stand)
    ====================================================== */

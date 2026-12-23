@@ -103,7 +103,7 @@ function names(d, v) {
 }
 
 tool('drill', {
-  item: ['drill'], tab: 'train', skill: null, title: 'Style drills', eyebrow: 'Play · exercises from each tradition',
+  item: ['drill'], tab: 'skills', skill: null, title: 'Style drills', eyebrow: 'Play · exercises from each tradition',
   desc: 'Concrete exercises for every style, with a backing loop, notation, variations that change as you go, and a tempo that climbs when you play clean.',
   render(body, ctx) {
     const holder = h('div', { class: 'section' }); body.append(holder);
@@ -258,7 +258,7 @@ tool('drill', {
         if (!t || E.guitar().tuning === t.id) return '';
         const cur = (E.TUNINGS.find(x => x.id === E.guitar().tuning) || E.TUNINGS[0]).name;
         return h('div', { class: 'callout' }, h('p', { class: 'small', text: 'This drill is written for ' + t.name + ' tuning (' + t.midi.map(m => D.NOTE_NAMES[m % 12]).join(' ') + ', low to high); the app is set to ' + cur + ', so the fretboard and tab would show other frets.' }),
-          h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => { E.setGuitar({ tuning: t.id }); toast('The whole app now uses ' + t.name + '. Settings → Your guitar changes it back.'); open(d); } }, 'Use ' + t.name), h('button', { class: 'btn small ghost', onclick: () => openTool('tuner', { returnTab: 'train' }) }, 'Reference tones')));
+          h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => { E.setGuitar({ tuning: t.id }); toast('The whole app now uses ' + t.name + '. Settings → Your guitar changes it back.'); open(d); } }, 'Use ' + t.name), h('button', { class: 'btn small ghost', onclick: () => openTool('tuner', { returnTab: 'skills' }) }, 'Reference tones')));
       }
       ctx.dock({ play: playBtn, tempo: { label: bpmLbl, unit, nudge: x => setTempo(bpm + x) }, mic, focus: varBox });
       drawVar();

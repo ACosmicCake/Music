@@ -58,7 +58,7 @@ export function chordRows(names, pick, onPick, opts = {}) {
 
 /* ---------------- What chord is this? (and what arpeggio) ---------------- */
 tool('whatchord', {
-  tab: 'train', skill: null, title: 'What chord is this?', eyebrow: 'Name it',
+  tab: 'skills', skill: null, title: 'What chord is this?', eyebrow: 'Name it',
   desc: 'Strum a chord into the mic, or tap where your fingers are on the neck, and see its name: the root, the bass, an inversion or slash chord, what each note is (R, ♭3, ♭7, 9…) and the other chords the same notes could be. Arpeggio names the arpeggio in notes tapped one at a time.',
   render(body, ctx) {
     if (ctx.params && (ctx.params.mode === 'arp' || ctx.params.mode === 'chord')) MODE = ctx.params.mode;
@@ -213,7 +213,7 @@ function stepName(tonic, x, flats) { return Number.isInteger(x) ? spell(tonic + 
 const minorish = steps => steps.includes(3) && !steps.includes(4);
 
 tool('whatscale', {
-  tab: 'train', skill: null, title: 'What scale is this?', eyebrow: 'Name it',
+  tab: 'skills', skill: null, title: 'What scale is this?', eyebrow: 'Name it',
   desc: 'Play a phrase or a run into the mic, or tap notes on the neck, and see which scales fit: modes, ragas, maqamat, Persian dastgahs, Japanese, Chinese and Ethiopian scales, with the styles each one belongs to.',
   render(body) {
     const st = { notes: [], tonic: null, open: 0, all: false };   // notes: [{ midi, w }] in the order played
@@ -283,7 +283,7 @@ tool('whatscale', {
           const base = 52 + ((r.tonic - 52) % 12 + 12) % 12, t0 = A.now() + 0.05;
           [...sc.steps, 12].forEach((x, i) => A.note(base + x, t0 + i * 0.32, 0.7, 0.6, { detune: Number.isInteger(x) ? 0 : (x - Math.round(x)) * 100 }));
         } }, '▶ Hear the scale'),
-        sc.app ? h('button', { class: 'btn ghost', onclick: () => openTool('explorer', { params: { mode: 'scale', scale: sc.id, root: r.tonic }, returnTab: 'train' }) }, 'See it on the whole neck') : null));
+        sc.app ? h('button', { class: 'btn ghost', onclick: () => openTool('explorer', { params: { mode: 'scale', scale: sc.id, root: r.tonic }, returnTab: 'skills' }) }, 'See it on the whole neck') : null));
       const SHOW = 30;
       if (top.length > 1) outCard.append(h('div', { class: 'stack wi-also' }, h('span', { class: 'eyebrow', text: fits.length ? 'Every scale that fits (' + fits.length + ')' : 'Nothing fits every note: the closest' }),
         top.length > SHOW ? h('button', { class: 'btn small ghost', 'data-k': 'all', onclick: () => { st.all = !st.all; draw('all'); } }, st.all ? 'Show fewer' : 'Show all ' + top.length) : null,

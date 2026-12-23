@@ -84,7 +84,7 @@ export function ChordView(host, sym, o = {}) {
       c.alt ? h('p', { class: 'small muted', text: 'Alt means any of the altered tensions: players pick two or three of ♭9, ♯9, ♯11 and ♭13 over the 3rd and ♭7. The shapes below use the ones that sit best.' }) : null,
       c.iv.length > 4 ? h('p', { class: 'small muted', text: 'Six-string guitars play four or five of these at once. The 5th goes first, then the root (the bass has it), then the natural 9th under an 11th or 13th.' }) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn', disabled: !first, onclick: () => strumShape(picked || first) }, '▶ Hear it'),
-        o.compact ? h('button', { class: 'btn ghost', onclick: () => { if (o.onLeave) o.onLeave(); openTool('chordbook', { params: { sym: c.sym }, returnTab: 'learn' }); } }, 'Open in the chord lookup') : null)].filter(Boolean));
+        o.compact ? h('button', { class: 'btn ghost', onclick: () => { if (o.onLeave) o.onLeave(); openTool('chordbook', { params: { sym: c.sym }, returnTab: 'skills' }); } }, 'Open in the chord lookup') : null)].filter(Boolean));
     fams.forEach(f => famRow.append(h('button', { class: 'chip', 'aria-pressed': String(f.id === fam), onclick: () => { fam = f.id; picked = null; if (o.onFam) o.onFam(fam); draw(); } },
       f.name, h('span', { class: 'cbk-n', text: ' ' + all[f.id].length }))));
     if (!fam) { grid.append(h('p', { class: 'muted', text: 'No shape fits this chord on your tuning within a four-fret stretch.' })); return; }
@@ -110,7 +110,7 @@ export function ChordView(host, sym, o = {}) {
 }
 
 /* The lookup for one chord over the page; Esc or ✕ closes it */
-hooks.openChord = sym => openTool('chordbook', { params: { sym }, returnTab: 'learn' });
+hooks.openChord = sym => openTool('chordbook', { params: { sym }, returnTab: 'skills' });
 export function openChordSheet(sym, o = {}) {
   const close = () => { back.remove(); document.removeEventListener('keydown', onKey, true); if (o.onClose) o.onClose(); };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -128,7 +128,7 @@ export function openChordSheet(sym, o = {}) {
 }
 
 tool('chordbook', {
-  item: ['sym'], tab: 'learn', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Scales & chords · ways to play a chord',
+  item: ['sym'], tab: 'skills', skill: null, noTime: true, title: 'Chord lookup', eyebrow: 'Scales & chords · ways to play a chord',
   desc: 'Any chord, from triads to altered dominants: its tones and every way to play it on your guitar, from full grips to shells, drop 2 and drop 3, rootless voicings and upper structures. Tap a shape to hear it.',
   render(body, ctx) {
     const saved = E.state.settings.chordBook || {};

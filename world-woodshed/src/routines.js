@@ -44,7 +44,7 @@ export const BLOCKS = {
   explorer: { name: 'Chords & scales on the neck', cat: 'fret', tool: 'explorer', skill: 'fretboard', minutes: 8, fields: [], desc: 'Map a scale or chord across the whole neck and play through it.' },
   drill: { name: 'Style drill', cat: 'music', tool: 'drill', skill: null, minutes: 10, fields: ['drill'], desc: 'An exercise from one of the styles: a backing loop, rotating variations and a tempo ladder.' },
   repertoire: { name: 'Repertoire & improvising', cat: 'music', tool: 'repertoire', skill: 'repertoire', minutes: 15, fields: ['tune'], desc: 'Loop a tune\'s changes in its groove and improvise over them.' },
-  piece: { name: 'Library piece', cat: 'music', tool: 'piece', skill: 'pieces', minutes: 15, fields: [], desc: 'A piece from your Library that you are learning: its score, notes and pages, and when it is due again.' },
+  piece: { name: 'Your song', cat: 'music', tool: 'piece', skill: 'pieces', minutes: 15, fields: [], desc: 'A piece from your songs that you are learning: its score, notes and pages, and when it is due again.' },
   transcribe: { name: 'Transcribe a song', cat: 'music', tool: 'transcribe', skill: 'transcribe', minutes: 15, fields: ['song'], desc: 'Slow down and loop a recording, then work out the notes.' },
   free: { name: 'Free practice', cat: 'music', tool: 'free', skill: null, minutes: 10, fields: ['title', 'notes', 'bpm'], desc: 'Your own item: songs, pieces, anything. A timer, notes and an optional click.' },
   lesson: { name: 'Theory lesson', cat: 'study', tool: 'lesson', skill: null, minutes: 10, fields: ['lesson'], desc: 'Read and play through a lesson from the course.' },

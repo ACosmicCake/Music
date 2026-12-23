@@ -40,7 +40,7 @@ export const MEMBERS = [
   { id: 'drums', name: 'Rosa', role: 'drums', skills: ['rhythmTap', 'rhythmId', 'clock', 'tuplets'], what: 'rhythm practice (Rhythm feel, Rhythm ID, Internal clock, the Rhythm gym)' },
   { id: 'bass', name: 'Teo', role: 'bass', skills: ['fretboard', 'notenames', 'degrees'], what: 'the neck and the degrees (Fretboard notes, Note names, Scale degrees)' },
   { id: 'keys', name: 'Mei', role: 'piano', skills: ['chords', 'progressions', 'intervals'], what: 'harmony by ear (Chord qualities, Progressions, Intervals)' },
-  { id: 'voice', name: 'Amara', role: 'vocals', skills: ['dictation', 'reading', 'scales', 'pieces'], what: 'melody (Dictation, Sight-reading, World scales, Library pieces)' },
+  { id: 'voice', name: 'Amara', role: 'vocals', skills: ['dictation', 'reading', 'scales', 'pieces'], what: 'melody (Dictation, Sight-reading, World scales, songs)' },
   { id: 'horn', name: 'Jonah', role: 'saxophone', skills: ['repertoire', 'callresp', 'improv', 'transcribe'], what: 'tunes and improvising (Repertoire, Call & response, Constraint roll, Transcribe)' },
   { id: 'perc', name: 'Ilan', role: 'congas', skills: ['technique', 'atlas'], what: 'technique and the world\'s styles (Technique, World knowledge)' }
 ];
