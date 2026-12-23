@@ -12,7 +12,7 @@ import { weekReviewCard } from './weekreview.js';
 import { spell, keyPrefersFlats } from '../theory.js';
 import { resolveScale } from '../scalelib.js';
 
-const OTHER_NAMES = { transcribe: 'Transcribe', pieces: 'Library pieces', improv: 'Improvising' };
+const OTHER_NAMES = { transcribe: 'Transcribe', pieces: 'Your songs', improv: 'Improvising' };
 export const skillName = k => (E.SKILLS[k] ? E.SKILLS[k].name : OTHER_NAMES[k] || k);
 const weekLabel = w => w.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const pct = x => Math.round(x * 100) + '%';

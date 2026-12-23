@@ -31,7 +31,7 @@ Smart practice plans each session for the time you have right now, whether it is
 
 With the microphone allowed, the app can hear your guitar: a real tuner, answering quizzes by playing, rhythm tests on the guitar, and live timing and right-note checks in warm-ups and technique ladders. The sound is analysed on the device and never recorded or sent. Wear headphones for timing tests so the mic hears only your guitar.
 
-Progress is saved on the device (localStorage, with a second copy in IndexedDB). To carry it between devices, use **Today → Your progress on every device**: **Send my progress** on one device and **Load a sync file** on the other. Loading merges, so practice done on either device is kept.
+Progress is saved on the device (localStorage, with a second copy in IndexedDB). To carry it between devices, use **Settings → Your progress on every device**: **Send my progress** on one device and **Load a sync file** on the other. Loading merges, so practice done on either device is kept.
 
 **Automatic sync (optional):** the same card can sync by itself through a private GitHub repository of your own. Create a private repository (for example `woodshed-sync`), then a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to that repository with **Contents: Read and write**, and enter both under **Today → Your progress on every device → Automatic sync** on each device. It syncs when the app opens, every few minutes while it's open, and shortly after you practise, merging like the sync file. The token stays on the device and never goes into your progress or files.
 
@@ -92,7 +92,8 @@ Code map:
 | `src/ui/core.js` | DOM helpers, tabs and routing, tool runner, quiz, fretboard |
 | `src/ui/routine.js`, `src/ui/session.js` | Routine editor, and the session player with its timer |
 | `src/tools/*.js` | One file per area: ear, rhythm, play, practice, learn, atlas, transcribe |
-| `src/pages.js` | The Today and Train pages |
+| `src/pages.js` | The Practice, Progress and Settings pages |
+| `src/ui/skills.js`, `src/ui/library.js`, `src/tools/learn.js` | The Skills, Songs and World tabs |
 | `src/listen.js`, `src/ui/mic.js` | Microphone: pitch and onset detection, Listen toggle, timing meter |
 | `src/pwa.js` | Offline cache, update prompt and install button |
 | `src/stretch.js`, `src/stretch.worker.js` | Time-stretch and pitch shift for Transcribe |

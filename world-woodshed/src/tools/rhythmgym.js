@@ -83,7 +83,7 @@ const GAME_FOR = { poly: 'twodrums', echo: 'parrot', displace: 'tightrope' };
 function gameBtn(ex, ctx) {
   const id = GAME_FOR[ex.cat];
   if (!id || !TOOLS[id] || ctx.block) return '';
-  return h('button', { class: 'btn ghost', onclick: () => openTool(id, { params: { ex: ex.id }, returnTab: 'train' }) }, '🎮 Play as a game: ' + TOOLS[id].title);
+  return h('button', { class: 'btn ghost', onclick: () => openTool(id, { params: { ex: ex.id }, returnTab: 'skills' }) }, '🎮 Play as a game: ' + TOOLS[id].title);
 }
 
 tool('gym', {

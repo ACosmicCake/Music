@@ -81,7 +81,7 @@ function placeNear(m, ref) {
 }
 
 tool('dictation', {
-  quiet: true, tab: 'train', skill: 'dictation', title: 'Melodic dictation', eyebrow: 'Ear · hear it, write it',
+  quiet: true, tab: 'skills', skill: 'dictation', title: 'Melodic dictation', eyebrow: 'Ear · hear it, write it',
   desc: 'A cadence or a drone sets the key, then a short melody plays. Write it back as scale degrees: tap them, tap the fretboard, or play it on your guitar.',
   render(body, ctx) {
     const test = !!ctx.params.test;

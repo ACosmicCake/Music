@@ -14,7 +14,7 @@ const SNAP = 3; // mm: a standard fret this near is worth naming, for zip ties o
 const TIGHT = 6; // mm: frets closer than this are hard to play and to fit
 
 tool('frets', {
-  tab: 'train', skill: null, noTime: true, title: 'Fret calculator', eyebrow: 'Refret',
+  tab: 'skills', skill: null, noTime: true, title: 'Fret calculator', eyebrow: 'Refret',
   desc: 'Where the frets go for Bohlen-Pierce, other equal divisions, just ratios or a Scala file on your scale length: a table, a full-size template to print, and a CSV.',
   render(body) {
     const xs = () => E.state.settings.xen || {};
@@ -41,7 +41,7 @@ tool('frets', {
           saveXen({ mine: (xs().mine || []).filter(m => m.id !== sys.id), sys: 'edo12' }); sys = systemOf('edo12'); toast('Deleted'); drawAll();
         } }, 'Delete ' + sys.name)) : null,
         makeYourOwn(),
-        h('div', { class: 'row' }, h('button', { class: 'btn small ghost', type: 'button', onclick: () => openTool('tuner', { returnTab: 'train' }) }, 'Tune the strings for it'))].filter(Boolean));
+        h('div', { class: 'row' }, h('button', { class: 'btn small ghost', type: 'button', onclick: () => openTool('tuner', { returnTab: 'skills' }) }, 'Tune the strings for it'))].filter(Boolean));
     }
     function makeYourOwn() {
       const d = h('details', { class: 'fr-make' }, h('summary', { text: 'Make your own system' }));

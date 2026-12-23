@@ -26,7 +26,7 @@ tool('intervals', {
         });
       });
     }
-    const gameBtn = TOOLS.tower && !ctx.block ? h('button', { class: 'btn small ghost', onclick: () => openTool('tower', { returnTab: 'train' }) }, '🎮 Play as a game') : '';
+    const gameBtn = TOOLS.tower && !ctx.block ? h('button', { class: 'btn small ghost', onclick: () => openTool('tower', { returnTab: 'skills' }) }, '🎮 Play as a game') : '';
     const quizBox = h('div'); body.append(quizBox, h('div', { class: 'row' }, anchorsBtn, gameBtn), editor);
     return Quiz(quizBox, ctx, () => {
       const item = pickFor('intervals', ctx);
@@ -104,7 +104,7 @@ tool('degrees', {
   desc: 'A cadence sets the key, then one note sounds. Name its degree. This is the core skill for playing by ear.',
   render(body, ctx) {
     const quizBox = h('div'); body.append(quizBox);
-    if (TOOLS.lighthouse && !ctx.block) body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('lighthouse', { returnTab: 'train' }) }, '🎮 Play as a game: Lighthouse Keeper')));
+    if (TOOLS.lighthouse && !ctx.block) body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('lighthouse', { returnTab: 'skills' }) }, '🎮 Play as a game: Lighthouse Keeper')));
     return Quiz(quizBox, ctx, () => {
       const item = pickFor('degrees', ctx);
       const dg = D.DEGREES.find(d => d.id === item.id);

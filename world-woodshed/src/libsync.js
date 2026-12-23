@@ -107,7 +107,7 @@ export async function fetchFile(entryId, f) {
   if (!isOn()) throw new Error('Automatic sync is off on this device');
   if (!remote.has(f.id)) await list();
   const r = remote.get(f.id);
-  if (!r) throw new Error('Not in your sync repository yet: open the Library on the device that has it');
+  if (!r) throw new Error('Not in your sync repository yet: open Songs on the device that has it');
   const res = await repoCall('GET', folder() + '/' + r.name, null, 'application/vnd.github.raw+json');
   if (!res.ok) throw new Error(explain(res));
   const type = f.type || mimeOf(f.name, '');

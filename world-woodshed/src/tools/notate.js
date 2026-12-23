@@ -24,8 +24,8 @@ const DUR_OPTS = [[0.25, '16th'], [0.5, '8th'], [1, 'Quarter'], [2, 'Half'], [4,
 const snapTo = (x, g) => Math.round(x / g + 1e-9) * g;
 
 tool('notate', {
-  tab: 'train', skill: null, title: 'Write by playing', eyebrow: 'Guitar · score from your playing',
-  desc: 'Play a melody into the mic, or tap it on the fretboard, and it is written as notation and tab. Fix any note by tapping it, hear it back, open it in MuseScore as MusicXML or MIDI, or keep it in your Library.',
+  tab: 'skills', skill: null, title: 'Write by playing', eyebrow: 'Guitar · score from your playing',
+  desc: 'Play a melody into the mic, or tap it on the fretboard, and it is written as notation and tab. Fix any note by tapping it, hear it back, open it in MuseScore as MusicXML or MIDI, or keep it in your songs.',
   render(body, ctx) {
     const store = loadStore();
     const draft = store.draft;
@@ -283,8 +283,8 @@ tool('notate', {
     const linked = () => (store.entry && getEntry(store.entry) ? store.entry : null);
     function paintLib() {
       const id = linked();
-      libBtn.textContent = id ? 'Update it in the Library' : 'Save to the Library';
-      libNote.textContent = id ? 'Saved as “' + getEntry(id).title + '”. Updating replaces its files with this version.' : 'Saves the MusicXML, the MIDI and this draft, so you can open it from the Library and edit it here again.';
+      libBtn.textContent = id ? 'Update it in Songs' : 'Save to Songs';
+      libNote.textContent = id ? 'Saved as “' + getEntry(id).title + '”. Updating replaces its files with this version.' : 'Saves the MusicXML, the MIDI and this draft, so you can open it from Songs and edit it here again.';
     }
     async function saveToLib() {
       libBtn.disabled = true;
@@ -306,8 +306,8 @@ tool('notate', {
           res = await addFiles(id, files);
           store.entry = id; save();
         }
-        toast(res.failed.length ? 'Saved, but ' + res.failed.map(x => x[0] + ' (' + x[1] + ')').join(', ') + ' could not be stored' : 'Saved in the Library');
-      } catch (e) { toast('Couldn’t save to the Library: ' + (e && e.message ? e.message : 'unknown error')); }
+        toast(res.failed.length ? 'Saved, but ' + res.failed.map(x => x[0] + ' (' + x[1] + ')').join(', ') + ' could not be stored' : 'Saved in Songs');
+      } catch (e) { toast('Couldn’t save to Songs: ' + (e && e.message ? e.message : 'unknown error')); }
       libBtn.disabled = false;
       paintLib();
     }
@@ -326,7 +326,7 @@ tool('notate', {
         store.entry = id; sel = null; stepAt = null;
         title.value = draft.title; timeSeg.paint(draft.time); gridSeg.paint(draft.grid); hold.checked = draft.hold; bpmOut.textContent = String(draft.bpm);
         save(); draw();
-        status.textContent = 'Opened “' + e.title + '” from the Library. Record to add bars, or tap a note to fix it.';
+        status.textContent = 'Opened “' + e.title + '” from Songs. Record to add bars, or tap a note to fix it.';
       } catch (err) { toast('That draft couldn’t be read'); }
     }
     const exportBox = h('div', { class: 'card stack nt-export', hidden: true },
@@ -336,7 +336,7 @@ tool('notate', {
       h('div', { class: 'row' },
         h('button', { class: 'btn brass', type: 'button', onclick: () => send('xml') }, 'Open MusicXML'),
         h('button', { class: 'btn', type: 'button', onclick: () => send('mid') }, 'Open MIDI')),
-      h('h3', { text: 'Keep it in your Library' }),
+      h('h3', { text: 'Keep it in your songs' }),
       libNote,
       h('div', { class: 'row' }, libBtn));
 

@@ -15,9 +15,11 @@ import Cur from '../curriculum.js';
 import E from '../engine.js';
 import { shareBlob, openBlob, isNative } from '../native.js';
 import * as LS from '../libsync.js';
+import { cols } from './layout.js';
+import { movedNote } from './moved.js';
 
 ICONS.library = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><circle cx="10.5" cy="16.5" r="1.8"/><path d="M12.3 16.5V10l3 1"/></svg>';
-TABS.push(['library', 'Library']);
+TABS.splice(1, 0, ['library', 'Songs']);
 
 const dateLabel = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 const filter = { status: 'all', sort: 'recent', q: '' }; // kept while the app is open
@@ -87,7 +89,6 @@ PAGES.library = function () {
   leave();
   ui.cleanup = leave;
   L.prune().catch(() => {});
-  ui.section.library = null; // old #transcribe links come here too
   const redraw = () => go('library');
 
   // adding: files or photos make a new song
@@ -115,7 +116,7 @@ PAGES.library = function () {
     entryPage(await L.addToLibrary({ title: tIn.value, by: bIn.value, status: newStatus }));
   });
   view.append(h('div', { class: 'spread song-head' }, h('h1', { text: 'Songs' }),
-    h('button', { class: 'btn brass', onclick: () => Songs.addSong(newFrom, () => { songForm.hidden = false; tIn.focus(); }) }, '＋ Add')), songForm);
+    h('button', { class: 'btn brass', onclick: () => Songs.addSong(newFrom, () => { songForm.hidden = false; tIn.focus(); }) }, '＋ Add')), movedNote('library'), songForm);
 
   // the song open last in Transcribe on this device (src/tools/transcribe.js keeps it), one tap back to it
   let lastId = null;
@@ -247,12 +248,11 @@ export function entryPage(id, opts = {}) {
   const practice = h('div');
   const drawPractice = () => { practice.innerHTML = ''; practice.append(practiceCard(id, { onOpen: true })); };
   const match = Songs.matchCard(redraw, id);
-  view.append(...[h('div', { class: 'stack' }, seg, learnedNote), match, Songs.partsCard(song, redraw), Songs.sectionsCard(e), practice, Songs.usesCard(song)].filter(Boolean));
+  const filesCard = h('section', { class: 'card', id: 'song-files' }), about = h('div', { class: 'stack' });
+  cols([h('div', { class: 'stack' }, seg, learnedNote), match, Songs.partsCard(song, redraw), Songs.sectionsCard(e), practice], [Songs.usesCard(song), filesCard, about]);
   drawPractice();
 
   // pages and files
-  const filesCard = h('section', { class: 'card', id: 'song-files' });
-  view.append(filesCard);
   const after = r => { reportAdd(r); drawFiles(); if (r.added) readNewPdfs(id); };
   const cam = picker('camera', files => L.addFiles(id, files).then(after));
   const photos = picker('photos', files => L.addFiles(id, files).then(after));
@@ -364,7 +364,7 @@ export function entryPage(id, opts = {}) {
   bIn.addEventListener('change', () => save({ by: bIn.value }));
   lIn.addEventListener('change', () => save({ link: lIn.value }));
   nIn.addEventListener('change', () => save({ notes: nIn.value }));
-  view.append(h('section', { class: 'card lib-details' }, h('h2', { text: 'Details' }),
+  about.append(h('section', { class: 'card lib-details' }, h('h2', { text: 'Details' }),
     field('Title', tIn), field('By', bIn), field('Link (a video, a lesson, the recording)', lIn), linkBtn, field('Notes', nIn),
     h('p', { class: 'small muted', text: 'Saved as you go. The details sync to your other devices.' })));
 
@@ -376,8 +376,8 @@ export function entryPage(id, opts = {}) {
     delWrap.append(h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + tIn.value + '"' + (n ? ' and its ' + (n === 1 ? 'file' : n + ' files') : '') + ' from every device?' }),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: ev => ev.currentTarget.closest('.confirm').remove() }, 'Keep it'),
         h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(id); toast('Deleted'); upTab('library'); } }, 'Delete'))));
-  } }, 'Delete from the library'));
-  view.append(delWrap);
+  } }, 'Delete this song'));
+  about.append(delWrap);
 
   focusView();
   if (opts.rename) { tIn.focus(); tIn.select(); }
@@ -610,7 +610,7 @@ tool('piece', {
     const id = ctx.params.entry, e = id && L.getEntry(id);
     ctx.setActive(true); // you are playing, not tapping: the time counts while the piece is open
     if (!e) {
-      body.append(h('div', { class: 'card' }, h('p', { text: id ? 'This song was deleted.' : 'No song to practise yet: mark one as Learning and it comes up here.' }), h('button', { class: 'btn small', onclick: () => go('library') }, 'Open the Library')));
+      body.append(h('div', { class: 'card' }, h('p', { text: id ? 'This song was deleted.' : 'No song to practise yet: mark one as Learning and it comes up here.' }), h('button', { class: 'btn small', onclick: () => go('library') }, 'Open Songs')));
       return leave;
     }
     const card = h('section', { class: 'card stack' }, h('h2', { text: e.title }), e.by ? h('p', { class: 'muted', text: e.by }) : '');
@@ -636,7 +636,7 @@ tool('piece', {
       });
       const pages = local.filter(f => f.kind === 'image');
       if (pages.length) files.append(h('button', { class: 'btn small', onclick: () => viewer(pages, 0) }, pages.length > 1 ? 'Look at the ' + pages.length + ' pages' : 'Open the photo'));
-      if (!files.children.length) files.append(h('p', { class: 'small muted', text: e.files.length ? 'Its files are on another device: open it in the Library to download them.' : 'No score yet: add a PDF, a photo or a MusicXML file in the Library, or just play it from memory.' }));
+      if (!files.children.length) files.append(h('p', { class: 'small muted', text: e.files.length ? 'Its files are on another device: open it in Songs to download them.' : 'No score yet: add a PDF, a photo or a MusicXML file in Songs, or just play it from memory.' }));
     });
     return leave;
   }

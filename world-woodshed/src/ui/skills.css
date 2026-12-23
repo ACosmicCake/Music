@@ -1,0 +1,55 @@
+/* Skills (src/ui/skills.js) and the laptop's layout (src/ui/layout.js) */
+.skills-head h1 { margin: 0; }
+.skills-away { min-height: 44px; }
+.skill-list { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.skill-list .prac-row { width: 100%; min-height: 56px; }
+.skill-list .prac-row:first-child { border-top: 0; }
+.cols { display: grid; gap: inherit; align-items: start; }
+.cols > .col { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.cols { gap: 18px; }
+html.compact .cols, html.compact .cols > .col { gap: 10px; }
+/* on a phone the two columns are one list, where what is marked col-late goes to the end */
+@media (max-width: 1099px) { .cols > .col { display: contents; } .cols > .col > * { min-width: 0; } .col-late { order: 1; } }
+/* a small phone: two lines about each tool, the rest on its page */
+html.compact .tool-group .t-desc, html.compact .fav-page .t-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.moved { border-color: var(--brass); }
+
+/* A laptop: the sections and the search at the left, pages in two columns, the stand at the right */
+.side-search, .side-day, .tabs .side-brand { display: none; }
+@media (min-width: 1000px) and (min-height: 480px) {
+  body { --side: 216px; padding-left: var(--side); }
+  nav.tabs { top: 0; right: auto; bottom: 0; width: var(--side); border-top: 0; border-right: 1px solid var(--line); padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; z-index: 7; }
+  nav.tabs .brand { display: flex; padding: 4px 8px 12px; }
+  nav.tabs .brand { font-size: 1rem; }
+  .topbar-inner { max-width: none; padding-right: 24px; }
+  .topbar .brand { visibility: hidden; }
+  .topbar #search-btn { display: none; }
+  .tabs-inner { grid-auto-flow: row; grid-auto-columns: auto; gap: 4px; margin: 0; width: 100%; }
+  .tab { grid-template-columns: 24px 1fr; justify-items: start; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; font-size: 1rem; color: var(--ink); }
+  .tab span { font-size: 1rem; }
+  .tab:hover, .side-search:hover { background: var(--sunk); }
+  .tab[aria-current="page"], .tab.from { background: var(--brass-soft, var(--sunk)); font-weight: 700; }
+  .side-search { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: none; font: inherit; color: var(--muted); text-align: left; cursor: pointer; }
+  .side-search svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .side-day { display: grid; gap: 6px; margin-top: auto; padding: 8px 12px; border: 0; background: none; font: inherit; text-align: left; color: var(--muted); cursor: pointer; }
+  .side-day i { display: block; height: 6px; border-radius: 3px; background: var(--brass); }
+  .side-day .gl-bar { width: 100%; }
+  .dock { left: var(--side, 0); }
+  .toast, .np-bar, .app-banner, .dk-opts, .tr-deck, .st-panel:not(.side) { margin-left: calc(var(--side) / 2); }
+  /* the stand at the right, the menu at the left, the page in what is between */
+  body.stand-docked nav.tabs { right: auto; }
+  body.stand-docked main, body.stand-docked .save-banner { margin-right: calc(348px + max(0px, (100vw - var(--side) - 348px - 760px) / 2)); }
+  body.stand-docked main { margin-left: max(0px, calc((100vw - var(--side) - 348px - 760px) / 2)); }
+  /* a session, or something playing: the sections make room, as on a phone */
+  body.in-session { --side: 0px; }
+  body.in-session nav.tabs { display: none; }
+  body.playing nav.tabs { visibility: visible; display: flex; }
+  body.in-session.playing nav.tabs { display: none; }
+  body.tr-fs-on, body:has(.sr-fs) { --side: 0px; }
+}
+@media (min-width: 1100px) and (min-height: 480px) {
+  main:has(> .cols) { max-width: 1120px; }
+  .cols:has(> .col:nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+}
+/* the stand takes the right side: two columns only when there is room for both */
+@media (min-width: 1100px) and (max-width: 1599px) { body.stand-docked .cols:has(> .col:nth-child(2)) { grid-template-columns: minmax(0, 1fr); } }

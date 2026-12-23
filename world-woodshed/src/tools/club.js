@@ -114,7 +114,7 @@ export function clubCard({ where = 'today' } = {}) {
 
 /* ---------- the page ---------- */
 tool('club', {
-  tab: 'train', title: 'Your club', eyebrow: 'Game · Every kind of practice', noTime: true,
+  tab: 'skills', title: 'Your club', eyebrow: 'Game · Every kind of practice', noTime: true,
   desc: 'A little café that grows into a restaurant, a jazz bar and a community centre full of plants. Practice is the only way forward: minutes bring guests and tips, progress brings reputation and band members, learned tunes go on the set list.',
   meter: () => { try { return '★ ' + model().rep.total; } catch (e) { return ''; } },
   render(body) {
@@ -382,7 +382,7 @@ tool('club', {
           h('span', { class: 'cl-stars', 'aria-label': 'Level ' + b.level, text: stars })),
           bar(100 * b.frac, b.level ? 'brass' : ''),
           h('p', { class: 'small', text: b.next ? Math.ceil(b.next) + ' more minutes of ' + b.what + (b.level ? ' to level ' + (b.level + 1) + '.' : ' and ' + b.name + ' joins.') : b.name + ' is at the top level.' }),
-          skill ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool(E.SKILLS[skill].tool, { returnTab: 'train' }) }, 'Practise: ' + TOOLS[E.SKILLS[skill].tool].title + ' →')) : ''));
+          skill ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool(E.SKILLS[skill].tool, { returnTab: 'skills' }) }, 'Practise: ' + TOOLS[E.SKILLS[skill].tool].title + ' →')) : ''));
       });
       panel.append(h('p', { class: 'small muted', text: 'You play guitar in every show. Each member\'s level brings more guests every night.' }));
     }
@@ -391,9 +391,9 @@ tool('club', {
     function set() {
       const list = m.st.setList;
       const card = h('div', { class: 'card' }, h('h3', { text: 'Tonight\'s set' }));
-      if (!list.length) card.append(h('p', { class: 'small', text: 'Nothing yet. A Repertoire tune joins the set once you know it well (practise it on a few different days), and a Library piece joins when you mark it Learned.' }),
-        h('div', { class: 'row' }, TOOLS.repertoire ? h('button', { class: 'btn small brass', onclick: () => openTool('repertoire', { returnTab: 'train' }) }, 'Repertoire gym →') : '', h('button', { class: 'btn small ghost', onclick: () => { location.hash = '#library'; } }, 'Library →')));
-      else card.append(h('ol', { class: 'cl-set' }, list.map((t, i) => h('li', { class: i < m.st.slots ? 'on' : 'off' }, h('span', { text: t.name }), h('span', { class: 'small muted', text: (t.kind === 'tune' ? 'tune' : 'Library piece') + (i < m.st.slots ? '' : ' · waiting for a slot') })))));
+      if (!list.length) card.append(h('p', { class: 'small', text: 'Nothing yet. A Repertoire tune joins the set once you know it well (practise it on a few different days), and a song joins when you mark it Learned.' }),
+        h('div', { class: 'row' }, TOOLS.repertoire ? h('button', { class: 'btn small brass', onclick: () => openTool('repertoire', { returnTab: 'skills' }) }, 'Repertoire gym →') : '', h('button', { class: 'btn small ghost', onclick: () => { location.hash = '#library'; } }, 'Songs →')));
+      else card.append(h('ol', { class: 'cl-set' }, list.map((t, i) => h('li', { class: i < m.st.slots ? 'on' : 'off' }, h('span', { text: t.name }), h('span', { class: 'small muted', text: (t.kind === 'tune' ? 'tune' : 'song') + (i < m.st.slots ? '' : ' · waiting for a slot') })))));
       card.append(h('p', { class: 'small muted', text: m.st.slots + ' tunes fit on the set each night; the stage, the piano and the bigger rooms add more. Each tune played brings more guests.' }));
       panel.append(card);
     }
@@ -418,7 +418,7 @@ tool('club', {
         li('The guests are the animals living on your island, out roaming until you practise. After ' + C.OPEN_MIN + ' minutes in a day the doors open and they walk in from the wood, more with every minute, each band member, each tune on the set and each amenity, as many as live there (at least ' + C.VISITORS + ' visitors) and the seats allow. Plant more and more animals move in. Each guest leaves a little in the tip jar.'),
         li('Reputation (★) comes from progress, never from spending: it opens the bigger rooms.'),
         li('Band members join after an hour of the practice that trains their part and grow up to five levels.'),
-        li('A tune you know well from the Repertoire gym, or a Library piece marked Learned, goes on the set list.'),
+        li('A tune you know well from the Repertoire gym, or a song marked Learned, goes on the set list.'),
         li('Practice from before the club opened doesn\'t count. A day without practice is just a quiet night: nothing is lost, nobody leaves.'),
         li('The club syncs with the rest of your progress. Tips are worked out from your practice, so two devices never disagree.')),
         h('p', { class: 'small muted', text: 'Looking around the club isn\'t counted as practice time.' })));

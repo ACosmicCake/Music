@@ -294,7 +294,7 @@ function keysSheet(host, groups, onClose) {
 }
 
 tool('sightread', {
-  tab: 'train', skill: SKILL, title: 'Sight-reading', eyebrow: 'Reading · notes, rhythm, melody',
+  tab: 'skills', skill: SKILL, title: 'Sight-reading', eyebrow: 'Reading · notes, rhythm, melody',
   desc: 'Read standard notation on the guitar, level by level: name notes, tap rhythms, then play melodies at sight while a cursor keeps time.',
   render(body, ctx) {
     const p = ctx.params || {};
@@ -340,8 +340,8 @@ tool('sightread', {
     wrap.append(modeSeg, levelCard, modeBody, keyHint, how);
     body.append(wrap);
     if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
-      TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'train' }) }, '🎮 Play as a game: Opening Night') : null,
-      TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'train' }) }, 'Chord charts →') : null));
+      TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
+      TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'skills' }) }, 'Chord charts →') : null));
 
     // the chords switch changes melodies only; Notes and Rhythm stay as the level has them
     const L = () => {
@@ -564,8 +564,8 @@ function scoresMode(root, lv, ctx, p) {
   const keep = v => E.setSetting('readingOwn', Object.assign(saved(), v));
   const done = () => { if (api) { try { api.cleanup(); } catch (e) { console.error(e); } } api = null; body.innerHTML = ''; ctx.setActive(false); };
   card.append(h('span', { class: 'eyebrow', text: 'Read your own scores' }),
-    h('p', { class: 'small muted', text: 'A score from your Library, with the count-in, the cursor and the mic check of the melodies here. One line of a MusicXML or MIDI file is read (the top one unless you pick another part), or a score you wrote by playing. A bass part is read in the bass clef.' }));
-  const status = h('p', { class: 'small', text: 'Looking through your Library…' });
+    h('p', { class: 'small muted', text: 'A score from your songs, with the count-in, the cursor and the mic check of the melodies here. One line of a MusicXML or MIDI file is read (the top one unless you pick another part), or a score you wrote by playing. A bass part is read in the bass clef.' }));
+  const status = h('p', { class: 'small', text: 'Looking through your songs…' });
   card.append(status);
   (async () => {
     const [L, S] = await Promise.all([import('../library.js'), import('../scorepieces.js')]);
@@ -574,7 +574,7 @@ function scoresMode(root, lv, ctx, p) {
     const files = [];
     L.sortEntries(L.listEntries(), 'recent').forEach(e => (e.files || []).forEach(f => { if (have.has(f.id) && L.READABLE_MELODY.test(f.name)) files.push({ e, f }); }));
     if (!files.length) {
-      status.textContent = 'No score on this device to read yet. Add a MusicXML or MIDI file to the Library, have it read a PDF or a photo of a page, or write one by playing, and it shows up here.';
+      status.textContent = 'No score on this device to read yet. Add a MusicXML or MIDI file to Songs, have it read a PDF or a photo of a page, or write one by playing, and it shows up here.';
       return;
     }
     status.remove();
@@ -631,7 +631,7 @@ function scoresMode(root, lv, ctx, p) {
       if (!pdf && !photos.length) return null;
       const kind = pdf ? 'PDF' : photos.length > 1 ? 'photos' : 'photo';
       pageHint.hidden = false;
-      if (!layout) { pageHint.textContent = 'Read the notes again in the Library (Read the notes again) to read from the ' + kind + ' itself in full screen: this reading is older than that.'; return null; }
+      if (!layout) { pageHint.textContent = 'Read the notes again in Songs (Read the notes again) to read from the ' + kind + ' itself in full screen: this reading is older than that.'; return null; }
       pageHint.textContent = 'In full screen you read from the ' + kind + ' itself, page by page as printed, with the cursor over its notes; zoom in with + or a pinch and the page scrolls along as you read (📄 The page there switches it).';
       return {
         layout, kind, row: PL.rowOf(layout, { part: mel.part, staff: mel.staff }),
@@ -705,7 +705,7 @@ function scoresMode(root, lv, ctx, p) {
       api = melodyMode(body, olv, ctx, own);
     }
     load(pick.f.id === want.file ? want.from || 0 : 0);
-  })().catch(e => { console.error(e); status.textContent = 'Could not open your Library here.'; });
+  })().catch(e => { console.error(e); status.textContent = 'Could not open your songs here.'; });
   return { redraw: () => { if (api && api.redraw) api.redraw(); }, keys: () => (api && api.keys ? api.keys() : []), busy: () => !!(api && api.busy && api.busy()), host: () => (api && api.host ? api.host() : null), cleanup: () => { gone = true; done(); } };
 }
 

@@ -63,10 +63,10 @@ const lst = { q: '', fam: 'all', n: 0 };
 export function scalesIndex(view) {
   const own = listOwn(E.state.myScales).length;
   view.append(h('div', { class: 'tools sl-tools' },
-    h('button', { class: 'tile', onclick: () => openTool('scalefinder', { returnTab: 'learn' }) },
+    h('button', { class: 'tile', onclick: () => openTool('scalefinder', { returnTab: 'skills' }) },
       h('span', { class: 't-title', text: 'Find a scale or chord' }),
       h('span', { class: 't-desc', text: 'Tap notes on the neck or play them into the mic: every chord and scale they could be, narrowing as you add notes.' })),
-    h('button', { class: 'tile', onclick: () => openTool('myscales', { returnTab: 'learn' }) },
+    h('button', { class: 'tile', onclick: () => openTool('myscales', { returnTab: 'skills' }) },
       h('span', { class: 't-title', text: 'My scales' + (own ? ' (' + own + ')' : '') }),
       h('span', { class: 't-desc', text: 'Make your own: tap the notes on the neck or type the steps. Quarter tones too.' }))));
   const box = h('div', { class: 'stack' });
@@ -88,7 +88,7 @@ function libraryList(box) {
   }
   function row(c) {
     const same = c.same && all.find(x => x.id === c.same);
-    return h('button', { class: 'sl-row', onclick: () => openTool('scale', { params: { id: c.id }, returnTab: 'learn' }) },
+    return h('button', { class: 'sl-row', onclick: () => openTool('scale', { params: { id: c.id }, returnTab: 'skills' }) },
       dial(c.steps),
       h('span', { class: 'sl-text' }, h('b', { text: c.name }),
         h('span', { class: 'small muted', text: same ? 'Same notes as ' + same.name : [c.aka, c.region].filter(Boolean).join(' · ') })),
@@ -115,7 +115,7 @@ function libraryList(box) {
 /* ---------------- One scale on the whole neck ---------------- */
 const loadPage = Object.assign(() => Promise.all([loadScaleLib(), loadTuneNotes()]), { done: () => loadScaleLib.done() && loadTuneNotes.done() });
 tool('scale', {
-  item: ['id', 'tonic'], tab: 'learn', skill: null, title: 'Scale', eyebrow: 'Scale library',
+  item: ['id', 'tonic'], tab: 'skills', skill: null, title: 'Scale', eyebrow: 'Scale library',
   desc: 'One scale in any key, on the whole neck. Notes between the frets are drawn as diamonds.',
   render(body, ctx) {
     // the tunes' harmony notes name their scales, which is how a scale knows its tunes
@@ -137,11 +137,11 @@ function scalePage(body, p, ctx) {
     const also = (sc.also || []).concat(sc.more || []);
     ctx.thing('scale', sc.id, { params: { tonic: st.tonic }, title: spell(st.tonic, flats) + ' ' + sc.name,
       sub: sc.fam.map(famName).join(' · ') + (sc.region && sc.region !== 'Yours' ? ' · ' + sc.region : ''),
-      actions: [h('button', { class: 'btn primary small', onclick: () => playScale(sc.steps, st.tonic) }, '▶ Hear it')], all: ['All scales', () => go('learn', 'scales')] });
+      actions: [h('button', { class: 'btn primary small', onclick: () => playScale(sc.steps, st.tonic) }, '▶ Hear it')], all: ['All scales', () => go('skills', 'scales')] });
     card.innerHTML = '';
     card.append(...[
       sc.aka && !sc.own && !also.length ? h('p', { class: 'small muted', text: sc.aka }) : null,
-      same ? h('p', { class: 'small' }, 'Same notes as ', h('button', { class: 'linkbtn', onclick: () => openTool('scale', { params: { id: same.id, tonic: st.tonic }, returnTab: 'learn' }) }, same.name), '.') : null,
+      same ? h('p', { class: 'small' }, 'Same notes as ', h('button', { class: 'linkbtn', onclick: () => openTool('scale', { params: { id: same.id, tonic: st.tonic }, returnTab: 'skills' }) }, same.name), '.') : null,
       also.length ? h('p', { class: 'small muted', text: 'Also known as: ' + [...new Set(also)].join(' · ') }) : null,
       h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
         h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
@@ -158,12 +158,12 @@ function scalePage(body, p, ctx) {
     fb.mark(neckSpots(sc.steps, st.tonic, E.STRINGS).map(m => ({ s: m.s, f: m.f, kind: m.x === 0 ? 'root' : 'tone', label: st.labels === 'deg' ? (m.x === 0 ? 'R' : degName(m.x)) : noteName(st.tonic, m.x, flats) })));
     const known = D.SCALES.some(x => x.id === sc.id), at = { scale: sc.id, tonic: st.tonic };
     practise.replaceChildren(practiseCard([
-      !sc.micro && ['Warm up with it', 'In one position with the click, faster as you stay clean', () => openTool('scalewarm', { params: at, returnTab: 'learn' })],
-      known && ['Improvise over a drone', 'The home note holds while you play', () => openTool('drone', { params: at, returnTab: 'learn' })],
-      known && ['Know it by ear', 'Tell it from other scales', () => openTool('scales', { returnTab: 'learn' })],
-      (known || sc.own) && ['Compare it on the neck', 'The explorer, with its chords and other scales', () => openTool('explorer', { params: { mode: 'scale', scale: sc.id, root: st.tonic }, returnTab: 'learn' })],
-      sc.own ? ['Edit it', 'Its name, notes and home note', () => openTool('myscales', { params: { edit: sc.id }, returnTab: 'learn' })]
-        : ['Make my own from this', 'Start a scale of yours from its notes', () => openTool('myscales', { params: { from: sc.id, tonic: st.tonic }, returnTab: 'learn' })]
+      !sc.micro && ['Warm up with it', 'In one position with the click, faster as you stay clean', () => openTool('scalewarm', { params: at, returnTab: 'skills' })],
+      known && ['Improvise over a drone', 'The home note holds while you play', () => openTool('drone', { params: at, returnTab: 'skills' })],
+      known && ['Know it by ear', 'Tell it from other scales', () => openTool('scales', { returnTab: 'skills' })],
+      (known || sc.own) && ['Compare it on the neck', 'The explorer, with its chords and other scales', () => openTool('explorer', { params: { mode: 'scale', scale: sc.id, root: st.tonic }, returnTab: 'skills' })],
+      sc.own ? ['Edit it', 'Its name, notes and home note', () => openTool('myscales', { params: { edit: sc.id }, returnTab: 'skills' })]
+        : ['Make my own from this', 'Start a scale of yours from its notes', () => openTool('myscales', { params: { from: sc.id, tonic: st.tonic }, returnTab: 'skills' })]
     ]));
     drawChords(flats);
   }
@@ -182,7 +182,7 @@ function scalePage(body, p, ctx) {
 
 /* ---------------- Find a scale or chord ---------------- */
 tool('scalefinder', {
-  tab: 'learn', skill: null, title: 'Find a scale or chord', eyebrow: 'Scale library',
+  tab: 'skills', skill: null, title: 'Find a scale or chord', eyebrow: 'Scale library',
   desc: 'Tap notes on the neck, or play them into the mic: every chord and scale they could be shows under the neck and narrows as you add notes, from every tradition in the library and your own scales, with how each is used.',
   render(body) { return drawWhenLoaded(loadScaleLib, body, () => finder(body)); }
 });
@@ -195,7 +195,7 @@ function finder(body) {
 
 /* ---------------- My scales ---------------- */
 tool('myscales', {
-  tab: 'learn', skill: null, title: 'My scales', eyebrow: 'Scale library',
+  tab: 'skills', skill: null, title: 'My scales', eyebrow: 'Scale library',
   desc: 'Your own scales: tap the notes on the neck or type the steps between them, quarter tones too. They sync to your other devices and show up in the library, the finder, the explorer and the Scale warm-up.',
   render(body, ctx) { return drawWhenLoaded(loadScaleLib, body, () => myScales(body, ctx.params || {})); }
 });
@@ -226,7 +226,7 @@ function myScales(body, p) {
         h('div', { class: 'sl-text' }, h('b', { text: o.name }), h('span', { class: 'small mono', text: o.steps.map(x => noteName(o.tonic, x, flats)).join(' ') }),
           o.note ? h('span', { class: 'small muted', text: o.note }) : null),
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', onclick: () => openTool('scale', { params: { id: o.id }, returnTab: 'learn' }) }, 'Open'),
+          h('button', { class: 'btn small', onclick: () => openTool('scale', { params: { id: o.id }, returnTab: 'skills' }) }, 'Open'),
           h('button', { class: 'btn ghost small', onclick: () => { p = { edit: o.id }; mode = 'edit'; show(); } }, 'Edit'), del)));
     });
   }
@@ -287,7 +287,7 @@ function myScales(body, p) {
       const nm = d.name.trim() || 'My scale';
       const saved = E.saveScale(Object.assign({}, old || {}, { name: nm, steps: d.steps, tonic: d.tonic, note: d.note.trim() }));
       toast('Saved ' + nm);
-      openTool('scale', { params: { id: saved.id }, returnTab: 'learn' });
+      openTool('scale', { params: { id: saved.id }, returnTab: 'skills' });
     }
     card.append(h('h2', { text: old ? 'Edit ' + o.name : 'New scale' }),
       h('label', { class: 'stack field' }, h('span', { class: 'eyebrow', text: 'Name' }), name),

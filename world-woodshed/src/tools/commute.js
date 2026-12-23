@@ -74,7 +74,7 @@ function silentAudio() {
 }
 
 tool('commute', {
-  quiet: true, tab: 'train', skill: null, title: 'On the go', eyebrow: 'Commute · headphones, no guitar',
+  quiet: true, tab: 'skills', skill: null, title: 'On the go', eyebrow: 'Commute · headphones, no guitar',
   desc: 'Practice on the bus or train: a session that needs only the phone, or hands-free ear training you can do with the screen in your pocket.',
   render(body, ctx) {
     const pref = Object.assign({ set: 'mix', wait: 3, voice: true, mode: 'smart', skip: [], stopAfter: 0, twice: false }, E.state.settings.commute || {});
@@ -183,7 +183,7 @@ tool('commute', {
     /* 3. the rest of the phone-only tools */
     const more = h('div', { class: 'card' }, h('span', { class: 'eyebrow', text: 'Also good on the go' }),
       h('div', { class: 'chips' }, [['dictation', 'Melodic dictation'], ['intervals', 'Intervals'], ['degrees', 'Scale degrees'], ['sightread', 'Sight-reading'], ['rhythms', 'Tap rhythms'], ['gym', 'Rhythm gym'], ['clock', 'Internal clock'], ['fretboard', 'Fretboard notes'], ['away', 'Konnakol & visualising'], ['lesson', 'Theory lessons'], ['listening', 'Listening path']]
-        .map(([id, t]) => h('button', { class: 'chip', onclick: () => openTool(id, { returnTab: 'train', params: id === 'sightread' ? { mode: 'notes' } : id === 'away' ? { drill: 'konnakol' } : {} }) }, t))),
+        .map(([id, t]) => h('button', { class: 'chip', onclick: () => openTool(id, { returnTab: 'skills', params: id === 'sightread' ? { mode: 'notes' } : id === 'away' ? { drill: 'konnakol' } : {} }) }, t))),
       h('p', { class: 'small muted', text: 'Everything works offline. Headphones help: the sounds are quiet details, and nobody else has to hear your intervals.' }));
     body.append(plan, hf, more);
 

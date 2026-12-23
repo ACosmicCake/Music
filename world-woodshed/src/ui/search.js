@@ -53,7 +53,13 @@ const PAGES = [
   ['progress', 'Progress', 'Goal, skills, weak spots and the journal', 'streak heatmap level', () => hash('progress')],
   ['stats', 'All statistics', 'Minutes and accuracy, week by week', 'charts graphs weekly review', () => hash('stats')],
   ['science', 'Why the plan works', 'The research behind the smart plan', 'science spaced repetition memory', () => hash('science')],
-  ['library', 'Your songs and scores', 'Everything you are learning', 'library transcribe recordings pdf photos', () => go('library')],
+  ['library', 'Songs', 'Everything you are learning', 'library transcribe recordings pdf photos', () => go('library')],
+  ['skills', 'Skills', 'Every tool, by what it trains', 'train tools exercises favourites', () => go('skills')],
+  ['games', 'Games', 'Games that count as practice, and your club', 'play fun high scores', () => go('skills', 'games')],
+  ['scales', 'Scales and chords', 'The scale library, warm-ups and chord lookup', 'learn library modes', () => go('skills', 'scales')],
+  ['theory', 'Theory course', 'Every lesson, in order', 'learn lessons', () => go('skills', 'theory')],
+  ['techniques', 'Technique guides', 'Why, how and the usual problems', 'learn', () => go('skills', 'techniques')],
+  ['world', 'World', 'Every style, its records and its players', 'learn styles atlas traditions listening', () => go('world')],
   ['settings', 'Settings', 'This device and your progress', 'gear options preferences', () => hash('settings')]
 ];
 const hash = x => { location.hash = x; };

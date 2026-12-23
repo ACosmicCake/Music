@@ -66,7 +66,7 @@ tool('fretboard', {
         else if (!locked) sub.textContent = 'Heard ' + noteLabel(ev.midi) + ': that isn’t on the ' + E.STRINGS[si].name + ' string between frets 0 and 12.';
       }); },
       onOff: () => { if (micOff) micOff(); micOff = null; } });
-    card.append(prompt, sub, mic.el, fb.el, fbk, TOOLS.firefly && !ctx.block ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('firefly', { returnTab: 'train' }) }, '🎮 Play as a game: Firefly Hunt')) : '');
+    card.append(prompt, sub, mic.el, fb.el, fbk, TOOLS.firefly && !ctx.block ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('firefly', { returnTab: 'skills' }) }, '🎮 Play as a game: Firefly Hunt')) : '');
     function next() {
       clearTimeout(timer); locked = false; fbk.hidden = true; fb.clear();
       item = pickFor('fretboard', ctx);
@@ -407,7 +407,7 @@ tool('repertoire', {
         h('p', { class: 'small', text: 'The bar marker and chord readout go dark. Keep your place by listening, best with just the bass. When asked, or whenever you like, tap the bar the band is in. Play over it at the same time if you can: soloing without losing the form is the skill.' }),
         tally,
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
-          ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'train' }); } }, '🎮 Play as a game: Lost in the Form') : null);
+          ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
       const setUp = h('div', { class: 'stack' }, h('h3', { text: 'Options' }),
         h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; }, { min: 40, max: 300 }))), tempo),
         band_);

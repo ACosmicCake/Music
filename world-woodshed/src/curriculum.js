@@ -25,7 +25,7 @@ export const PACE = {
   fast: { name: 'Fast', newPerDay: 3, desc: 'Up to three new things a day if you practise most days for an hour or more.' }
 };
 const MOTOR = new Set(['warm', 'arp', 'tech', 'rhythm', 'tune', 'drill', 'piece', 'phrase']);
-const KIND_NAME = { warm: 'scale', arp: 'arpeggio', tech: 'technique', rhythm: 'rhythm', tune: 'tune', lesson: 'lesson', drill: 'style drill', piece: 'Library piece', phrase: 'phrase length' };
+const KIND_NAME = { warm: 'scale', arp: 'arpeggio', tech: 'technique', rhythm: 'rhythm', tune: 'tune', lesson: 'lesson', drill: 'style drill', piece: 'song', phrase: 'phrase length' };
 
 /* ---------- state ---------- */
 function cur() {
@@ -271,13 +271,13 @@ function choosePiece(ctx, used) {
   const due = all.filter(x => c.items[x.id] && overdue(c.items[x.id], now) >= 0.9).sort((a, b) => overdue(c.items[b.id], now) - overdue(c.items[a.id], now));
   if (due.length) {
     const x = due[0], it = c.items[x.id];
-    return { item: x, why: 'Review: “' + x.name + '” from your Library, predicted recall ' + Math.round(recall(it, now) * 100) + '%.', tag: 'review' };
+    return { item: x, why: 'Review: “' + x.name + '” from your songs, predicted recall ' + Math.round(recall(it, now) * 100) + '%.', tag: 'review' };
   }
   const learning = all.filter(x => x.status === 'learning');
   const fresh = learning.filter(x => !c.items[x.id]);
-  if (fresh.length) return { item: fresh[0], why: 'From your Library: you are learning “' + fresh[0].name + '”. Rate it at the end and it comes back on its own schedule.', tag: 'new' };
+  if (fresh.length) return { item: fresh[0], why: 'From your songs: you are learning “' + fresh[0].name + '”. Rate it at the end and it comes back on its own schedule.', tag: 'new' };
   const keep = learning.sort((a, b) => recall(c.items[a.id], now) - recall(c.items[b.id], now));
-  if (keep.length) return { item: keep[0], why: 'Keep it going: “' + keep[0].name + '” from your Library.', tag: 'maintain' };
+  if (keep.length) return { item: keep[0], why: 'Keep it going: “' + keep[0].name + '” from your songs.', tag: 'maintain' };
   return null;
 }
 

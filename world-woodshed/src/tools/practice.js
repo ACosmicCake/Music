@@ -369,7 +369,7 @@ function warmUp(body, ctx) {
 
 /* ---------- Chord & scale explorer ---------- */
 tool('explorer', {
-  tab: 'learn', skill: 'fretboard', title: 'Chord & scale explorer', eyebrow: 'Scales & chords · the whole neck',
+  tab: 'skills', skill: 'fretboard', title: 'Chord & scale explorer', eyebrow: 'Scales & chords · the whole neck',
   desc: 'Any scale or chord in any key, mapped across the neck with interval labels. Scales show the chords that live inside them.',
   render(body, ctx) {
     const p = ctx.params || {};
@@ -451,7 +451,7 @@ tool('explorer', {
           } }, h('span', { class: 'mono small', text: c.roman }), h('b', { text: prettySym(st.sev ? c.seventh : c.triad) }));
         })));
     }
-    function ctxOpen(id, params) { openTool(id, { params, returnTab: 'learn' }); }
+    function ctxOpen(id, params) { openTool(id, { params, returnTab: 'skills' }); }
     draw();
   }
 });
@@ -511,7 +511,7 @@ export function CircleWidget(opts = {}) {
   return wrap;
 }
 tool('circle', {
-  tab: 'learn', skill: null, title: 'Circle of fifths', eyebrow: 'Theory · keys',
+  tab: 'skills', skill: null, title: 'Circle of fifths', eyebrow: 'Theory · keys',
   desc: 'Every key, its relative minor, its key signature and its chords. Tap a key to hear it.',
   render(body) { body.append(h('div', { class: 'card' }, CircleWidget())); }
 });
@@ -682,7 +682,7 @@ tool('tuner', {
         h('div', { class: 'tn-opengrid' }, open.slice(1).map((k, j) => selectEl('tn-open-' + (j + 1), 'String ' + (5 - j), stepOpts(open[j]), String(k), v => set(j + 1, +v)))),
         h('div', { class: 'row' },
           h('button', { class: 'btn small ghost', type: 'button', onclick: () => { const o = Object.assign({}, xs().open); delete o[sys.id]; saveXen({ open: o, root: 40 }); changed(); } }, 'Back to ' + defaultOpen(sys).map(k => stepName(sys, k).name).join(' ')),
-          h('button', { class: 'btn small ghost', type: 'button', onclick: () => openTool('frets', { returnTab: 'train' }) }, 'Fret calculator')));
+          h('button', { class: 'btn small ghost', type: 'button', onclick: () => openTool('frets', { returnTab: 'skills' }) }, 'Fret calculator')));
       return wrap;
     }
     function draw() {
@@ -757,7 +757,7 @@ tool('rest', {
 const FINGER_PATTERNS = { '1234': [1, 2, 3, 4], '4321': [4, 3, 2, 1], '1324': [1, 3, 2, 4], '1423': [1, 4, 2, 3], '2413': [2, 4, 1, 3], 'pairs': ['1+3', '2+4', '1+3', '2+4'] };
 const KONNAKOL = { 3: ['ta', 'ki', 'ta'], 4: ['ta', 'ka', 'di', 'mi'], 5: ['ta', 'di', 'ki', 'na', 'tom'], 7: ['ta', 'ki', 'ta', 'ta', 'ka', 'di', 'mi'] };
 tool('away', {
-  tab: 'train', skill: null, title: 'No-guitar drills', eyebrow: 'Practice away from the instrument',
+  tab: 'skills', skill: null, title: 'No-guitar drills', eyebrow: 'Practice away from the instrument',
   desc: 'Finger independence on a tabletop, konnakol, seeing scales and arpeggios on the neck in your head and singing scale degrees. All you need is the phone.',
   render(body, ctx) {
     let drill = (ctx.params || {}).drill || 'fingers';

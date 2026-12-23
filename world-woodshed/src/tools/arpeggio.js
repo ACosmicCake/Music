@@ -210,7 +210,7 @@ tool('arpwarm', {
         h('div', { class: 'row' },
           checkbox(st.autoPos, 'Move up the neck to a new position every', v => { st.autoPos = v; persist(); build(); }),
           everySel('Rounds per position', [1, 2, 4], st.posEvery, v => { st.posEvery = v; persist(); build(); }, 'round')),
-        p.smart ? h('p', { class: 'small muted', text: 'The smart plan chose this arpeggio, so it stays on it to see how it goes. Open Arpeggio warm-up from Train to go through them all.' })
+        p.smart ? h('p', { class: 'small muted', text: 'The smart plan chose this arpeggio, so it stays on it to see how it goes. Open Arpeggio warm-up from Skills to go through them all.' })
           : h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Go through them all' }),
             h('div', { class: 'row' },
               (() => { const sel = h('select', { 'aria-label': 'Which arpeggios to go through' }); Object.entries(SETS).forEach(([k, v]) => sel.append(h('option', { value: k, selected: k === st.set ? true : null, text: v }))); sel.onchange = () => { st.set = sel.value; if (st.set !== 'off' && !inSet(st.set, arpOf(st.chord))) { st.chord = ARP_ORDER.find(id => inSet(st.set, arpOf(id))); } rebuild(); }; return sel; })(),

@@ -10,9 +10,10 @@ import { loadEssays, loadGuides, loadLessons, whenLoaded, drawWhenLoaded } from 
 import { onSpotify, spotifyQuery, spotifyWeb, openSpotify } from '../spotify.js';
 import { PLAYERS } from '../taste.js';
 import Cur from '../curriculum.js';
-import { scalesIndex } from './scales.js';
 import { thing, turnsUp } from '../things.js';
 import { addBtn, thingChip, turnsUpStrip } from '../ui/things.js';
+import { cols } from '../ui/layout.js';
+import { movedNote } from '../ui/moved.js';
 
 /* ======================================================
    LEARN: styles library, theory course, reference tools
@@ -27,39 +28,34 @@ export function nextRecording(r) { return (r.essential || []).find(e => !E.heard
 const AREAS = ['All', 'Americas', 'Europe', 'Africa', 'Middle East & India', 'East Asia'];
 const STUDY_KIND = { book: 'Book', method: 'Method', film: 'Film', documentary: 'Documentary', museum: 'Visit' };
 
-/* ---------- Learn page ---------- */
-PAGES.learn = function () {
-  const section = ui.section.learn === 'tools' ? 'scales' : ui.section.learn || 'styles'; // old #learn/tools links
-  view.append(h('div', { class: 'pagehead' },
-    h('span', { class: 'eyebrow', text: 'Learn' }), h('h1', { text: 'Every style, the theory, the records' }),
-    h('p', { class: 'muted', text: 'Deep dives into the world\'s musical traditions: what they mean to the people who make them, how they work, what to hear and who to study. Plus a theory course that plays its own examples, every scale and chord on the neck, and in-depth technique guides.' })));
-  // the reference tools that used to be a fifth section live where they belong: the tuner, metronome, drone and
-  // fret calculator in Train, the chord lookup and explorer with the scales, the circle of fifths with the theory
-  const seg = h('div', { class: 'seg big learn-seg' }, [['styles', 'Styles'], ['theory', 'Theory'], ['scales', 'Scales & chords'], ['techniques', 'Techniques']].map(([k, t]) =>
-    h('button', { 'aria-pressed': section === k ? 'true' : 'false', onclick: () => go('learn', k) }, t)));
-  view.append(seg);
-  if (section === 'theory') theoryIndex();
-  else if (section === 'techniques') techniqueIndex();
-  else if (section === 'scales') { view.append(h('div', { class: 'tools' }, tile('chordbook'), tile('explorer'))); scalesIndex(view); }
-  else stylesIndex();
+/* ---------- The World tab ---------- */
+PAGES.world = function () {
+  view.append(h('h1', { text: 'World' }), movedNote('world'));
+  // this week's style, with its next record
+  const rw = E.regionOfWeek(), rec = nextRecording(rw), n = (rw.essential || []).length, hd = heardCount(rw);
+  const week = h('section', { class: 'card area-' + slug(rw.area) }, h('span', { class: 'eyebrow', text: 'This week' }), h('h2', { text: rw.name }),
+    h('p', { class: 'small', text: rec ? 'Next to hear: ' + rec.work + ', ' + rec.artist + ' (' + rec.year + ').' : rw.summary }),
+    n ? h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'small muted', text: hd + ' of ' + n + ' heard' }), bar(100 * hd / n, 'brass')) : null,
+    h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => openTool('listening', { params: { region: rw.id }, returnTab: 'world' }) }, '▶ Listen'),
+      h('button', { class: 'btn small', onclick: () => stylePage(rw) }, 'Explore')));
+  stylesIndex(week);
 };
 
-function stylesIndex() {
+function stylesIndex(week) {
   const rw = E.regionOfWeek();
-  let area = ui.section.learnArea || 'All', q = '';
+  let area = ui.section.area || 'All', q = '';
   const chips = h('div', { class: 'chips' });
   const search = h('input', { type: 'search', placeholder: 'Search styles, players, instruments…', 'aria-label': 'Search styles', class: 'search' });
   const grid = h('div', { class: 'stylegrid' });
   /* Your musicians: each opens the drills By musician at that player's drills, tunes and records. */
   const fav = Cur.prefs().players || [];
   const players = PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id));
-  const byPlayer = h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'By musician' }),
-    h('div', { class: 'chips' }, players.map(pl => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { player: pl.id }, returnTab: 'learn' }) }, (fav.includes(pl.id) ? '★ ' : '') + pl.name))));
-  view.append(byPlayer, h('div', { class: 'stack' }, search, chips), grid,
-    h('div', { class: 'tools' }, tile('atlasquiz')));
+  const byPlayer = h('div', { class: 'stack col-late' }, h('span', { class: 'eyebrow', text: 'Players' }),
+    h('div', { class: 'chips' }, players.map(pl => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { player: pl.id }, returnTab: 'world' }) }, (fav.includes(pl.id) ? '★ ' : '') + pl.name))));
+  cols([week, byPlayer, h('div', { class: 'tools col-late' }, tile('atlasquiz'))], [h('div', { class: 'stack' }, search, chips), grid]);
   function drawChips() {
     chips.innerHTML = '';
-    AREAS.forEach(a => chips.append(h('button', { class: 'chip', 'aria-pressed': a === area ? 'true' : 'false', onclick: () => { area = a; ui.section.learnArea = a; drawChips(); draw(); } }, a)));
+    AREAS.forEach(a => chips.append(h('button', { class: 'chip', 'aria-pressed': a === area ? 'true' : 'false', onclick: () => { area = a; ui.section.area = a; drawChips(); draw(); } }, a)));
   }
   function matches(r) {
     if (area !== 'All' && r.area !== area) return false;
@@ -77,7 +73,7 @@ function stylesIndex() {
         h('span', { class: 'eyebrow', text: r.area + (rw.id === r.id ? ' · this week' : '') }),
         h('b', { class: 'sc-name', text: r.name }),
         h('span', { class: 'small muted', text: r.places }),
-        h('span', { class: 'sc-meta' }, h('span', { class: 'mono small', text: (r.era || '') }), h('span', { class: 'mono small', text: hd + '/' + n + ' heard' })),
+        h('span', { class: 'sc-meta' }, h('span', { class: 'mono small', text: (r.era || '') }), h('span', { class: 'mono small', text: hd + ' of ' + n + ' heard' })),
         bar(n ? 100 * hd / n : 0, 'brass')));
     });
   }
@@ -85,10 +81,10 @@ function stylesIndex() {
   drawChips(); draw();
 }
 const slug = s => s.toLowerCase().replace(/[^a-z]+/g, '-');
-function tile(id, params) {
+function tile(id, params, returnTab = 'world') {
   const t = TOOLS[id];
   const m = t.skill && E.SKILLS[t.skill] ? Math.round(E.mastery(t.skill)) + '%' : '';
-  return h('button', { class: 'tile', onclick: () => openTool(id, { params, returnTab: 'learn' }) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: t.desc }), h('span', { class: 't-meter', text: m }));
+  return h('button', { class: 'tile', onclick: () => openTool(id, { params, returnTab }) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: t.desc }), h('span', { class: 't-meter', text: m }));
 }
 
 /* ---------- Style page ---------- */
@@ -100,7 +96,7 @@ ROUTES.lesson = ([id]) => { const l = D.LESSONS.find(x => x.id === id); if (!l) 
 ROUTES.guide = ([id]) => { const t = (D.TECHNIQUES || []).find(x => x.id === id); if (!t) return false; techniquePage(t); };
 // part: the section to show first (listen: the listening path)
 export function stylePage(r, part) {
-  teardown(); ui.runner = { id: 'style', opts: {} }; ui.tab = 'learn'; remember('#style/' + r.id, () => stylePage(r)); renderTabs();
+  teardown(); ui.runner = { id: 'style', opts: {} }; ui.tab = 'world'; remember('#style/' + r.id, () => stylePage(r)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   whenLoaded(loadEssays, ui, view, toast, () => { drawStylePage(r); const el = part && view.querySelector('#st-' + part); if (el) el.scrollIntoView({ block: 'start' }); });
 }
@@ -112,13 +108,13 @@ function drawStylePage(r) {
   const sec = (id, title, ...kids) => { const el = h('section', { class: 'card', id: 'st-' + id }, h('h2', { text: title }), ...kids); sections.push([id, title, el]); return el; };
 
   const hero = h('div', { class: 'hero style-hero area-' + slug(r.area) },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('learn', 'styles') }, '← All styles'), h('span', { class: 'eyebrow', text: r.area })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('world') }, '← All styles'), h('span', { class: 'eyebrow', text: r.area })),
     h('h1', { text: r.name }),
     h('p', { class: 'muted', text: r.places + (r.era ? ' · ' + r.era : '') }),
     h('p', { class: 'lede', text: r.summary }),
     h('div', { class: 'row' },
-      h('button', { class: 'btn brass small', onclick: () => openTool('listening', { params: { region: r.id }, returnTab: 'learn' }) }, '▶ Listening session'),
-      h('button', { class: 'btn small', onclick: () => openTool('atlasquiz', { params: { region: r.id }, returnTab: 'learn' }) }, 'Quiz me'),
+      h('button', { class: 'btn brass small', onclick: () => openTool('listening', { params: { region: r.id }, returnTab: 'world' }) }, '▶ Listening session'),
+      h('button', { class: 'btn small', onclick: () => openTool('atlasquiz', { params: { region: r.id }, returnTab: 'world' }) }, 'Quiz me'),
       addBtn(thing('style', r.id)),
       rw.id === r.id ? h('span', { class: 'pill', text: 'Style of the week' }) : h('button', { class: 'btn small ghost', onclick: () => { E.setRegionWeek(r.id); toast(r.name + ' is your style of the week'); stylePage(r); } }, 'Make it my style of the week')),
     h('div', { class: 'heromet' },
@@ -166,19 +162,19 @@ function drawStylePage(r) {
   if (techs.length) play.push(h('h3', { text: 'Technique guides' }), h('div', { class: 'chips' }, techs.map(t => h('button', { class: 'chip', onclick: () => techniquePage(t, () => stylePage(r)) }, t.name))));
   if (r.practice) play.push(h('h3', { text: 'Practice steps' }), h('ol', { class: 'list steps' }, r.practice.map(x => h('li', { text: x }))));
   if (r.guitar) play.push(h('h3', { text: 'On guitar' }), h('ul', { class: 'list' }, r.guitar.map(c => h('li', { text: c }))));
-  if (r.rhythms.length) play.push(h('h3', { text: 'Rhythms' }), h('div', { class: 'chips' }, r.rhythms.map(id => { const rr = D.RHYTHMS.find(x => x.id === id); return h('button', { class: 'chip', onclick: () => openTool('rhythms', { params: { rhythm: id }, returnTab: 'learn' }) }, '▶ ' + rr.name); })));
-  if (r.scales.length) play.push(h('h3', { text: 'Scales & modes' }), h('div', { class: 'chips' }, r.scales.map(id => thingChip('scale', id, { returnTab: 'learn' }))),
+  if (r.rhythms.length) play.push(h('h3', { text: 'Rhythms' }), h('div', { class: 'chips' }, r.rhythms.map(id => { const rr = D.RHYTHMS.find(x => x.id === id); return h('button', { class: 'chip', onclick: () => openTool('rhythms', { params: { rhythm: id }, returnTab: 'world' }) }, '▶ ' + rr.name); })));
+  if (r.scales.length) play.push(h('h3', { text: 'Scales & modes' }), h('div', { class: 'chips' }, r.scales.map(id => thingChip('scale', id, { returnTab: 'world' }))),
     h('p', { class: 'small muted', text: 'Each opens on the neck, with a drone to improvise over.' }));
   const tunes = turnsUp('style', r.id).filter(t => t.kind === 'tune');
-  if (tunes.length) play.push(h('h3', { text: 'Grooves to jam over' }), h('div', { class: 'chips' }, tunes.map(t => h('button', { class: 'chip', onclick: () => openTool('repertoire', { params: { tune: t.id }, returnTab: 'learn' }) }, t.name))));
+  if (tunes.length) play.push(h('h3', { text: 'Grooves to jam over' }), h('div', { class: 'chips' }, tunes.map(t => h('button', { class: 'chip', onclick: () => openTool('repertoire', { params: { tune: t.id }, returnTab: 'world' }) }, t.name))));
   const drills = (D.DRILLS || []).filter(d => d.style === r.id);
-  if (drills.length) play.push(h('h3', { text: 'Style drills' }), h('div', { class: 'chips' }, drills.map(d => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { drill: d.id }, returnTab: 'learn' }) }, d.name))),
+  if (drills.length) play.push(h('h3', { text: 'Style drills' }), h('div', { class: 'chips' }, drills.map(d => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { drill: d.id }, returnTab: 'world' }) }, d.name))),
     h('p', { class: 'small muted', text: 'Exercises a teacher of this tradition would give you, with a backing loop and variations that change as you go.' }));
   // the rest of the app that works on this style: its lessons and its favourite players' drills
   const lessons = D.LESSONS.filter(l => (l.styles || []).includes(r.id));
   if (lessons.length) play.push(h('h3', { text: 'Theory lessons' }), h('div', { class: 'chips' }, lessons.map(l => h('button', { class: 'chip', onclick: () => lessonPage(l) }, (E.lessonDone(l.id) ? '✓ ' : '') + l.title))));
   const heroes = PLAYERS.filter(p => p.style === r.id);
-  if (heroes.length) play.push(h('h3', { text: 'Drills in the manner of' }), h('div', { class: 'chips' }, heroes.map(p => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { player: p.id }, returnTab: 'learn' }) }, p.name))));
+  if (heroes.length) play.push(h('h3', { text: 'Drills in the manner of' }), h('div', { class: 'chips' }, heroes.map(p => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { player: p.id }, returnTab: 'world' }) }, p.name))));
   sec('play', 'On guitar', ...play);
   if (es && (es.glossary || es.respect)) sec('words', 'Words & respect',
     es.respect ? h('div', { class: 'callout patina' }, h('b', { text: 'Learning it with respect' }), h('p', { text: es.respect })) : null,
@@ -205,7 +201,7 @@ function recordRow(r, e, i, redraw) {
 
 /* ---------- Listening session tool ---------- */
 tool('listening', {
-  tab: 'learn', skill: null, title: 'Active listening', eyebrow: 'Learn · the records',
+  tab: 'world', skill: null, title: 'Active listening', eyebrow: 'World · the records',
   desc: 'One recording at a time from a style\'s listening path, with what to listen for.',
   render(body, ctx) {
     let r = D.REGIONS.find(x => x.id === (ctx.params || {}).region) || E.regionOfWeek();
@@ -241,7 +237,7 @@ tool('listening', {
 
 /* ---------- Theory course ---------- */
 const LEVELS = ['Foundations', 'Intermediate', 'Advanced', 'World traditions'];
-function theoryIndex() {
+export function theoryIndex() {
   const done = D.LESSONS.filter(l => E.lessonDone(l.id)).length;
   const nxt = D.LESSONS.find(l => !E.lessonDone(l.id));
   view.append(h('div', { class: 'card' },
@@ -258,12 +254,12 @@ function theoryIndex() {
         h('span', { class: 'lc-body' }, h('b', { text: l.title }), h('span', { class: 'small muted', text: l.summary })),
         h('span', { class: 'mono small muted', text: l.minutes + ' min' }))))));
   });
-  if (TOOLS.circle) view.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Keys at a glance' }), h('div', { class: 'tools' }, tile('circle'))));
+  if (TOOLS.circle) view.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Keys at a glance' }), h('div', { class: 'tools' }, tile('circle', null, 'skills'))));
 }
 export function lessonPage(l) {
-  teardown(); ui.runner = { id: 'lesson', opts: {} }; ui.tab = 'learn'; remember('#lesson/' + l.id, () => lessonPage(l)); renderTabs();
+  teardown(); ui.runner = { id: 'lesson', opts: {} }; ui.tab = 'skills'; remember('#lesson/' + l.id, () => lessonPage(l)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
-  view.append(h('div', { class: 'runner-head' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('learn', 'theory') }, '← Course'), h('span', { class: 'eyebrow', text: l.level + ' · ' + l.minutes + ' min' }))));
+  view.append(h('div', { class: 'runner-head' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('skills', 'theory') }, '← Course'), h('span', { class: 'eyebrow', text: l.level + ' · ' + l.minutes + ' min' }))));
   const body = h('div', { class: 'section' }); view.append(body);
   body.before(h('div', { class: 'row rh-acts' }, addBtn(thing('lesson', l.id))));
   const strip = turnsUpStrip('lesson', l.id); if (strip) view.append(strip);
@@ -271,7 +267,7 @@ export function lessonPage(l) {
   ui.cleanup = cleanup;
 }
 tool('lesson', {
-  tab: 'learn', skill: null, title: 'Theory lesson', eyebrow: 'Learn · theory course',
+  tab: 'skills', skill: null, title: 'Theory lesson', eyebrow: 'Theory course',
   desc: 'Read and play through a lesson from the course.',
   render(body, ctx) {
     let l = D.LESSONS.find(x => x.id === (ctx.params || {}).lesson) || D.LESSONS.find(x => !E.lessonDone(x.id)) || D.LESSONS[0];
@@ -295,7 +291,7 @@ function drawLesson(root, l, opts) {
     else if (b.table) article.append(h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, b.table[0].map(c => h('th', { text: c })))), h('tbody', {}, b.table.slice(1).map(row => h('tr', {}, row.map(c => h('td', { text: c }))))))));
     else if (b.ex) article.append(example(b.ex, loops));
   });
-  if (l.practice && l.practice.length) root.append(h('div', { class: 'card' }, h('h3', { text: 'Practise it' }), h('div', { class: 'tools' }, l.practice.filter(p => TOOLS[p.tool]).map(p => h('button', { class: 'tile', onclick: () => openTool(p.tool, { params: p.params, returnTab: 'learn' }) }, h('span', { class: 't-title', text: p.label }), h('span', { class: 't-desc', text: TOOLS[p.tool].title }), h('span', { class: 't-meter', text: '→' }))))));
+  if (l.practice && l.practice.length) root.append(h('div', { class: 'card' }, h('h3', { text: 'Practise it' }), h('div', { class: 'tools' }, l.practice.filter(p => TOOLS[p.tool]).map(p => h('button', { class: 'tile', onclick: () => openTool(p.tool, { params: p.params, returnTab: 'skills' }) }, h('span', { class: 't-title', text: p.label }), h('span', { class: 't-desc', text: TOOLS[p.tool].title }), h('span', { class: 't-meter', text: '→' }))))));
   if (l.check && l.check.length) {
     const qc = h('div', { class: 'card' }, h('h3', { text: 'Check yourself' }));
     let right = 0, answered = 0;
@@ -400,7 +396,7 @@ function example(ex, loops) {
         loops.push(lp); lp.start(); btn.textContent = '■ Stop';
       };
       wrap.append(h('span', { class: 'small muted', text: r.name + ' · ' + r.meter }), grid.el,
-        h('button', { class: 'btn small ghost', onclick: () => openTool('rhythms', { params: { rhythm: r.id }, returnTab: 'learn' }) }, 'Tap along in the Rhythm atlas →'));
+        h('button', { class: 'btn small ghost', onclick: () => openTool('rhythms', { params: { rhythm: r.id }, returnTab: 'skills' }) }, 'Tap along in the Rhythm atlas →'));
       break;
     }
     case 'melody': {
@@ -441,7 +437,7 @@ function essay(secs, allOpen) {
 
 /* ---------- Techniques ---------- */
 const FAMILIES = ['Picking hand', 'Fretting hand', 'Fingerstyle', 'Rhythm', 'Expression', 'Body & mind'];
-function techniqueIndex() {
+export function techniqueIndex() {
   view.append(h('p', { class: 'small muted', text: 'Each guide covers why the technique exists, the idea behind it, exactly how both hands move, the usual problems and their fixes, a path from first try to fluent, and recordings where you can hear it done well.' }));
   FAMILIES.forEach(f => {
     const ts = D.TECHNIQUES.filter(t => t.family === f);
@@ -456,7 +452,7 @@ function techniqueIndex() {
   });
 }
 export function techniquePage(t, back) {
-  teardown(); ui.runner = { id: 'technique-guide', opts: {} }; ui.tab = 'learn'; remember('#guide/' + t.id, () => techniquePage(t, back)); renderTabs();
+  teardown(); ui.runner = { id: 'technique-guide', opts: {} }; ui.tab = 'skills'; remember('#guide/' + t.id, () => techniquePage(t, back)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   whenLoaded(loadGuides, ui, view, toast, () => drawTechniquePage(t, back), false);
 }
@@ -465,10 +461,10 @@ function drawTechniquePage(t, back) {
   const sections = [];
   const sec = (id, title, ...kids) => { const el = h('section', { class: 'card', id: 'st-' + id }, h('h2', { text: title }), ...kids); sections.push([id, title, el]); return el; };
   view.append(h('div', { class: 'hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => goBack(() => (back ? back() : go('learn', 'techniques'))) }, '← Back'), h('span', { class: 'eyebrow', text: t.family })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => goBack(() => (back ? back() : go('skills', 'techniques'))) }, '← Back'), h('span', { class: 'eyebrow', text: t.family })),
     h('h1', { text: t.name }), h('p', { class: 'lede', text: t.summary }),
     h('div', { class: 'row' },
-      ex ? h('button', { class: 'btn brass small', onclick: () => openTool('technique', { params: { exercise: ex.id }, returnTab: 'learn' }) }, '▶ Practise on the tempo ladder') : null,
+      ex ? h('button', { class: 'btn brass small', onclick: () => openTool('technique', { params: { exercise: ex.id }, returnTab: 'skills' }) }, '▶ Practise on the tempo ladder') : null,
       addBtn(thing('tech', t.id)),
       (t.styles || []).map(id => { const r = D.REGIONS.find(x => x.id === id); return r ? h('button', { class: 'chip', onclick: () => stylePage(r) }, r.name) : null; }))));
   sec('why', 'Why it matters', h('div', { class: 'prose' }, t.why.map(p => h('p', { text: p }))));
