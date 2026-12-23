@@ -27,7 +27,7 @@ export const GROUPS = {
 const ALSO = {
   tuner: 'tune tuning strings cents', metronome: 'click beat tempo calibration latency timing', drone: 'tanpura sa pedal note', whatchord: 'finder identify name it magnifier', whatscale: 'finder identify name it magnifier',
   scalefinder: 'identifier find name it', chordbook: 'chord dictionary shapes voicings diagrams chord book', explorer: 'chords in a key scale explorer', circle: 'keys fifths key signatures',
-  repertoire: 'backing band play along jam songs standards changes', drill: 'licks patterns', technique: 'tempo ladder speed exercises picking', sightread: 'reading sheet music notation score', chartread: 'lead sheet real book chords reading',
+  repertoire: 'backing band play along jam songs standards changes', drill: 'licks patterns', technique: 'tempo ladder speed exercises picking', sightread: 'reading sheet music notation score key signature drill keys sharps flats', chartread: 'lead sheet real book chords reading',
   notate: 'transcribe write notation tab musicxml midi', transcribe: 'slow down loop recording mp3 youtube pitch', recorder: 'record myself take', commute: 'bus walk hands free headphones car', away: 'no guitar without',
   gym: 'polyrhythm tuplets dalcroze feel subdivision', rhythms: 'clave tala grooves drums percussion', degrees: 'solfege functional ear do re mi', intervals: 'anchor songs ear', dictation: 'melody ear write down', constraint: 'improvise rules ideas',
   phrases: 'improvise phrasing space', callresp: 'echo improvise answer', frets: 'fret spacing microtonal bohlen pierce refret template', notenames: 'note reading staff bass clef treble', club: 'greenhouse cafe jazz bar', island: 'garden trees kelp animals real impact',

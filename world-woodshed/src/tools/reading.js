@@ -308,7 +308,7 @@ tool('sightread', {
 
     const wrap = h('div', { class: 'stack sr-wrap' + (paperOn() ? ' sr-paper' : '') });
     const levelCard = h('div', { class: 'card sr-level' });
-    const modeSeg = h('div', { class: 'seg big' });
+    const modeSeg = h('div', { class: 'seg big sr-modes', role: 'group', 'aria-label': 'What to read' });
     const paper = h('label', { class: 'check small sr-papertoggle' }, h('input', { type: 'checkbox', checked: paperOn() ? true : null, onchange: e => { E.setSetting('readingPaper', e.target.checked); wrap.classList.toggle('sr-paper', e.target.checked); } }), 'White paper: black notes on a white page');
     const modeBody = h('div', { class: 'section' });
     const how = h('details', { class: 'card sr-how' },
@@ -341,7 +341,8 @@ tool('sightread', {
     const keyHint = h('p', { class: 'row small muted sr-keyhint' }, keyHelp, h('span', { text: 'or press ?' }));
     // the switches go with each mode's own options: behind ⋯ in the dock on a phone, on the page where it is wide
     ctx.toggles = h('div', { class: 'stack sr-toggles' }, accBox, chordBox, paper);
-    wrap.append(modeSeg, levelCard, modeBody, keyHint, how);
+    // what you read first, the level under it (Pan's request)
+    wrap.append(modeSeg, modeBody, levelCard, keyHint, how);
     body.append(wrap);
     if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
       TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
@@ -390,7 +391,7 @@ tool('sightread', {
     }
     function renderSeg() {
       modeSeg.innerHTML = '';
-      [['notes', 'Notes'], ['rhythm', 'Rhythm'], ['melody', 'Melody'], ['keys', 'Keys'], ['scores', 'Your scores']].forEach(([k, t]) => modeSeg.append(h('button', { 'aria-pressed': mode === k ? 'true' : 'false', onclick: () => { if (mode === k) return; mode = k; E.setSetting('readingMode', k); renderSeg(); paintChords(); renderLevel(); renderMode(); } }, t)));
+      [['notes', 'Notes'], ['rhythm', 'Rhythm'], ['melody', 'Melody'], ['keys', 'Keys'], ['scores', 'Your scores']].forEach(([k, t]) => modeSeg.append(h('button', { 'aria-pressed': mode === k ? 'true' : 'false', 'aria-label': t, onclick: () => { if (mode === k) return; mode = k; E.setSetting('readingMode', k); renderSeg(); paintChords(); renderLevel(); renderMode(); } }, k === 'scores' ? [h('span', { class: 'sr-long', text: 'Your ' }), h('span', { class: 'sr-cap', text: 'scores' })] : t)));
     }
     function renderMode() {
       if (modeApi) { try { modeApi.cleanup(); } catch (e) { console.error(e); } }
@@ -724,7 +725,7 @@ function scoresMode(root, lv, ctx, p) {
 const CLICKS = [{ id: 'dq', q: 1.5, label: '♩.' }, { id: 'q', q: 1, label: '♩' }, { id: 'e', q: 0.5, label: '♪' }];
 const KIND_NAME = { r: 'Rhythm', m: 'Melody' }, KIND_PLURAL = { r: 'rhythms', m: 'melodies' };
 function sourceLine(el, cur, kind) {
-  el.innerHTML = '';
+  el.innerHTML = ''; el.classList.toggle('fresh', !cur.entry); // (not said on the smallest screens)
   if (cur.entry) {
     const d = Lib.describe(cur.entry);
     el.append(h('span', { class: 'badge ' + (cur.review ? 'brass' : ''), text: cur.review ? 'Re-read' : 'From your library' }),

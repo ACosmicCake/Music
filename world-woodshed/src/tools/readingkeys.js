@@ -7,7 +7,7 @@ import { renderStaff, keyName, KEYS } from '../notation.js';
 import { MAJOR_KEYS, MINOR_KEYS, relativeOf, changedLetters, changedPcs, signOf, countText, PLACES, RHYTHMS, SIG_RANGES, keyLevel, keyCards, sigQuestion, lettersRight } from '../content/keydrills.js';
 
 const SKILL = 'reading';
-const EXERCISES = [['notes', 'Notes'], ['melody', 'Melodies'], ['sigs', 'Name the signature']];
+const EXERCISES = [['notes', 'Notes'], ['melody', 'Melodies'], ['sigs', 'Signatures']];
 const item = id => { const ss = E.skillState(SKILL); return (ss && ss.items && ss.items[id]) || null; };
 const pretty = k => keyName(k).replace(/ (major|minor)$/, '');
 const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
@@ -23,15 +23,16 @@ export function keysMode(root, ctx, p, modes) {
   let api = null;
 
   const minor = () => MINOR_KEYS.includes(key);
-  const picker = h('div', { class: 'card stack sr-keycard' });
+  // the key is picked above what you read; what the key is, and its neck, come under it
+  const picker = h('div', { class: 'sr-keyrow' }), facts = h('div', { class: 'card stack sr-keycard' });
   const exSeg = h('div', { class: 'seg big sr-keyex', role: 'group', 'aria-label': 'Exercise' });
   const body = h('div', { class: 'section' });
-  root.append(picker, exSeg, body);
+  root.append(exSeg, picker, body, facts);
 
   // the key's neck is folded away until asked for, and stays as it was left while keys are changed
   let neckOpen = false;
   function drawPicker() {
-    picker.innerHTML = '';
+    picker.innerHTML = ''; facts.innerHTML = ''; facts.hidden = ex === 'sigs';
     const modeSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Major or minor' }, [['Major', false], ['Minor', true]].map(([t, m]) =>
       h('button', { 'aria-pressed': m === minor() ? 'true' : 'false', onclick: () => { if (m !== minor()) setKey(relativeOf(key)); } }, t)));
     const chips = h('div', { class: 'sr-keys-pick', role: 'group', 'aria-label': 'Key' }, (minor() ? MINOR_KEYS : MAJOR_KEYS).map(k => {
@@ -39,10 +40,14 @@ export function keysMode(root, ctx, p, modes) {
       return h('button', { class: 'chip sr-key' + (good ? ' done' : ''), 'aria-pressed': k === key ? 'true' : 'false', 'aria-label': keyName(k) + ', ' + (KEYS[k].fifths ? Math.abs(KEYS[k].fifths) + (KEYS[k].fifths > 0 ? ' sharp' : ' flat') + (Math.abs(KEYS[k].fifths) > 1 ? 's' : '') : 'no sharps or flats') + (it ? ', ' + Math.round(it.ema * 100) + '% lately' : ''), onclick: () => setKey(k) },
         h('b', { text: pretty(k) }), h('span', { class: 'small', text: countText(k) }));
     }));
-    picker.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: ex === 'sigs' ? 'Name the signature' : 'Drill one key' }), modeSeg));
-    if (ex === 'sigs') { picker.append(h('p', { class: 'small', text: 'See a signature and name its key, or see a key and pick the notes it changes.' })); return; }
+    picker.append(modeSeg);
+    if (ex === 'sigs') return;
     const L = changedLetters(key), sg = signOf(key), it = item('key:' + key);
-    picker.append(chips,
+    picker.append(chips);
+    // on one line that slides on a phone: bring the picked key into view
+    const on = chips.querySelector('[aria-pressed="true"]');
+    if (on) requestAnimationFrame(() => { chips.scrollLeft = on.offsetLeft - chips.offsetLeft - (chips.clientWidth - on.offsetWidth) / 2; });
+    facts.append(
       h('h2', { class: 'sr-keyname', text: keyName(key) }),
       h('p', {}, L.length ? h('b', { text: list(L.map(l => l + sg)) + '. ' }) : h('b', { text: 'No sharps or flats. ' }),
         L.length ? 'Every ' + list(L) + ' is ' + (sg === '♯' ? 'sharp' : 'flat') + ', in every octave. ' : '', 'Same signature as ' + keyName(relativeOf(key)) + '.'),
@@ -58,7 +63,7 @@ export function keysMode(root, ctx, p, modes) {
       det.append(h('p', { class: 'small muted', text: P.name + (hot.length ? '. The strong marks are the notes the signature changes.' : '.') }), fb.el);
     };
     if (neckOpen) neck();
-    picker.append(det);
+    facts.append(det);
   }
   // a pitch class's name in this key
   const labelOf = pc => { const L = changedLetters(key), sg = signOf(key), i = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].findIndex((l, k) => ([0, 2, 4, 5, 7, 9, 11][k] + (L.includes(l) ? (sg === '♯' ? 1 : -1) : 0) + 12) % 12 === pc); return i < 0 ? '' : 'CDEFGAB'[i] + (L.includes('CDEFGAB'[i]) ? sg : ''); };
@@ -94,7 +99,7 @@ function signatures(root, ctx, o) {
   const picked = new Set();
   function staff(show) {
     staffBox.innerHTML = ''; staffBox.hidden = !show;
-    if (show) staffBox.append(renderStaff({ bars: [[]], key: q.key, time: '4/4', showTime: false, endBar: 'none', width: 220, scale: 1.5, label: done ? 'The signature of ' + keyName(q.key) : 'A key signature' }).el);
+    if (show) staffBox.append(renderStaff({ bars: [[]], key: q.key, time: '4/4', showTime: false, endBar: 'none', width: 120 + 14 * Math.abs(KEYS[q.key].fifths), scale: 1.5, label: done ? 'The signature of ' + keyName(q.key) : 'A key signature' }).el);
   }
   function next() {
     clearTimeout(auto); done = false; picked.clear(); nextBtn.disabled = true; fb.hidden = true; answers.innerHTML = '';
