@@ -986,13 +986,13 @@ function journal() { return Array.isArray(state.journal) ? state.journal : []; }
 function lessonDone(id) { return !!(state.lessons && state.lessons[id]); }
 function setLessonDone(id, done) {
   if (!state.lessons) state.lessons = {};
-  if (done) state.lessons[id] = Date.now(); else delete state.lessons[id];
+  if (done) state.lessons[id] = Date.now(); else { delete state.lessons[id]; tombstone('lesson:' + id); }
   scheduleSave(); emit();
 }
 function heard(key) { return !!(state.heard && state.heard[key]); }
 function setHeard(key, on) {
   if (!state.heard) state.heard = {};
-  if (on) state.heard[key] = Date.now(); else delete state.heard[key];
+  if (on) state.heard[key] = Date.now(); else { delete state.heard[key]; tombstone('heard:' + key); }
   scheduleSave(); emit();
 }
 

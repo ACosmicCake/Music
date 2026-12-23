@@ -1,6 +1,7 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, hooks } from '../ui/core.js';
+import { tempoText } from '../ui/dock.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset } from './rhythm.js';
 
 import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
@@ -54,7 +55,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
   o.setStop(stop);
   const card = h('div', { class: 'card' }); holder.append(card);
-  const bpmLbl = h('b', { class: 'mono', text: bpm + ' bpm' });
+  const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
   const label = h('div', { class: 'prompt gym-label', 'aria-live': 'polite', text: 'Press Practise: a bar of count-in, then go.' });
   const status = h('div', { class: 'phase', role: 'status' });
   const tl = Timeline();
@@ -69,7 +70,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const ctlBtns = ex.rhythmCtl ? h('span', { class: 'row', hidden: true },
     h('button', { class: 'btn small', onclick: ask('again', 'Next bar: listen again') }, '↻ Hear it again'),
     h('button', { class: 'btn small', onclick: ask('fresh', 'Next bar: a new rhythm') }, '✦ New rhythm now'), asked) : '';
-  const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); bpmLbl.textContent = bpm + ' bpm'; const m = Object.assign({}, E.state.settings.gymBpm || {}); m[ex.id] = bpm; E.setSetting('gymBpm', m); };
+  const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); tempoText(bpmLbl, bpm); const m = Object.assign({}, E.state.settings.gymBpm || {}); m[ex.id] = bpm; E.setSetting('gymBpm', m); };
   const twoOn = () => ex.hands === 'need' || (ex.hands === 'may' && !!E.state.settings.gymHands);
   const labels = ex.handLabels || { l: 'left hand', r: 'right hand' };
   const howTxt = () => (twoOn()

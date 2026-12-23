@@ -44,7 +44,7 @@ export function listOf(entries, recs, mine, preset = () => null) {
 
 /* A title without what files and videos add to it: track numbers, (Live), [Official Video], feat. … */
 const bare = x => norm(String(x || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/^\s*\d{1,2}[\s._-]+(?=\D)/, '').replace(/[([][^)\]]*[)\]]/g, ' ')
-  .replace(/\b(official|audio|video|lyrics?|remaster(ed)?|live|cover|backing track|sheet music|lead sheet|score|feat\.?.*|ft\.? .*)\b/gi, ' ')).replace(/^(the|a) /, '');
+  .replace(/\b(official|audio|video|lyrics?|remaster(ed)?|live|cover|backing track|sheet music|lead sheet|score|feat(\.|uring)?\s.*|ft\.? .*)\b/gi, ' ')).replace(/^(the|a) /, '');
 /* How surely two titles name one song: 1 the same, 0.8 one inside the other or a letter off, 0 not */
 export function alike(a, b) {
   const parts = x => { const l = String(x || '').split(/\s+[-–—|]\s+/); return (l.length > 1 ? l.concat([x]) : l).map(bare).filter(s => s.length > 1); };
