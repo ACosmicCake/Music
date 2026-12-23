@@ -5,6 +5,7 @@ import { gymItems } from './content/gym.js';
 import { dictationItems } from './content/dictation.js';
 import { noteNameItems } from './content/notenames.js';
 import { SCHEMA, migrate, merge, digest, stampKeys, keyCache } from './sync.js';
+import { keyName } from './notation.js';
 import Goals from './goals.js';
 import * as Day from './day.js';
 import { addScore, table as gameTable, rankFor } from './games.js';
@@ -142,6 +143,7 @@ function scaleName(id) { const s = D.SCALES.find(x => x.id === id); return s ? s
 function itemLabel(skill, id) {
   const it = universe(skill).find(x => x.id === id);
   if (!it && skill === 'repertoire' && state.tunes && state.tunes[id]) return state.tunes[id].name;
+  if (!it && skill === 'reading') { const m = /^(key|sig):(.+)$/.exec(id); if (m) return m[1] === 'key' ? 'Reading in ' + keyName(m[2]) : keyName(m[2]) + ' signature'; }
   return it ? it.label : id;
 }
 

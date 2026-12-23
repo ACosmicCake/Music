@@ -12,7 +12,9 @@ import { placeFrets } from '../notate.js';
 import { parseChord } from '../theory.js';
 import { guitarMidis } from '../voicings.js';
 import Lib from '../readlib.js';
-import { delayTracker } from '../games.js';
+import { windowOf } from '../readear.js';
+import { listenAlong } from '../ui/readmic.js';
+import { keysMode } from './readingkeys.js';
 
 const SKILL = 'reading';
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -98,6 +100,7 @@ function followAlong(staff, x) {
    o: { first: { piece }, staff (drawn for the first piece), bpm, countIn, click, notes (play the pitches),
         phase (element), next(): the next { piece } of the run or null to stop, show(item): draws an item's piece
         and returns its staff, onExpected(e, seg), onPieceEnd(seg): a piece was read to its end, onEnd(),
+        tail: ms to wait after a piece before it is scored (the mic's last notes need longer than a tap),
         from: start the first piece at this bar of its play order (a tapped bar), after a count-in in that bar's time }
    A seg is { item, piece, k, expected: [{ i, q, len, midi, chord, t, dur, j }], ats, spq, staff }. */
 // the cursor choices in full screen (settings.readingCursor): every note, the start of every bar or of every
@@ -207,7 +210,7 @@ function playRun(o) {
       if (i === seg.start && seg.k > 0) {
         const prev = segs[seg.k - 1];
         setNow(prev, null);
-        setTimeout(() => finish(prev), 260); // late taps and notes still count
+        setTimeout(() => finish(prev), Math.max(260, o.tail || 0)); // late taps and notes still count
         seg.staff = o.show(seg.item, seg); nowSys = -1;
         if (!seg.staff.line) follow(seg.staff, 0);
       }
@@ -225,7 +228,7 @@ function playRun(o) {
       if (ended) return; ended = true;
       const last = segs[segs.length - 1];
       setNow(last, null); if (o.phase) o.phase.textContent = '';
-      setTimeout(() => { finish(last); if (o.onEnd) o.onEnd(); }, 120);
+      setTimeout(() => { finish(last); if (o.onEnd) o.onEnd(); }, o.tail || 120);
     }
   });
   const loop = A.Loop(opts);
@@ -295,12 +298,12 @@ function keysSheet(host, groups, onClose) {
 
 tool('sightread', {
   tab: 'skills', skill: SKILL, title: 'Sight-reading', eyebrow: 'Reading · notes, rhythm, melody',
-  desc: 'Read standard notation on the guitar, level by level: name notes, tap rhythms, then play melodies at sight while a cursor keeps time.',
+  desc: 'Read standard notation on the guitar, level by level: name notes, tap rhythms, then play melodies at sight while a cursor keeps time. Drill one key signature at a time in Keys.',
   render(body, ctx) {
     const p = ctx.params || {};
     const unlocked = () => Math.max(1, Math.min(LEVELS.length, E.unlockedTier(SKILL) || 1));
     let level = p.level ? clampLevel(p.level) : unlocked();
-    let mode = ['notes', 'rhythm', 'melody', 'scores'].includes(p.mode) ? p.mode : (E.state.settings.readingMode || 'notes');
+    let mode = ['notes', 'rhythm', 'melody', 'keys', 'scores'].includes(p.mode) ? p.mode : (E.state.settings.readingMode || 'notes');
     let modeApi = null, pathOpen = false, aboutOpen = false;
 
     const wrap = h('div', { class: 'stack sr-wrap' + (paperOn() ? ' sr-paper' : '') });
@@ -322,7 +325,8 @@ tool('sightread', {
     const paintChords = () => {
       chordSeg.innerHTML = '';
       const base = LEVELS[level - 1], cur = chordsMode();
-      chordBox.hidden = !chordsFit(base) || mode === 'scores';
+      chordBox.hidden = !chordsFit(base) || mode === 'scores' || mode === 'keys';
+      accBox.hidden = mode === 'keys'; // a key drill keeps to the key's own notes
       [[false, 'Off']].concat(CHORD_KINDS).forEach(([v, label]) => {
         const ok = !v || chordsOk(base, v), from = v && chordsFrom(v);
         chordSeg.append(h('button', { 'aria-pressed': v === cur ? 'true' : 'false', disabled: ok ? null : true, title: ok ? '' : label + ' start at level ' + from.id + ' (' + from.name + ')',
@@ -386,13 +390,14 @@ tool('sightread', {
     }
     function renderSeg() {
       modeSeg.innerHTML = '';
-      [['notes', 'Notes'], ['rhythm', 'Rhythm'], ['melody', 'Melody'], ['scores', 'Your scores']].forEach(([k, t]) => modeSeg.append(h('button', { 'aria-pressed': mode === k ? 'true' : 'false', onclick: () => { if (mode === k) return; mode = k; E.setSetting('readingMode', k); renderSeg(); paintChords(); renderLevel(); renderMode(); } }, t)));
+      [['notes', 'Notes'], ['rhythm', 'Rhythm'], ['melody', 'Melody'], ['keys', 'Keys'], ['scores', 'Your scores']].forEach(([k, t]) => modeSeg.append(h('button', { 'aria-pressed': mode === k ? 'true' : 'false', onclick: () => { if (mode === k) return; mode = k; E.setSetting('readingMode', k); renderSeg(); paintChords(); renderLevel(); renderMode(); } }, t)));
     }
     function renderMode() {
       if (modeApi) { try { modeApi.cleanup(); } catch (e) { console.error(e); } }
       modeBody.innerHTML = '';
-      levelCard.hidden = mode === 'scores'; // your own scores have no level
+      levelCard.hidden = mode === 'scores' || mode === 'keys'; // your own scores and the key drills have no level
       ctx.setActive(false);
+      if (mode === 'keys') { modeApi = keysMode(modeBody, ctx, p, { notes: notesMode, melody: melodyMode }); return; }
       modeApi = (mode === 'notes' ? notesMode : mode === 'rhythm' ? rhythmMode : mode === 'scores' ? scoresMode : melodyMode)(modeBody, L(), ctx, mode === 'scores' ? p : undefined);
     }
     let rsz = null, lastW = window.innerWidth;
@@ -402,14 +407,14 @@ tool('sightread', {
     const busy = () => !!(modeApi && modeApi.busy && modeApi.busy());
     const toolKeys = [
       { on: ['?'], label: 'Show these keys' },
-      { on: ['ArrowLeft'], shift: true, label: 'Previous level', when: () => mode !== 'scores' && !busy() && level > 1, run: () => go(level - 1) },
-      { on: ['ArrowRight'], shift: true, label: 'Next level', when: () => mode !== 'scores' && !busy() && level < LEVELS.length, run: () => go(level + 1) }
+      { on: ['ArrowLeft'], shift: true, label: 'Previous level', when: () => mode !== 'scores' && mode !== 'keys' && !busy() && level > 1, run: () => go(level - 1) },
+      { on: ['ArrowRight'], shift: true, label: 'Next level', when: () => mode !== 'scores' && mode !== 'keys' && !busy() && level < LEVELS.length, run: () => go(level + 1) }
     ];
     let sheet = null;
     const showKeys = () => {
       if (sheet) return;
       const mk = modeApi && modeApi.keys ? modeApi.keys() : [];
-      const name = { notes: 'Notes', rhythm: 'Rhythm', melody: 'Melody', scores: 'Your scores' }[mode];
+      const name = { notes: 'Notes', rhythm: 'Rhythm', melody: 'Melody', keys: 'Keys', scores: 'Your scores' }[mode];
       sheet = keysSheet((modeApi && modeApi.host && modeApi.host()) || document.body, [[name, mk.filter(x => !x.when || x.when() || x.list)], ['Sight-reading', toolKeys.filter(x => !x.when || x.when())]], () => { sheet = null; });
     };
     const onKey = e => {
@@ -439,7 +444,8 @@ tool('sightread', {
    ====================================================== */
 function notesMode(root, lv, ctx) {
   const usesAcc = lv.notes.some(m => ![0, 2, 4, 5, 7, 9, 11].includes(m % 12)) || lv.keys.some(k => k !== 'C');
-  const pool = universe().filter(x => x.id.startsWith('n:') && lv.notes.includes(+x.id.slice(2)));
+  // a key drill (lv.drill, src/content/keydrills.js) brings its own cards, those the signature changes more than once
+  const pool = lv.cards ? lv.cards.map(m => ({ id: 'n:' + m })) : universe().filter(x => x.id.startsWith('n:') && lv.notes.includes(+x.id.slice(2)));
   const card = h('div', { class: 'card' }); root.append(card);
   const staffBox = h('div', { class: 'sr-staff sr-card' });
   const keyLbl = h('span', { class: 'small muted' });
@@ -455,7 +461,7 @@ function notesMode(root, lv, ctx) {
   let micOff = null;
   const mic = MicToggle({ label: 'Answer by playing it', onLabel: 'Listening: play the note', hint: 'Play it where it sounds: guitar music sounds an octave lower than written.',
     onOn: () => { micOff = Mic.on('note', onHeard); }, onOff: () => { if (micOff) micOff(); micOff = null; } });
-  const setUp = optionsCard(ctx); root.append(setUp);
+  const setUp = optionsCard(ctx, lv.extra || ''); root.append(setUp);
   const nextBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => next() }, 'Next →');
   ctx.dock({ play: nextBtn, mic, options: setUp });
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Name the note' }), tally), staffBox, keyLbl,
@@ -487,6 +493,7 @@ function notesMode(root, lv, ctx) {
     answered = true; q.ok = ok; nextBtn.disabled = false;
     const rt = performance.now() - t0;
     E.record(SKILL, 'n:' + q.midi, ok, { rt });
+    if (lv.item) E.record(SKILL, lv.item, ok, { rt });
     ctx.tick(1);
     total++; if (ok) { right++; rtSum += rt; }
     tally.textContent = right + ' / ' + total + (right ? ' · ' + (rtSum / right / 1000).toFixed(1) + ' s avg' : '');
@@ -733,7 +740,7 @@ function libraryPanel(kind, lv, onOpen) {
     const all = Lib.list(lv.id, kind).sort((a, b) => b.last - a.last);
     const due = all.filter(p => Lib.isDue(p));
     const pick = { all, due, missed: all.filter(p => p.best < 0.9), star: all.filter(p => p.star) }[filter];
-    box.append(h('div', { class: 'spread' }, h('b', { text: 'Your ' + KIND_PLURAL[kind] + ' at level ' + lv.id }), h('span', { class: 'small muted', text: all.length + ' kept' + (kind === 'm' ? '' : ' · ' + due.length + ' due') })),
+    box.append(h('div', { class: 'spread' }, h('b', { text: 'Your ' + KIND_PLURAL[kind] + ' ' + (lv.libName || 'at level ' + lv.id) }), h('span', { class: 'small muted', text: all.length + ' kept' + (kind === 'm' ? '' : ' · ' + due.length + ' due') })),
       h('p', { class: 'small muted', text: 'Every piece you read is kept here. A clean first read is done; anything less comes back after a day, then at longer gaps, until you read it cleanly. A retry straight away doesn’t count: by then you are partly playing from memory.' }),
       h('div', { class: 'chips' }, [['all', 'All'], ...(kind === 'm' ? [] : [['due', 'Due (' + due.length + ')']]), ['missed', 'Not clean yet'], ['star', '★ Starred']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': k === filter ? 'true' : 'false', onclick: () => { filter = k; draw(); } }, t))));
     if (!pick.length) { box.append(h('p', { class: 'small', text: all.length ? 'Nothing here.' : 'Nothing kept yet: read a piece to the end and it lands here.' })); return; }
@@ -776,6 +783,9 @@ function saveBpm(lv, kind, v) { const all = Object.assign({}, E.state.settings.r
 /* how loud the click is while reading: the woodblock at full velocity through this gain, as loud as the old
    default (Loud). There is no setting: the device's own volume sets how loud it is */
 const CLICK_LEVEL = 1.8;
+/* ms to wait after a piece's end before scoring it with the mic: its last note is judged once its window, the
+   mic's own delay and the sound after it have passed */
+const MIC_TAIL = 700;
 /* a mode's options with the tool's own switches: one card (ctx.dock's options) */
 const optionsCard = (ctx, ...kids) => h('div', { class: 'card stack' }, h('h3', { text: 'Options' }), kids, ctx.toggles);
 /* Start in the dock: ■ Stop while something runs. paint(on) after every start and stop */
@@ -835,12 +845,15 @@ function rhythmMode(root, lv, ctx) {
     return staff;
   }
   let summary = null;
+  let ear = null; // the mic following the rhythm (listenAlong)
   function stop(byHand) {
+    const late = Mic.state === 'on' ? MIC_TAIL : 260;
     if (run) run.stop(); run = null;
+    if (ear) { const e = ear; ear = null; setTimeout(() => e.stop(), byHand ? late + 100 : 0); }
     if (pad) { pad.cleanup(); pad.el.remove(); pad = null; } padBox.classList.remove('live'); runBar.hidden = true; goBtn.paint(false);
     ctx.setActive(false); startBtn.disabled = false; hearBtn.disabled = false; newBtn.disabled = false;
     const f = summary; summary = null;
-    if (byHand && f) setTimeout(f, 320); // after the piece that just ended is scored
+    if (byHand && f) setTimeout(f, late + 60); // after the piece that just ended is scored
   }
   hearBtn.onclick = () => {
     stop(); draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live'); goBtn.paint(true);
@@ -851,13 +864,17 @@ function rhythmMode(root, lv, ctx) {
     stop(); draw(); result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true;
     A.ensure(); ctx.setActive(true);
     startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
-    const taps = [], scores = [];
-    let lastRes = null;
+    const taps = [], scores = [], exp = [];
+    let lastRes = null, usedMic = false;
+    // played on the guitar: each written note is looked for in the sound around its time, so the click from the
+    // speakers is not taken for a note, and the mic's own delay is found as you play
+    const myEar = ear = listenAlong(v => { if (v.right && usedMic) taps.push(exp[v.id].t + v.d); });
     const lat = (E.state.settings.latencyMs || 0) / 1000;
-    pad = TapPad(ev => taps.push(ev.micTime !== undefined ? ev.micTime : A.eventToAudioTime(ev) - lat), 'Tap the rhythm here (or space bar)', { mic: true });
+    pad = TapPad(ev => { if (ev.micTime !== undefined) usedMic = true; else taps.push(A.eventToAudioTime(ev) - lat); }, 'Tap the rhythm here (or space bar)', { mic: true });
     padBox.append(pad.el); padBox.classList.add('live');
     const chained = runOn();
     const score = seg => {
+      myEar.settle();
       const c = seg.item.cur, p = seg.piece, spq = seg.spq;
       const win = Math.max(0.05, Math.min(0.15, minGapQ(seg.expected) * spq * 0.45));
       const res = scoreTaps(seg.expected, taps, win);
@@ -888,6 +905,8 @@ function rhythmMode(root, lv, ctx) {
       first: { piece, cur }, staff, bpm, countIn: true, click: true, notes: false, phase,
       next: chained ? () => { const c = make(); return { piece: c.piece, cur: c }; } : null,
       show: item => { cur = item.cur; piece = item.piece; return draw(); },
+      tail: Mic.state === 'on' || Mic.wanted ? MIC_TAIL : 0,
+      onExpected: e => { exp.push(e); myEar.expect({ id: exp.length - 1, t: e.t, any: true }); },
       onPieceEnd: score,
       onEnd: () => { const f = summary; run = null; stop(); if (f) f(); }
     });
@@ -954,7 +973,7 @@ function melodyMode(root, lv, ctx, own) {
   const goBtn = goButton(() => startBtn.onclick(), () => stop(true));
   const stopBtn = h('button', { class: 'btn small sr-fsstop', onclick: () => stop(true) }, '■ Stop');
   const runBar = h('div', { class: 'sr-runbar live', hidden: true }, h('div', { class: 'stack' }, phase, live), stopBtn);
-  let micNoteOff = null;
+  let ear = null; // the mic following the written line (listenAlong)
   // full screen: the piece on one long line that slides along as you read, with only the controls you need
   let full = null;
   const fullBtn = h('button', { class: 'btn ghost', onclick: () => setFull(true) }, '⛶ Full screen');
@@ -1066,7 +1085,7 @@ function melodyMode(root, lv, ctx, own) {
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: own ? own.title : lv.chords ? 'Play these chords at sight' : 'Play this at sight' }), info), src, staffBox, runBar,
     h('div', { class: 'row' }, hearBtn, prevBtn, secCount, libBtn.el, fullBtn),
     h('p', { class: 'small muted sr-taphint', text: 'Tap a bar to play from there, after a bar of count-in.' }), mic.el, runList, result, lib.el);
-  const setUp = optionsCard(ctx, opts, tempo.range); root.append(setUp);
+  const setUp = optionsCard(ctx, lv.extra || '', opts, tempo.range); root.append(setUp);
   ctx.dock({ play: goBtn.el, focus: staffBox, extra: own && own.single ? [] : [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) }, mic, options: setUp });
   // tap a bar (on the staff, the one long line or the printed page): play from there, after a count-in bar in
   // that bar's time. Hear it carries on as Hear it; otherwise it is read from there. A repeated bar starts at
@@ -1113,12 +1132,13 @@ function melodyMode(root, lv, ctx, own) {
   }
   let onStop = null;
   function stop(byHand) {
+    const wasMic = !!ear;
     if (run) run.stop(); run = null; hearing = false;
-    if (micNoteOff) micNoteOff(); micNoteOff = null;
+    if (ear) { const e = ear; ear = null; setTimeout(() => e.stop(), byHand ? MIC_TAIL + 100 : 0); }
     ctx.setActive(false); startBtn.disabled = hearBtn.disabled = newBtn.disabled = false; if (prevBtn) prevBtn.disabled = false; runBar.hidden = true; goBtn.paint(false);
     paintFs();
     const f = onStop; onStop = null;
-    if (byHand && f) setTimeout(f, 320); // after the piece that just ended is scored
+    if (byHand && f) setTimeout(f, wasMic ? MIC_TAIL + 60 : 320); // after the piece that just ended is scored
   }
   function fresh() { stop(); marks = {}; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; live.textContent = ''; draw(); }
   hearBtn.onclick = () => {
@@ -1137,42 +1157,25 @@ function melodyMode(root, lv, ctx, own) {
     const listening = mic.on, chained = runOn() && !(own && own.single);
     const read = []; // pieces read to the end: { seg, score }
     const exp = [];  // every expected attack so far, across the run
-    const winOf = (seg, j) => { const ats = seg.ats; const gap = Math.min(j > 0 ? ats[j].q - ats[j - 1].q : 9, j + 1 < ats.length ? ats[j + 1].q - ats[j].q : 9); return Math.max(0.1, Math.min(0.25, gap * seg.spq * 0.5)); };
+    const winOf = (seg, j) => { const ats = seg.ats; return windowOf(j > 0 ? (ats[j].q - ats[j - 1].q) * seg.spq : 9, j + 1 < ats.length ? (ats[j + 1].q - ats[j].q) * seg.spq : 9); };
     let heardN = 0, goodN = 0;
-    const drift = delayTracker(0.08, 4);
-    if (listening) {
-      micNoteOff = Mic.on('note', ev => {
-        if (!exp.length) return;
-        // the mic's delay as set in Settings (or guessed), less the steady part of how late or early the right notes
-        // land, learned as you play: an uncalibrated laptop's guess can be tens of milliseconds out
-        const off = drift.get(), t = ev.t - Mic.latencyMs() / 1000 - off;
-        let best = null, bd = Infinity;
-        for (let x = exp.length - 1; x >= 0 && x >= exp.length - 24; x--) { const d = t - exp[x].t; if (Math.abs(d) < Math.abs(bd)) { bd = d; best = exp[x]; } }
-        if (!best) return;
-        const seg = best.seg, j = best.j;
-        seg.judged = seg.judged || new Map();
-        if (Math.abs(bd) > winOf(seg, j)) return;
-        const a = seg.ats[j], got = Math.round(ev.midi), want = (a.chord || [a.midi]).map(m => m + SOUND(seg.piece));
-        // a slash: any note of the strum counts; a bass clef line in any octave (much of it lies below the guitar)
-        const octOk = w => (got - w) % 12 === 0;
-        // the right note in another octave counts too: a laptop's mic often hears a low string an octave up, and
-        // the live line says which octave it heard
-        const exact = a.slash || want.includes(got), pitch = exact || want.some(octOk) ? 1 : 0;
-        // a note already judged keeps its first reading unless this one is the right pitch where that wasn't (the
-        // click or a string still ringing heard first, the note itself a moment later)
-        if (pitch === 1) drift.add(bd + off);
-        const before = seg.judged.get(j);
-        if (before && !(pitch > before.pitch)) return;
-        seg.judged.set(j, { pitch, d: bd, got });
-        // the right note within its window is right: how close to the beat it was counts in the score, not the mark
-        const good = pitch === 1;
-        if (seg.staff === staff) { marks[a.i] = good ? 'good' : 'bad'; markAttack(staff, piece, a, marks[a.i]); }
-        if (!before) heardN++;
-        if (good) goodN++;
-        live.textContent = (a.slash ? 'Heard a strum' : 'Heard ' + noteLabel(ev.midi).split(' ')[0]) + (pitch === 1 ? ' ✓' + (exact ? '' : ' (another octave)') : ' ✗ (wanted ' + soundName(want[want.length - 1]) + ')') + ' · ' + goodN + ' of ' + heardN + ' right';
-      });
-    }
+    // each written note is looked for in the sound around its time (src/readear.js): right as soon as it is heard,
+    // wrong or missed once its time has passed, and right after all if the mic's delay turns out to be another
+    const verdict = v => {
+      const e = exp[v.id], seg = e.seg, a = seg.ats[e.j];
+      seg.judged = seg.judged || new Map();
+      const before = seg.judged.get(e.j), heard = v.right || v.d !== null;
+      if (heard) seg.judged.set(e.j, { pitch: v.right ? 1 : 0, d: v.d || 0, got: v.got });
+      if (seg.staff === staff) { marks[a.i] = v.right ? 'good' : 'bad'; markAttack(staff, piece, a, marks[a.i]); }
+      if (ear !== myEar) return; // stopped: only the piece just read to its end is still scored
+      if (!before && !e.counted) { e.counted = true; heardN++; }
+      if (v.right) goodN++;
+      const want = soundName(a.midi + SOUND(seg.piece));
+      live.textContent = (v.right ? (a.slash ? 'Heard a strum' : a.chord ? 'Heard the chord' : 'Heard ' + want) + ' ✓' : v.got != null ? 'Heard ' + soundName(v.got) + ' ✗ (wanted ' + (a.chord ? 'the chord' : want) + ')' : 'Didn’t hear ' + (a.slash ? 'a strum' : a.chord ? 'the chord' : want)) + ' · ' + goodN + ' of ' + heardN + ' right';
+    };
+    const myEar = ear = listening ? listenAlong(verdict) : null;
     const scoreMic = seg => {
+      if (myEar) myEar.settle();
       let sum = 0, right = 0, absD = 0, nD = 0;
       const judged = seg.judged || new Map();
       seg.ats.forEach((a, j) => {
@@ -1189,7 +1192,7 @@ function melodyMode(root, lv, ctx, own) {
     const record = (seg, score) => {
       const c = seg.item.cur;
       if (own) { own.record(score); ctx.tick(1); return; }
-      E.record(SKILL, 'L' + lv.id + ':melody', score >= 0.75, { score });
+      E.record(SKILL, lv.item || 'L' + lv.id + ':melody', score >= 0.75, { score });
       Lib.record(c, lv.id, 'm', score, bpm); libBtn.paint(); if (!lib.el.hidden) lib.draw();
       if (c === cur) sourceLine(src, cur, 'm');
       ctx.tick(1);
@@ -1202,8 +1205,7 @@ function melodyMode(root, lv, ctx, own) {
       if (chained) runLine(runList, 'm', seg.item.cur, Math.round(r.score * 100), r.score >= 0.75);
     };
     const finishAll = () => {
-      if (micNoteOff) micNoteOff(); micNoteOff = null;
-      if (!read.length) return;
+      if (!read.length || gone) return;
       if (listening) {
         const avg = read.reduce((a, x) => a + x.score, 0) / read.length, last = read[read.length - 1];
         feedback(avg, read.length > 1 ? read.length + (own ? ' sections' : ' melodies') + ' · average ' + Math.round(avg * 100) + '%' : 'Score ' + Math.round(avg * 100) + '%', last.detail, last.score >= 0.9, last.seg.item.cur);
@@ -1239,9 +1241,13 @@ function melodyMode(root, lv, ctx, own) {
       first: { piece, cur }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: false, phase,
       next: chained ? () => { const c = make(); return { piece: c.piece, cur: c }; } : null,
       show: item => { cur = item.cur; piece = item.piece; marks = {}; return draw(); },
-      onExpected: (e, seg) => exp.push(Object.assign({ seg }, e)),
+      onExpected: (e, seg) => {
+        exp.push(Object.assign({ seg }, e));
+        if (myEar) myEar.expect({ id: exp.length - 1, t: e.t, want: (e.chord || [e.midi]).map(m => m + SOUND(seg.piece)), any: !!e.slash });
+      },
       onPieceEnd: pieceEnd,
-      onEnd: () => setTimeout(() => { run = null; stop(); finishAll(); }, listening ? 300 : 0)
+      tail: listening ? MIC_TAIL : 0,
+      onEnd: () => { run = null; stop(); finishAll(); }
     });
     paintFs();
   };

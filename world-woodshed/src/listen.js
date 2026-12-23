@@ -28,7 +28,7 @@ registerProcessor('ww-mic', WWMic);`;
 
 // block: the raw samples (Float32Array, audio time of the first) for tools that look at the spectrum themselves
 const subs = { onset: new Set(), pitch: new Set(), note: new Set(), level: new Set(), block: new Set() };
-let clickOff = null;
+let clickOff = null, extraDelay = 0;
 let stream = null, srcNode = null, node = null, sink = null, analyzer = null, starting = null, stopTimer = null;
 let state = 'off'; // off | starting | on | denied | unsupported
 const stateSubs = new Set();
@@ -69,7 +69,7 @@ async function start() {
       makeAnalyzer = () => Analyzer(ctx.sampleRate, { emit: dispatch, sensitivity: E.state.settings.micSensitivity ?? 0.5 });
       analyzer = makeAnalyzer(); idle = false;
       // the app's own clicks reach the mic about latencyMs() after they are scheduled
-      if (!clickOff) clickOff = A.onClick((when, type) => { if (analyzer && analyzer.clickAt) analyzer.clickAt(when + latencyMs() / 1000, type); });
+      if (!clickOff) clickOff = A.onClick((when, type) => { if (analyzer && analyzer.clickAt) analyzer.clickAt(when + latencyMs() / 1000 + extraDelay, type); });
       sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
       if (ctx.audioWorklet) {
         const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
@@ -144,6 +144,8 @@ export const Mic = {
   start, stop: stopNow, restart, on, latencyMs, calibrate,
   // the input's sample rate, for 'block' listeners
   get sampleRate() { return srcNode ? srcNode.context.sampleRate : 0; },
+  // the delay found beyond latencyMs() while following a written line (s): where the app's own clicks are looked for
+  setExtraDelay(s) { extraDelay = s || 0; },
   get state() { return state; },
   // wall-clock time (ms) the mic last heard the player play a note: the session runner waits for a pause
   get lastHeard() { return lastHeard; },
