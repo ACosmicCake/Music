@@ -10,6 +10,7 @@ import TN from '../mytunes.js';
 import { keepAwake, isNative } from '../native.js';
 import { setSongSource } from '../ui/nameit.js';
 import { toggleStand } from '../ui/stand.js';
+import { hooks } from '../ui/core.js';
 import { isLaptop } from '../ui/recorder.js';
 import FS from '../fetchsong.js';
 import * as Sp from '../spotifyauth.js';
@@ -857,7 +858,9 @@ export default function transcribe(UI) {
           P.view = [0, P.dur];
           if (existingSetup) { P.setup = existingSetup; applySetup(existingSetup); }
           else {
-            P.setup = { id: uid(), title: file.name.replace(/\.[^.]+$/, ''), link: '', sections: [], notes: '', created: Date.now() };
+            const forEntry = ctx.params && ctx.params.entry && E.getLibEntry(ctx.params.entry); // opened from a song's page: the recording joins it, once
+            P.setup = { id: uid(), title: forEntry ? forEntry.title : file.name.replace(/\.[^.]+$/, ''), link: '', sections: [], notes: '', created: Date.now() };
+            if (forEntry) { hooks.joinSong(ctx.params.entry, 'rec:' + P.setup.id); ctx.params = Object.assign({}, ctx.params, { entry: null }); }
             P.speed = 1; P.semis = 0; P.mode = 'full'; P.a = P.b = null; P.loopOn = false;
             P.bpm = null; P.bpmSrc = null; P.countIn = false; P.grid = Object.assign({}, GRID0);
           }

@@ -10,6 +10,7 @@ export const SCHEMA = 16;
 // So does the session length last chosen here: the phone's ride and the desk's evening session are different times.
 export const DEVICE_SETTINGS = ['latencyMs', 'micLatencyMs', 'micSensitivity', 'micOn', 'display', 'textSize', 'audioOutput', 'lastMinutes', 'lastRide', 'reminder', 'readingClickVol', 'readingZoom', 'scenes3d'];
 
+import { mergeLinks } from './songs.js';
 import { mergeGames } from './games.js';
 import { mergeClub, clean as cleanClub } from './club.js';
 
@@ -299,6 +300,7 @@ function mergeLibrary(a = {}, b = {}, tomb = {}) {
       if (isObj(f) && f.id && !seen.has(f.id)) { seen.add(f.id); files.push(clone(f)); }
     }));
     n.files = files.filter(f => !tomb['libfile:' + f.id]);
+    if (x.links || y.links) n.links = mergeLinks(x.links, y.links); // the recording and chart joined to it (src/songs.js)
     // the fastest clean tempo for each section, from either copy
     if (isObj(x.tempos) || isObj(y.tempos)) {
       const t = {};

@@ -123,7 +123,7 @@ function links() {
   return graph;
 }
 /* Where a thing turns up: things, tunes first, then drills, lessons, styles and the rest */
-const ORDER = ['tune', 'rhythm', 'scale', 'drill', 'lesson', 'tech', 'gym', 'style'];
+const ORDER = ['piece', 'tune', 'rhythm', 'scale', 'drill', 'lesson', 'tech', 'gym', 'style'];
 const split = k => { const i = k.indexOf(':'); return [k.slice(0, i), k.slice(i + 1)]; };
 export function turnsUp(kind, id) {
   if (kind === 'chord') { // the tunes that hold this very chord
@@ -137,7 +137,8 @@ export function turnsUp(kind, id) {
     const tonic = k === 'scale' ? secs.map(s => tonicIn(s.scale, i)).find(x => x !== null) : undefined;
     const t = thing(k, i, { tonic }); if (t && tonic !== undefined) { t.params = { tonic }; t.name = D.NOTE_NAMES[tonic] + ' ' + t.name; } return t;
   };
-  return [...new Set([...(links().get(kind + ':' + id) || []), ...more])].map(k => inKey(...split(k))).filter(Boolean)
+  const yours = extra.usedIn ? extra.usedIn(kind, id).filter(Boolean) : []; // the song of yours it is part of
+  return yours.concat([...new Set([...(links().get(kind + ':' + id) || []), ...more])].map(k => inKey(...split(k))).filter(Boolean))
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 

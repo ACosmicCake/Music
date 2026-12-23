@@ -9,21 +9,18 @@ import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
 import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks } from './core.js';
 import { thing } from '../things.js';
+import * as Songs from './songs.js';
 import { addBtn } from './things.js';
 import Cur from '../curriculum.js';
 import E from '../engine.js';
 import { shareBlob, openBlob, isNative } from '../native.js';
 import * as LS from '../libsync.js';
-import { isAutoRec } from '../recorder.js';
-import { isLaptop } from './recorder.js';
 
 ICONS.library = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><circle cx="10.5" cy="16.5" r="1.8"/><path d="M12.3 16.5V10l3 1"/></svg>';
 TABS.push(['library', 'Library']);
 
-const STATUS_NAME = Object.fromEntries(STATUSES);
 const dateLabel = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-const filter = { kind: 'all', status: 'all', sort: 'recent', q: '' }; // kept while the app is open
-const KINDS = [['all', 'All'], ['scores', 'Scores'], ['recordings', 'Recordings']];
+const filter = { status: 'all', sort: 'recent', q: '' }; // kept while the app is open
 const urls = new Set(); // object URLs for thumbnails and the viewer, let go when the page closes
 function urlFor(blob) { const u = URL.createObjectURL(blob); urls.add(u); return u; }
 function dropUrls() { urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); }
@@ -90,22 +87,17 @@ PAGES.library = function () {
   leave();
   ui.cleanup = leave;
   L.prune().catch(() => {});
-  if (ui.section.library) { filter.kind = KINDS.some(k => k[0] === ui.section.library) ? ui.section.library : 'all'; ui.section.library = null; } // old #transcribe links
-  view.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Library' }), h('h1', { text: 'Your scores and songs' }),
-    h('p', { class: 'muted', text: 'Score files, photos of scores, recordings to transcribe, and the songs you are learning or have learned, with your notes.' })));
+  ui.section.library = null; // old #transcribe links come here too
+  const redraw = () => go('library');
 
-  // adding: a photo of a score, score files, or just a song
-  const newFrom = async (files, fields) => {
-    const id = await L.addToLibrary(Object.assign({ title: titleFromFile(files[0] && files[0].name) || 'Untitled score' }, fields));
+  // adding: files or photos make a new song
+  const newFrom = async (files, photo) => {
+    const id = await L.addToLibrary({ title: photo ? 'Score photo ' + dateLabel(Date.now()) : titleFromFile(files[0] && files[0].name) || 'Untitled score' });
     reportAdd(await L.addFiles(id, files));
     entryPage(id, { rename: true });
     readNewPdfs(id);
   };
-  const cam = picker('camera', files => newFrom(files, { title: 'Score photo ' + dateLabel(Date.now()) }));
-  const any = picker('files', files => newFrom(files, {}));
-  const rec = h('input', { type: 'file', hidden: true, accept: 'audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.mp4,.mov,.webm' });
-  rec.addEventListener('change', () => { const f = rec.files && rec.files[0]; rec.value = ''; if (f) openTool('transcribe', { params: { file: f }, returnTab: 'library' }); });
-  const songForm = h('form', { class: 'stack lib-songform', hidden: true });
+  const songForm = h('form', { class: 'card stack lib-songform', hidden: true });
   const tIn = h('input', { type: 'text', id: 'lib-new-title', maxlength: 200, placeholder: 'Blackbird', autocomplete: 'off', required: true });
   const bIn = h('input', { type: 'text', id: 'lib-new-by', maxlength: 200, placeholder: 'The Beatles', autocomplete: 'off' });
   let newStatus = 'learned';
@@ -120,93 +112,58 @@ PAGES.library = function () {
   songForm.addEventListener('submit', async e => {
     e.preventDefault();
     if (!tIn.value.trim()) { tIn.focus(); return; }
-    await L.addToLibrary({ title: tIn.value, by: bIn.value, status: newStatus });
-    toast('Added to your library');
-    go('library');
+    entryPage(await L.addToLibrary({ title: tIn.value, by: bIn.value, status: newStatus }));
   });
+  view.append(h('div', { class: 'spread song-head' }, h('h1', { text: 'Songs' }),
+    h('button', { class: 'btn brass', onclick: () => Songs.addSong(newFrom, () => { songForm.hidden = false; tIn.focus(); }) }, '＋ Add')), songForm);
+
   // the song open last in Transcribe on this device (src/tools/transcribe.js keeps it), one tap back to it
   let lastId = null;
   try { lastId = localStorage.getItem('ww-tr-last'); } catch (e) { /* ignore */ }
   const lastSg = TOOLS.transcribe && lastId ? E.getSong(lastId) : null;
-  view.append(cam, any, rec, h('div', { class: 'card' },
-    lastSg ? h('button', { class: 'btn brass lib-resume', onclick: () => openTool('transcribe', { params: { song: lastSg.id }, returnTab: 'library' }) },
-      '▶ Back to "' + (lastSg.title || 'Untitled') + '" in Transcribe') : null,
-    h('div', { class: 'row lib-add' },
-      h('button', { class: lastSg ? 'btn' : 'btn brass', onclick: () => cam.click() }, 'Photograph a score'),
-      h('button', { class: 'btn', onclick: () => any.click() }, 'Add score files'),
-      TOOLS.transcribe ? h('button', { class: 'btn', onclick: () => rec.click() }, 'Transcribe a recording') : null,
-      TOOLS.transcribe && isLaptop() ? h('button', { class: 'btn', onclick: () => openTool('transcribe', { params: { fetch: true }, returnTab: 'library' }) }, '♫ Load what\'s playing') : null,
-      h('button', { class: 'btn', onclick: () => { songForm.hidden = false; tIn.focus(); } }, 'Add a song'),
-      writeButton('btn')),
-    songForm,
-    h('p', { class: 'small muted', text: 'PDF, MusicXML, MuseScore, Guitar Pro, MIDI, photos and audio. ' + (TOOLS.transcribe && isLaptop() ? 'To transcribe, load a recording you have, or the song playing on Spotify or a YouTube link with Load what\'s playing (it needs a small helper on this laptop).' : 'To transcribe, load a recording you have: the app can\'t download from YouTube or other sites.') }), syncLine()));
+  if (lastSg) view.append(h('button', { class: 'btn lib-resume', onclick: () => openTool('transcribe', { params: { song: lastSg.id }, returnTab: 'library' }) },
+    '▶ Back to "' + (lastSg.title || 'Untitled') + '" in Transcribe'));
   if (LS.isOn()) LS.syncFiles();
 
-  // what the laptop's last 20 minutes saved has its own section, out of the scores and songs
-  const every = L.listEntries(), impro = every.filter(isAutoRec), all = every.filter(e => !isAutoRec(e)), songs = E.listSongs();
-  const heard = songs.length || impro.length;
-  if (all.length && heard) {
-    view.append(h('div', { class: 'seg lib-kind', role: 'group', 'aria-label': 'Show' }, KINDS.map(([id, label]) =>
-      h('button', { 'aria-pressed': filter.kind === id ? 'true' : 'false', onclick: () => { filter.kind = id; go('library'); } }, label))));
-  }
-  const kind = all.length && heard ? filter.kind : 'all';
-  const list = h('div', { class: 'tools lib-list' });
-  const section = h('div', { class: 'section' });
-  if (kind !== 'recordings') view.append(section);
-  if (kind !== 'scores' && impro.length) view.append(improvisations(impro));
-  if (kind !== 'scores' && songs.length) view.append(recordings(songs));
-  if (!all.length) {
-    if (!heard) section.append(h('p', { class: 'muted small', text: 'Nothing here yet. Photograph a page of a score, add a PDF or MusicXML file, open a recording to transcribe, or note a song you have learned.' }));
-    else section.remove();
+  const all = Songs.songs(), takes = L.listEntries().filter(Songs.isTake);
+  if (!all.length && !takes.length) {
+    view.append(h('div', { class: 'card stack' }, h('p', { text: 'Every song you are learning, on one page each: its recording to slow down and loop, its score, its chords with a band, and how each section is going.' }),
+      h('p', { class: 'muted small', text: 'Add your first one from what is playing now, a recording, a photo of a score, a file, or just its name.' })));
     return;
   }
-  if (kind === 'recordings') return;
-  const n = L.countBy(all);
-  const search = h('input', { type: 'search', class: 'search', placeholder: 'Search titles, composers, notes', 'aria-label': 'Search the library', value: filter.q });
-  const statusSeg = h('div', { class: 'seg lib-filter', role: 'group', 'aria-label': 'Show' }, [['all', 'All']].concat(STATUSES).map(([id, label]) =>
-    h('button', { 'aria-pressed': filter.status === id ? 'true' : 'false', onclick: () => { filter.status = id; go('library'); } }, label + ' ' + (n[id] || 0))));
+  const match = Songs.matchCard(redraw); if (match) view.append(match);
+  const due = Songs.dueCard(); if (due) view.append(due);
+  const n = { all: all.length, takes: takes.length };
+  STATUSES.forEach(([id]) => { n[id] = all.filter(x => x.entry && x.entry.status === id).length; });
+  const filters = [['all', 'All'], ['learning', 'Learning'], ['want', 'Want'], ['learned', 'Learned'], ['takes', 'My takes']].filter(([id]) => id === 'all' || n[id]);
+  if (!filters.some(f => f[0] === filter.status)) filter.status = 'all';
+  const search = h('input', { type: 'search', class: 'search', placeholder: 'Search titles, composers, notes', 'aria-label': 'Search your songs', value: filter.q });
+  const chips = h('div', { class: 'chips song-filters', role: 'group', 'aria-label': 'Show' }, filters.map(([id, label]) =>
+    h('button', { class: 'chip', 'aria-pressed': String(filter.status === id), onclick: () => { filter.status = id; redraw(); } }, label + ' ' + n[id])));
+  view.append(...(all.length > 6 ? [search] : []), chips);
+  if (filter.status === 'takes') { view.append(improvisations(takes)); return; }
   const sortSel = h('select', { 'aria-label': 'Sort by', onchange: e => { filter.sort = e.target.value; drawList(); } },
     [['recent', 'Last changed'], ['title', 'Title'], ['by', 'Composer or artist']].map(([v, l]) => h('option', { value: v, selected: v === filter.sort ? true : null }, l)));
+  const list = h('div', { class: 'card song-list' });
+  view.append(list, h('p', { class: 'small muted', text: 'The three marks are a recording, a score and chords. Tap a lit one to use it, or the song to add what is missing.' }),
+    all.length > 3 ? h('label', { class: 'row small muted' }, 'Sort ', sortSel) : '', syncLine());
   search.addEventListener('input', () => { filter.q = search.value; drawList(); });
-  section.append(h('h2', { text: 'In your library' }), ...(all.length > 4 ? [search] : []), statusSeg, h('label', { class: 'row small muted' }, 'Sort ', sortSel), list);
-
   let localP = null;
+  const haveP = () => localP || (localP = L.localIds());
   function drawList() {
     list.innerHTML = '';
-    const shown = L.sortEntries(all.filter(e => (filter.status === 'all' || e.status === filter.status) && L.matches(e, filter.q)), filter.sort);
+    const by = new Map(all.map(x => [x.key, x]));
+    const as = x => Object.assign({}, x.entry || { files: [], notes: '' }, { id: x.key, title: x.title, by: x.by, updatedAt: x.t }); // searched and sorted as an entry
+    const shown = L.sortEntries(all.filter(x => (filter.status === 'all' || (x.entry && x.entry.status === filter.status)) && L.matches(as(x), filter.q)).map(as), filter.sort);
     if (!shown.length) { list.append(h('p', { class: 'muted small', text: 'Nothing matches.' })); return; }
-    localP = localP || L.localIds();
-    shown.forEach(e => {
-      const thumb = h('span', { class: 'lib-thumb', 'aria-hidden': 'true' });
-      const kinds = [...new Set(e.files.map(f => KIND_LABEL[f.kind]))];
-      const meta = [e.by, STATUS_NAME[e.status] + (e.status === 'learned' && e.learned ? ' ' + dateLabel(e.learned) : ''),
-        e.files.length ? (e.files.length === 1 ? kinds[0] : e.files.length + ' files') : ''].filter(Boolean).join(' · ');
-      const item = h('div', { class: 'lib-item' }, h('button', { class: 'tile lib-tile', onclick: () => entryPage(e.id) }, thumb,
-        h('span', { class: 't-title', text: e.title }), h('span', { class: 't-desc', text: meta })));
-      list.append(item);
-      // Sight-read it, once a score Sight-reading can read is on this device (a PDF's reading included)
-      // and Fix notes, when the app read its notes from a page
-      localP.then(have => {
-        if (!item.isConnected) return;
-        const f = TOOLS.sightread && sightFile(e, have), read = e.files.find(x => isReading(x) && have.has(x.id));
-        const btns = [];
-        if (f) btns.push(h('button', { class: 'btn small brass', 'aria-label': 'Sight-read ' + e.title,
-          onclick: () => openTool('sightread', { returnTab: 'library', params: { mode: 'scores', entry: e.id, file: f.id } }) }, 'Sight-read it'));
-        if (read) btns.push(h('button', { class: 'btn small', 'aria-label': 'Fix the notes read from ' + e.title, onclick: () => fixNotes(e.id, read.id) }, 'Fix notes'));
-        if (btns.length) item.append(h('div', { class: 'row lib-sr' }, ...btns));
-      });
-      const img = e.files.find(f => f.kind === 'image');
-      if (img) localP.then(have => (have.has(img.id) ? L.getThumb(img.id) : null)).then(b => { if (b && thumb.isConnected) thumb.style.backgroundImage = 'url("' + urlFor(b) + '")'; });
-      else thumb.textContent = e.files.length ? (KIND_LABEL[e.files[0].kind] || 'File').slice(0, 4) : '♪';
-    });
+    shown.forEach(e => list.append(Songs.songRow(by.get(e.id), haveP)));
   }
   drawList();
 };
 
-/* ---------- your improvisations: what the laptop's last 20 minutes saved (src/ui/recorder.js), newest first ---------- */
+/* ---------- your takes: what you recorded, and what the laptop's last 20 minutes saved (src/ui/recorder.js), newest first ---------- */
 function improvisations(list) {
-  const sec = h('div', { class: 'section' }, h('h2', { text: 'Your improvisations' }),
-    h('p', { class: 'muted small', text: 'Saved from the last 20 minutes on your laptop (the ⏺ in the top bar). Listen here, or open one to transcribe it, rename it or download it.' }));
+  const sec = h('div', { class: 'section' }, h('p', { class: 'muted small', text: 'What you recorded, and what you saved from the last 20 minutes on your laptop. Listen here, or open one to transcribe it, rename it or download it.' }));
   const rows = h('div', { class: 'tools' });
   list.slice().sort((a, b) => (b.created || 0) - (a.created || 0)).forEach(e => {
     const f = e.files.find(x => x.kind === 'audio');
@@ -240,11 +197,6 @@ function improvisations(list) {
   return sec;
 }
 
-/* ---------- the recordings you transcribe: their loops, sections, speed and notes, opened in Transcribe ---------- */
-const KEY_MAJ = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-const KEY_MIN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
-const keyName = k => (k.minor ? KEY_MIN : KEY_MAJ)[k.tonic] + (k.minor ? ' minor' : ' major');
-const clock = t => { t = Math.max(0, +t || 0); const m = Math.floor(t / 60), sec = Math.floor(t - m * 60); return m + ':' + (sec < 10 ? '0' : '') + sec; };
 /* Transcribe keeps each recording's audio on this device in its own database, by song id */
 function deleteAudio(id) {
   try {
@@ -253,31 +205,6 @@ function deleteAudio(id) {
     r.onsuccess = () => { try { r.result.transaction('files', 'readwrite').objectStore('files').delete(id); } catch (e) { /* nothing stored */ } };
   } catch (e) { /* no IndexedDB */ }
 }
-function recordings(songs) {
-  const sec = h('div', { class: 'section' }, h('h2', { text: 'Recordings you transcribe' }),
-    h('p', { class: 'muted small', text: 'Each keeps its loops, sections, speed, focus and notes. The setups sync to your other devices; the audio stays on the device where you loaded it.' }));
-  const list = h('div', { class: 'tools' });
-  songs.forEach(sg => {
-    const est = sg.est || {}, nSec = sg.sections ? sg.sections.length : 0;
-    const meta = [nSec ? nSec + (nSec === 1 ? ' section' : ' sections') : '', Math.round((sg.speed || 1) * 100) + '% speed',
-      est.key ? keyName(est.key) : '', sg.bpm ? Math.round(sg.bpm) + ' bpm' : '', sg.lastOpened ? 'opened ' + new Date(sg.lastOpened).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ');
-    const row = h('div', { class: 'songrow' });
-    row.append(h('button', { class: 'tile lib-tile', onclick: () => openTool('transcribe', { params: { song: sg.id }, returnTab: 'library' }) },
-      h('span', { class: 'lib-thumb', 'aria-hidden': 'true', text: clock(sg.duration) }),
-      h('span', { class: 't-title', text: sg.title || 'Untitled' }), h('span', { class: 't-desc', text: meta })),
-    h('button', { class: 'btn small ghost', 'aria-label': 'Delete ' + (sg.title || 'recording'), onclick: () => {
-      if (row.querySelector('.confirm')) return;
-      const c = h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + (sg.title || 'Untitled') + '" and its loops, sections and notes?' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'),
-          h('button', { class: 'btn small', style: { borderColor: 'var(--bad)', color: 'var(--bad)' }, onclick: () => { E.deleteSong(sg.id); deleteAudio(sg.id); row.remove(); toast('Recording deleted'); } }, 'Delete')));
-      row.append(c);
-    } }, 'Delete'));
-    list.append(row);
-  });
-  sec.append(list);
-  return sec;
-}
-
 /* where the files are: syncing through the GitHub repository, or on the device each was added on */
 function syncLine() {
   const el = h('p', { class: 'small muted', role: 'status' });
@@ -292,19 +219,22 @@ function syncLine() {
 }
 
 /* ---------- one entry: status, pages and files, details ---------- */
-ROUTES.library = ([what, id]) => { if (what !== 'entry') return false; if (id && L.getEntry(id)) entryPage(id); else go('library'); };
+ROUTES.library = ([what, id]) => { if (what !== 'entry') return false; if (id && Songs.songOf(id)) entryPage(id); else go('library'); };
 hooks.openPiece = id => entryPage(id);
 export function entryPage(id, opts = {}) {
   teardown(); ui.runner = { id: 'library-entry', opts: {} }; ui.tab = 'library'; remember('#library/entry/' + encodeURIComponent(id), () => entryPage(id)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   leave();
   ui.cleanup = leave;
-  const e = L.getEntry(id);
-  if (!e) { go('library'); return; }
+  const song = Songs.songOf(id), e = song && song.entry;
+  if (!song) { go('library'); return; }
+  if (!e) { looseSong(song); return; }
+  if (song.key !== id) { entryPage(song.key, opts); return; } // an address from before it joined
+  const redraw = () => entryPage(id);
   const title = h('h1', { text: e.title }), byLine = h('p', { class: 'muted', text: e.by, hidden: !e.by });
   view.append(h('div', { class: 'hero lib-hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('library') }, '← Library'), h('span', { class: 'eyebrow', text: 'Library' })),
-    title, byLine));
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('library') }, '← Songs'), h('span', { class: 'eyebrow', text: Songs.isTake(e) ? 'My take' : 'Song' })),
+    title, byLine, h('div', { class: 'row' }, Songs.practiseBtn(song), addBtn(thing('piece', id)))));
 
   // status
   const seg = h('div', { class: 'seg big', role: 'group', 'aria-label': 'Status' }, STATUSES.map(([sid, label]) => h('button', { 'aria-pressed': sid === e.status ? 'true' : 'false', onclick: ev => {
@@ -316,11 +246,12 @@ export function entryPage(id, opts = {}) {
   const learnedNote = h('p', { class: 'small muted', text: e.status === 'learned' && e.learned ? 'Learned ' + dateLabel(e.learned) : '' });
   const practice = h('div');
   const drawPractice = () => { practice.innerHTML = ''; practice.append(practiceCard(id, { onOpen: true })); };
-  view.append(h('div', { class: 'stack' }, seg, learnedNote, h('div', { class: 'row' }, addBtn(thing('piece', id)))), practice);
+  const match = Songs.matchCard(redraw, id);
+  view.append(...[h('div', { class: 'stack' }, seg, learnedNote), match, Songs.partsCard(song, redraw), Songs.sectionsCard(e), practice, Songs.usesCard(song)].filter(Boolean));
   drawPractice();
 
   // pages and files
-  const filesCard = h('section', { class: 'card' });
+  const filesCard = h('section', { class: 'card', id: 'song-files' });
   view.append(filesCard);
   const after = r => { reportAdd(r); drawFiles(); if (r.added) readNewPdfs(id); };
   const cam = picker('camera', files => L.addFiles(id, files).then(after));
@@ -451,6 +382,24 @@ export function entryPage(id, opts = {}) {
   focusView();
   if (opts.rename) { tIn.focus(); tIn.select(); }
 }
+/* A song that is only a recording or a chart so far: the same page, and an entry of its own as soon as it needs one */
+function looseSong(song) {
+  const redraw = () => entryPage(song.key), rec = song.recs[0];
+  const to = async (fields = {}) => entryPage(await Songs.adopt(song, fields));
+  view.append(h('div', { class: 'hero lib-hero' },
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('library') }, '← Songs'), h('span', { class: 'eyebrow', text: 'Song' })),
+    h('h1', { text: song.title }), h('div', { class: 'row' }, Songs.practiseBtn(song))));
+  const del = h('div', { class: 'stack' }, rec ? h('button', { class: 'btn small danger', onclick: () => {
+    if (del.querySelector('.confirm')) return;
+    del.append(h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + song.title + '" and its loops, sections and notes?' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: ev => ev.currentTarget.closest('.confirm').remove() }, 'Keep it'),
+        h('button', { class: 'btn small danger', onclick: () => { E.deleteSong(rec.id); deleteAudio(rec.id); toast('Recording deleted'); upTab('library'); } }, 'Delete'))));
+  } }, 'Delete the recording') : '');
+  view.append(...[h('div', { class: 'stack' }, h('div', { class: 'seg big', role: 'group', 'aria-label': 'Status' }, STATUSES.map(([sid, label]) => h('button', { 'aria-pressed': 'false', onclick: () => to({ status: sid }) }, label))),
+    h('p', { class: 'small muted', text: 'Pick one, and it joins your songs with its own notes and place in your practice.' })),
+  Songs.matchCard(redraw, song.key), Songs.partsCard(song, redraw), Songs.usesCard(song), h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => to() }, 'Add notes or files')), del].filter(Boolean));
+  focusView();
+}
 
 /* Sight-reading for a PDF or photos: the notes the app read from them (read now when it hasn't yet) */
 async function sightReadPage(entry, f, btn) {
@@ -554,7 +503,7 @@ async function readScore(got, kind, where = {}, f = null, more = {}) {
   try {
     const { openScore } = await import('./scoreview.js');
     if (closeViewer) closeViewer();
-    const close = await openScore(got.blob, { title: got.name, kind, tempos: temposOf(where), edit: editOf(where, f), sightread: readOf(where, got), fix: !!more.fix }, () => { if (closeViewer === close) closeViewer = null; if (where.onClose) where.onClose(); });
+    const close = await openScore(got.blob, { title: got.name, kind, tempos: temposOf(where), edit: editOf(where, f), sightread: readOf(where, got), fix: !!more.fix, at: more.at }, () => { if (closeViewer === close) closeViewer = null; if (where.onClose) where.onClose(); });
     closeViewer = close;
   } catch (e) {
     console.error(e);
@@ -655,13 +604,13 @@ function practiceCard(entryId, opts = {}) {
 }
 
 tool('piece', {
-  tab: 'library', skill: 'pieces', title: 'Library piece', eyebrow: 'Your repertoire · from the Library',
+  tab: 'library', skill: 'pieces', title: 'Your song', eyebrow: 'Your repertoire',
   desc: 'A piece you are learning: open its score, PDF or pages, play through it, and say how it went.',
   render(body, ctx) {
     const id = ctx.params.entry, e = id && L.getEntry(id);
     ctx.setActive(true); // you are playing, not tapping: the time counts while the piece is open
     if (!e) {
-      body.append(h('div', { class: 'card' }, h('p', { text: id ? 'This piece is no longer in your Library.' : 'No piece to practise yet: mark a Library entry as Learning and it comes up here.' }), h('button', { class: 'btn small', onclick: () => go('library') }, 'Open the Library')));
+      body.append(h('div', { class: 'card' }, h('p', { text: id ? 'This song was deleted.' : 'No song to practise yet: mark one as Learning and it comes up here.' }), h('button', { class: 'btn small', onclick: () => go('library') }, 'Open the Library')));
       return leave;
     }
     const card = h('section', { class: 'card stack' }, h('h2', { text: e.title }), e.by ? h('p', { class: 'muted', text: e.by }) : '');
@@ -669,7 +618,7 @@ tool('piece', {
     const files = h('div', { class: 'stack' });
     card.append(files);
     body.append(card, practiceCard(id, { inSession: !!ctx.block }));
-    card.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => entryPage(id) }, 'Open in the Library')));
+    card.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => entryPage(id) }, 'Its page')));
     L.localIds().then(have => {
       if (!files.isConnected) return;
       const get = f => async fn => { const got = await L.getFile(f.id); if (got) fn(got); else toast('This file is not on this device'); };
@@ -692,3 +641,5 @@ tool('piece', {
     return leave;
   }
 });
+
+Songs.use({ picker, viewer, readScore, readPdf, sightFile, isReading, entryPage, readable: f => READABLE.has(f.kind), addedTo: (id, r) => { reportAdd(r); if (r.added) readNewPdfs(id); } });
