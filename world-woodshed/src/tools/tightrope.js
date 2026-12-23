@@ -111,10 +111,11 @@ tool('tightrope', {
       const loop = A.Loop({
         steps: 4, stepDur: () => bd,
         onStep: (i, t, cycle) => {
-          if (cycle === 0) { A.hit(i === 0 ? 'clickHi' : 'click', t, 0.9); return; }
+          if (cycle === 0) { A.hit(i === 0 ? 'clickHi' : 'click', t, 0.9); if (i === 3) beats.set(0, { t: t + bd, done: false }); return; }
           const n = (cycle - 1) * 4 + i, st = ropeStage(n);
           if (ropeClick(st, n)) A.hit(n % 4 === 0 ? 'clickHi' : 'click', t, 0.9);
-          beats.set(n, { t, done: false });
+          if (!beats.has(n)) beats.set(n, { t, done: false });
+          beats.set(n + 1, { t: t + bd, done: false }); // known a beat ahead, so a note rushed by more than the look-ahead counts as early, not as missed
         },
         onVisual: (i, cycle) => {
           if (cycle === 0) { status.textContent = 'Count-in: ' + (i + 1); return; }
@@ -148,7 +149,7 @@ tool('tightrope', {
         Leaderboard('tightrope', { mark: t, detail }));
       }
       stopBtn.onclick = () => end();
-      stopRun = () => { if (!over) cleanup(); };
+      stopRun = () => { if (!ended) { ended = true; cleanup(); } }; // also in the moment between the fall and the end card
       drawHud(); showLean(); scene.draw(0, 0);
       loop.start(); ctx.setActive(true);
       raf = requestAnimationFrame(frame);

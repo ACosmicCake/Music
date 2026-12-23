@@ -9,6 +9,12 @@ import { CHORD_TYPES, rootName, spellTone, pcOf } from './chordid.js';
 
 const mod12 = x => ((x % 12) + 12) % 12;
 const near = (a, b) => Math.abs(mod12(a - b + 6) - 6) < 0.01;
+/* A note the mic heard, a few cents off as every string is, as the note it stands for: the nearest semitone, or
+   the quarter tone when it lies right between two (the lists below match exact pitches) */
+export function snapNote(midi) {
+  const f = midi - Math.floor(midi);
+  return Math.abs(f - 0.5) <= 0.12 ? Math.floor(midi) + 0.5 : Math.round(midi);
+}
 /* the pitch classes of a list of notes ({ midi } or numbers), fractional ones kept, in the order first played */
 export function pcsOf(notes) {
   const out = [];

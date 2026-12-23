@@ -155,7 +155,7 @@ tool('opening', {
             const t = t0 + clickQ * qd;
             if (t > now + 0.25) break;
             const b = line.bars.find(x => clickQ >= x.q0 - 1e-6 && clickQ < x.q0 + x.len - 1e-6), ts2 = parseTime(line.piece.time);
-            A.hit(Math.abs(clickQ - b.q0) < 1e-6 ? 'clickHi' : 'click', t, 0.75);
+            if (t > now - 0.1) A.hit(Math.abs(clickQ - b.q0) < 1e-6 ? 'clickHi' : 'click', t, 0.75);
             clickQ += ts2.beatQ;
             if (lines.length < line.idx + 3) addLine();
           }
@@ -201,7 +201,7 @@ tool('opening', {
         Leaderboard('opening', { mark: t, detail }));
       }
       stopBtn.onclick = () => end();
-      stopRun = () => { if (!over) cleanup(); };
+      stopRun = () => { if (!ended) { ended = true; cleanup(); } }; // also in the moment between the curtain and the end card
       drawHud(); ctx.setActive(true);
       begin();
     }

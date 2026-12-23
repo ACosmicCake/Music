@@ -4,7 +4,7 @@ import D from '../src/data.js';
 import * as lib from '../src/content/scales-lib.js';
 import { buildLibrary, finderList } from '../src/scalelib.js';
 import { CHORD_TYPES } from '../src/chordid.js';
-import { chordsWith, scalesWith, pcsOf } from '../src/identify.js';
+import { chordsWith, scalesWith, pcsOf, snapNote } from '../src/identify.js';
 import { CHORD_USE, SCALE_USE } from '../src/content/usage.js';
 import { catalogue } from '../src/scalefind.js';
 
@@ -49,5 +49,11 @@ describe('what could these notes be', () => {
       u.scales.forEach(id => expect(catalogue(D).some(s => s.id === id), id).toBe(true));
     });
     D.SCALES.filter(s => !s.same).forEach(s => expect(SCALE_USE[s.id], s.id).toBeTruthy());
+  });
+  it('takes a note the mic heard a few cents off as the note it stands for', () => {
+    expect([48.06, 51.94, 55.3, 63.5, 63.42].map(snapNote)).toEqual([48, 52, 55, 63.5, 63.5]);
+    const heard = [48.06, 52.04, 55.09].map(m => ({ midi: snapNote(m) }));
+    expect(chordsWith(heard)[0].sym).toBe('C');
+    expect(scalesWith(heard, list).length).toBeGreaterThan(0);
   });
 });

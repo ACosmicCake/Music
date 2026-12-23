@@ -551,7 +551,7 @@ export default function transcribe(UI) {
       function persist(now) {
         if (!P.setup || !P.buffer) return; // a song whose audio isn't loaded keeps its settings as saved
         clearTimeout(saveTimer);
-        const doIt = () => { snapshot(); E.saveSong(P.setup); savedLbl.textContent = 'Saved'; };
+        const doIt = () => { if (!P.setup || !P.buffer) return; snapshot(); E.saveSong(P.setup); savedLbl.textContent = 'Saved'; };
         if (now) doIt(); else { savedLbl.textContent = 'Saving…'; saveTimer = setTimeout(doIt, 700); }
       }
       function applySetup(st) {
@@ -779,9 +779,9 @@ export default function transcribe(UI) {
 
       // let go of the open song (saved first) before another takes its place
       function leaveSong() {
+        stop(); // first: it asks for a save of its own, which must not land on the song opened next
         if (P.setup) persist(true);
         clearTimeout(saveTimer);
-        stop();
         if (P.full) setFull(false);
         P.anToken++;
         if (vid) { vid.pause(); vid = null; }
@@ -827,6 +827,7 @@ export default function transcribe(UI) {
           h('p', { class: 'small muted', text: 'Songs you have loaded, with their loops, sections and speed. Tap one to open it.' }), songList(null)));
       }
       async function loadFile(file, existingSetup) {
+        const tok = ++openTok; // a song picked while this one is still being read takes its place
         stop();
         root.querySelectorAll('.tr-ui').forEach(n => n.remove());
         const status = h('div', { class: 'card tr-ui' }, h('h2', { text: 'Loading ' + file.name + '…' }), h('p', { class: 'small muted', text: 'Decoding audio. Long videos can take a moment.' }));
@@ -835,7 +836,7 @@ export default function transcribe(UI) {
           const ac = A.ensure();
           const arr = await file.arrayBuffer();
           const buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(arr, res, rej); if (p && p.then) p.then(res, rej); });
-          if (!P.alive) return;
+          if (!P.alive || tok !== openTok) return;
           P.buffer = buf; P.dur = buf.duration; P.sr = buf.sampleRate; P.file = file;
           dropJobs();
           // mono mix + peaks for waveform and note finding
@@ -863,6 +864,8 @@ export default function transcribe(UI) {
             if (forEntry) { hooks.joinSong(ctx.params.entry, 'rec:' + P.setup.id); ctx.params = Object.assign({}, ctx.params, { entry: null }); }
             P.speed = 1; P.semis = 0; P.mode = 'full'; P.a = P.b = null; P.loopOn = false;
             P.bpm = null; P.bpmSrc = null; P.countIn = false; P.grid = Object.assign({}, GRID0);
+            // a new song starts plain, not with the last one's filters, volume, pause and speed trainer
+            P.eq = { lowcut: 20, highcut: 20000, volume: 1 }; P.gap = 0.5; P.trainer = { on: false, start: 60, step: 5, every: 3, target: 100 };
           }
           P.est = null; P.ds = null;
           Object.assign(P.setup, { fileName: file.name, fileSize: file.size, fileType: file.type, lastOpened: Date.now(), channels: buf.numberOfChannels });
@@ -877,7 +880,9 @@ export default function transcribe(UI) {
           buildUI();
           startAnalysis(false);
         } catch (e) {
+          if (!P.alive || tok !== openTok) return;
           status.remove();
+          if (existingSetup) P.setup = existingSetup; // the file chosen next is still for this song
           const c = h('div', { class: 'card tr-ui' }, h('h2', { text: 'Couldn\'t read that file' }),
             h('p', { text: 'The browser could not decode the audio in "' + file.name + '". Try an MP3, M4A or WAV export of it, or a video in MP4 (AAC audio).' }),
             h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => pickFile(!existingSetup) }, 'Choose another file')));
@@ -973,6 +978,7 @@ export default function transcribe(UI) {
       }
       function stopSource() {
         P.token++;
+        if (P.playing && P.countIn && A.now() < P.startCtx) A.fresh(); // stopped during the count-in: its clicks stop too
         if (P.unsub) { P.unsub(); P.unsub = null; }
         P.srcs.forEach(src => { src.onended = null; try { src.stop(); } catch (e) { /* ignore */ } try { src.disconnect(); } catch (e) { /* ignore */ } });
         P.srcs = [];
@@ -992,6 +998,7 @@ export default function transcribe(UI) {
         refreshTransport();
       }
       function play(from) {
+        if (!P.buffer) return; // between two songs
         stopSource();
         const token = P.token;
         const rg = region();
