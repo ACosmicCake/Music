@@ -5,6 +5,7 @@ import { tempoText } from '../ui/dock.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset } from './rhythm.js';
 
 import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    DALCROZE in the Rhythm gym: react at once to music that changes (src/dalcroze.js makes the bars).
@@ -54,14 +55,14 @@ export function dalcrozeView(holder, ex, ctx, o) {
   let bpm = (E.state.settings.gymBpm || {})[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000), stopFn = null;
   const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
   o.setStop(stop);
-  const card = h('div', { class: 'card' }); holder.append(card);
+  const card = h('div', { class: 'card' });
   const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
   const label = h('div', { class: 'prompt gym-label', 'aria-live': 'polite', text: 'Press Practise: a bar of count-in, then go.' });
   const status = h('div', { class: 'phase', role: 'status' });
   const tl = Timeline();
   const stats = h('div', { class: 'gym-stats small mono' });
   const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
-  const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
+  const testBtn = h('button', { class: 'btn brass' }, 'Test');
   const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
   let ctl = {};
   const mkOpts = () => { const o = E.state.settings.dzHands || {}; return { every: HANDS_EVERY.includes(o.every) ? o.every : 4, ctl }; };
@@ -81,11 +82,10 @@ export function dalcrozeView(holder, ex, ctx, o) {
     E.setSetting('gymHands', e.target.checked); how.textContent = howTxt();
     if (running) go(running);
   } }), 'Two hands: left taps ' + labels.l + ', right ' + labels.r) : '';
-  card.append(h('p', { class: 'small', text: ex.desc }),
-    label, tl.el, status, stats,
-    handsBox,
-    ex.rhythmCtl ? rhythmRow() : '',
-    ctlBtns || '', padHolder, result, how);
+  card.append(label, tl.el, status, stats,
+    ctlBtns || '', padHolder, result, handsBox,
+    ex.rhythmCtl ? rhythmRow() : '');
+  holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how] }));
   ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
   tl.draw(ex.make(run, mkOpts())(0), { two: twoOn(), hide: ex.hide });
 

@@ -7,6 +7,9 @@ import { h, s } from './core.js';
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const levelPct = rms => Math.max(0, Math.min(100, (20 * Math.log10(Math.max(rms, 1e-5)) + 60) / 50 * 100));
 
+/* The mic opened but whoever asked for it has gone: it closes by itself, unless something else is listening */
+export const letGo = () => Mic.on('level', () => {})();
+
 /* A button that switches listening on for one tool. It remembers your choice across tools. */
 export function MicToggle(opts = {}) {
   let active = false, offLevel = null;
@@ -23,9 +26,12 @@ export function MicToggle(opts = {}) {
     label.textContent = active ? (opts.onLabel || 'Listening') : (opts.label || 'Listen to my guitar');
     meter.hidden = !active;
   }
+  let asked = 0; // goes up when the button is pressed again or the tool closes, so a mic that opens after that is let go
   async function turnOn() {
+    const mine = ++asked;
     label.textContent = 'Starting the mic…';
     const ok = await Mic.start();
+    if (mine !== asked) { letGo(); return; }
     if (!ok) {
       note.textContent = Mic.state === 'denied' ? 'The microphone is blocked. Allow it for this site in your browser settings, then try again.' : 'This browser can’t use a microphone here.';
       paint(); return;
@@ -46,8 +52,8 @@ export function MicToggle(opts = {}) {
   }
   btn.onclick = () => (active ? turnOff() : turnOn());
   paint();
-  if (opts.auto !== false && Mic.wanted) setTimeout(turnOn, 0);
-  return { el: wrap, btn, get on() { return active; }, cleanup: () => turnOff(false), setHint(t) { note.textContent = t; } };
+  if (opts.auto !== false && Mic.wanted) setTimeout(() => { if (!asked) turnOn(); }, 0);
+  return { el: wrap, btn, get on() { return active; }, cleanup: () => { asked++; turnOff(false); if (!active) paint(); }, setHint(t) { note.textContent = t; } };
 }
 
 /* Settings: test the input, sensitivity, latency calibration, privacy note */
@@ -65,8 +71,12 @@ export function micSettingsCard() {
   const stopTest = () => { if (off) { off(); off = null; } testBtn.textContent = 'Test the mic'; heard.textContent = '—'; fill.style.width = '0%'; };
   testBtn.onclick = async () => {
     if (off) { stopTest(); return; }
-    if (!(await Mic.start())) { heard.textContent = Mic.state === 'denied' ? 'Microphone blocked by the browser' : 'No microphone available'; return; }
-    const a = Mic.on('level', ev => { fill.style.width = levelPct(ev.rms) + '%'; });
+    testBtn.disabled = true;
+    const ok = await Mic.start();
+    testBtn.disabled = false;
+    if (!ok) { heard.textContent = Mic.state === 'denied' ? 'Microphone blocked by the browser' : 'No microphone available'; return; }
+    if (!card.isConnected) { letGo(); return; }
+    const a = Mic.on('level', ev => { if (!card.isConnected) { stopTest(); return; } fill.style.width = levelPct(ev.rms) + '%'; });
     const b = Mic.on('note', ev => { heard.textContent = 'Heard ' + noteLabel(ev.midi); });
     off = () => { a(); b(); };
     testBtn.textContent = 'Stop test';

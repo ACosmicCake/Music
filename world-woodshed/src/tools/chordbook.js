@@ -14,6 +14,7 @@ import { chordBox } from '../ui/chordbox.js';
 import './chordbook.css';
 import { finderNav } from './whatis.js';
 import { turnsUpStrip } from '../ui/things.js';
+import { stage } from '../ui/layout.js';
 
 const tuning = () => E.STRINGS.map(x => x.midi);
 const cache = new Map();
@@ -144,10 +145,11 @@ tool('chordbook', {
     const qualRow = h('div', { class: 'chips cbk-quals', role: 'group', 'aria-label': 'Chord' });
     let group = Math.max(0, CHORD_BOOK.findIndex(([, l]) => l.some(([q]) => c && q === c.q)));
     const view = h('div', { class: 'card stack' });
-    body.append(finderNav('name'), h('div', { class: 'card stack cbk-pick' },
+    const pick = h('div', { class: 'card stack cbk-pick' },
       h('form', { class: 'row cbk-form', onsubmit: e => { e.preventDefault(); go(input.value); } },
         input, h('button', { class: 'btn', type: 'submit' }, 'Show')), err,
-      h('span', { class: 'eyebrow', text: 'Or pick one' }), rootRow, groupRow, qualRow), view);
+      h('span', { class: 'eyebrow', text: 'Or pick one' }), rootRow, groupRow, qualRow);
+    body.append(finderNav('name'), stage({ play: pick, side: view, even: true }));
     const cv = ChordView(view, sym, { fam: saved.fam, onFam: f => persist({ fam: f }) });
 
     function go(text) {

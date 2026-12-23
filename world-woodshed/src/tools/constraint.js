@@ -1,6 +1,7 @@
 import A from '../audio.js';
 import D from '../data.js';
 import E from '../engine.js';
+import Cur from '../curriculum.js';
 import { h, toast, tool, Fretboard } from '../ui/core.js';
 import { parseChord, prettySym } from '../theory.js';
 import { Band } from '../band.js';
@@ -9,6 +10,7 @@ import { MicToggle } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { selectEl } from './practice.js';
 import { VAMPS, CATS, vampOf, roll, build, makeJudge, vampBars, marksFor, constraintOf } from '../constraints.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    CONSTRAINT ROLL: improvise over a vamp on the band with one limit at a time (three notes, one string, off the
@@ -42,7 +44,7 @@ tool('constraint', {
     const bpmOf = () => st.bpm[vamp.id] || vamp.bpm;
 
     const card = h('div', { class: 'card cr-card' }), ctl = h('div', { class: 'card' }), keptCard = h('div', { class: 'card' });
-    body.append(card, ctl, keptCard);
+    body.append(stage({ play: card, side: [ctl, keptCard] }));
     const kindLbl = h('span', { class: 'eyebrow' });
     const rules = h('div', { class: 'stack cr-rules' });
     const timeLbl = h('div', { class: 'big-number mono cr-time', text: '—' });
@@ -108,7 +110,7 @@ tool('constraint', {
       persist(); show();
     }
     function newRoll(byHand) {
-      const players = (E.state.prefs && E.state.prefs.players) || [];
+      const players = Cur.prefs().players || [];
       useInsts(roll(vamp, { cats: st.cats, only: st.onlyKept ? st.kept : null, recent: st.recent, stack: st.stack, players }));
       if (band) { left = st.mins * 60; started = Date.now(); paintTime(); }
       if (byHand && band) toast('New rule: ' + built.map(b => b.name).join(' + '));

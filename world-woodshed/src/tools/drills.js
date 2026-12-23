@@ -17,6 +17,7 @@ import { kyamNames } from '../kyam.js';
 import { PLAYERS } from '../taste.js';
 import { spotifyWeb, openSpotify } from '../spotify.js';
 import { BioFold } from '../ui/bio.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    STYLE DRILLS: the exercises a teacher of each tradition would give, with a backing loop,
@@ -182,7 +183,6 @@ tool('drill', {
       const sig = { clean: 0, notClean: 0 };
       const report = () => { if (hooks.signal) hooks.signal('drill:' + d.id, sig); };
       const card = h('div', { class: 'card' });
-      holder.append(card);
       const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
       const playBtn = h('button', { class: 'btn primary' }, '▶ Play');
       const roundLbl = h('span', { class: 'mono small muted' });
@@ -201,9 +201,9 @@ tool('drill', {
         varBox.innerHTML = '';
         if (!vars.length) return;
         const v = vars[vi];
-        varBox.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Variation ' + (vi + 1) + ' of ' + vars.length }),
-          h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => setVar(vi - 1) }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => setVar(vi + 1) }, '›'))),
-          h('b', { text: v.name }), h('p', { class: 'small', text: v.how }));
+        varBox.append(h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow', text: 'Variation ' + (vi + 1) + ' of ' + vars.length }), h('b', { text: v.name })),
+          h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => setVar(vi - 1) }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => setVar(vi + 1) }, '›'))));
+        const how = h('p', { class: 'small', text: v.how }); // under what you play from
         if (v.bars && v.bars.length) {
           try {
             // n.ch: every pitch of a double stop or chord on one stem (src/content/drills-montunos.js), n.m its top note
@@ -218,7 +218,7 @@ tool('drill', {
             v.bars.flat().forEach(n => { const len = { w: 4, h: 2, q: 1, 8: 0.5, 16: 0.25 }[n.d] * (n.dot ? 1.5 : 1) * q; if (n.m !== null && n.m !== undefined) (n.ch || [n.m]).forEach((m, k) => A.note(m + (n.up || 0), t + k * 0.012, n.ch ? 0.6 : 0.75, len * 0.95)); t += len; }); // n.up: a pressed note (nhấn), in semitones
           } }, '▶ Hear the phrase');
           varBox.append(play);
-        }
+        } else varBox.append(how);
         const dg = d.grid || {}, backRows = backingRows(d.backing, D);
         const cg = v.grid ? patternGrid(Object.assign({}, dg, v.grid), { backing: backRows })
           : v.bars && v.bars.length ? phraseGrid(v.bars, { time: v.time, key: v.key, spell: v.spell, count: v.count || dg.count, backing: backRows }) : null;
@@ -228,6 +228,7 @@ tool('drill', {
           fb.mark(v.positions.map(([str, fr], k) => ({ s: 6 - str, f: fr, kind: k === 0 ? 'root' : 'tone', label: String(k + 1) })));
           varBox.append(fb.el);
         }
+        if (!how.parentNode) varBox.append(how);
       }
       const meter = TimingMeter(() => (back && back.loop ? { start: back.anchor, step: 60 / bpm / back.spec.spb } : null), { idle: 'Press Play and play along.' });
       const meterBox = h('div', { hidden: true }, meter.el);
@@ -237,12 +238,14 @@ tool('drill', {
       const b = d.backing || {};
       const backingName = b.rhythm ? (back.rhythm ? back.rhythm.name : b.rhythm) : b.groove ? D.GROOVES[b.groove].name + (b.bars ? ': ' + b.bars.map(prettySym).join(' · ') : '') : 'Click';
       const unit = back.rhythm && back.rhythm.unit ? back.rhythm.unit + '/min' : 'bpm';
-      card.append(
+      const listen = d.listen ? h('p', { class: 'small' }, 'Hear it: ', h('a', { href: yt(d.listen.artist + ' ' + d.listen.work), target: '_blank', rel: 'noopener' }, d.listen.artist + ', ' + d.listen.work + ' ↗')) : null;
+      holder.append(stage({ play: card, read: [
         h('p', { class: 'lede', text: d.goal }),
         h('p', { class: 'small muted', text: d.why }),
-        tuningNote(d),
         h('ol', { class: 'list steps' }, d.steps.map(x => h('li', { text: x }))),
-        SoloTips(d.solo, 'How to solo or make up your own') || '',
+        SoloTips(d.solo, 'How to solo or make up your own'), listen] }));
+      card.append(
+        tuningNote(d),
         varBox,
         h('div', { class: 'spread' }, h('p', { class: 'small muted', text: 'Backing: ' + backingName + ' · goal ' + d.tempo[1] + ' ' + unit }), roundLbl),
         back.bars ? chordLbl : '', grid ? grid.el : '',
@@ -251,8 +254,7 @@ tool('drill', {
           h('button', { class: 'btn', onclick: () => { sig.notClean++; report(); setTempo(Math.max(30, bpm - 6)); toast('Back to ' + bpm + '. Rebuild it clean.'); } }, 'Not clean')),
         h('div', { class: 'row' }, h('span', { class: 'small muted', text: 'Change variation every' }),
           (() => { const s2 = h('select', { 'aria-label': 'Rounds per variation' }); [[0, 'never (stay)'], [1, 'round'], [2, '2 rounds'], [4, '4 rounds']].forEach(([v, t]) => s2.append(h('option', { value: String(v), selected: v === rotateEvery ? true : null, text: t }))); s2.onchange = () => { rotateEvery = +s2.value; E.setSetting('drillRotate', rotateEvery); }; return s2; })()),
-        mic.el, meterBox,
-        d.listen ? h('p', { class: 'small' }, 'Hear it: ', h('a', { href: yt(d.listen.artist + ' ' + d.listen.work), target: '_blank', rel: 'noopener' }, d.listen.artist + ', ' + d.listen.work + ' ↗')) : '');
+        mic.el, meterBox);
       function tuningNote(d) {
         const t = d.tuning && E.TUNINGS.find(x => x.id === d.tuning);
         if (!t || E.guitar().tuning === t.id) return '';

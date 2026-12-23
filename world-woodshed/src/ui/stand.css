@@ -22,8 +22,8 @@
 .st-panel.side .st-top { margin-inline: -14px; padding-inline: 14px; }
 .st-panel.side .st-parts button { font-size: 0.8rem; padding: 0 2px; }
 body.stand-docked .topbar-inner { max-width: none; }
-body.stand-docked main, body.stand-docked .save-banner { margin-right: calc(348px + max(0px, (100vw - 348px - 760px) / 2)); }
-body.stand-docked main { margin-left: max(0px, calc((100vw - 348px - 760px) / 2)); }
+body.stand-docked main, body.stand-docked .save-banner { margin-right: calc(348px + max(0px, (100vw - var(--side, 0px) - 348px - var(--page, 760px)) / 2)); }
+body.stand-docked main { margin-left: max(0px, calc((100vw - var(--side, 0px) - 348px - var(--page, 760px)) / 2)); } /* --page: 1120px for a page in two columns (skills.css) */
 body.stand-docked .tabs { right: 348px; }
 body.stand-docked .tr-deck, body.stand-docked .np-bar, body.stand-docked .toast { left: calc((100vw - 348px) / 2); }
 #stand-btn[aria-expanded="true"] { color: var(--ink); background: var(--sunk); }

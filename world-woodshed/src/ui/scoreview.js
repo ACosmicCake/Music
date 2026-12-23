@@ -10,6 +10,7 @@ import { toMusicXML } from '../notate.js';
 import { editBeat, toggleTie, beatInfo, pitchName, barsToCheck, LENGTHS, setKey, settings as xmlSettings } from '../scoreedit.js';
 import { TPQ, expectedFrom, follower } from '../follow.js';
 import Mic from '../listen.js';
+import { letGo } from './mic.js';
 import A from '../audio.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -256,6 +257,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
     if (on) {
       followBtn.textContent = '🎤 Starting…';
       const ok = await Mic.start();
+      if (closed) { letGo(); return; } // closed while the mic was opening
       followBtn.textContent = '🎤 Follow me';
       note.textContent = ok ? '' : (Mic.state === 'denied' ? 'The microphone is blocked, so tap along instead (or allow it for this site).' : 'No microphone here: tap along instead.');
       fo.on = true;

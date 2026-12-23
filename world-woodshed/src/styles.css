@@ -859,6 +859,9 @@ html.compact .td-pad { min-height: 96px; font-size: 0.9rem; }
 .tile.dim { opacity: 0.6; }
 .techvar { display: grid; gap: 6px; background: var(--sunk); border-radius: 12px; padding: 10px 12px; }
 .techvar:empty { display: none; }
+.tv-head, .tv-head .row { flex-wrap: nowrap; }
+.tv-head > div:first-child { display: grid; min-width: 0; }
+html.compact .techvar { padding: 8px; }
 .techvar .fretwrap { background: var(--surface); }
 .cue { color: var(--patina); margin: 0; }
 .drill-staff { background: var(--surface); border-radius: 10px; padding: 6px; overflow-x: auto; }
@@ -998,16 +1001,21 @@ html.compact .tab { padding: 4px 1px 5px; gap: 1px; border-top-width: 2px; }
 html.compact .tab svg { width: 19px; height: 19px; }
 html.compact .tab span { font-size: 0.6rem; }
 
-html.compact .runner-head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title title" "bar bar bar" "sub sub sub" "desc desc desc" "acts acts acts" "block block block"; gap: 6px 8px; }
-html.compact .runner-head .rh-acts, html.compact .runner-head .rh-sub { margin-top: 0; }
+html.compact .runner-head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title title" "bar bar bar" "sub sub sub" "desc desc desc" "acts acts acts" "block block block"; gap: 0 8px; }
+html.compact .runner-head .rh-acts, html.compact .runner-head .rh-sub, html.compact .runner-head .rh-desc, html.compact .runner-head > .blockbar { margin-top: 6px; }
 html.compact .rh-acts .btn { min-height: 38px; padding: 4px 10px; }
 html.compact .runner-head .rh-eyebrow { display: none; }
-html.compact .runner-head .rh-info { display: inline-flex; padding: 4px 10px; }
 html.compact .runner-head .rh-lbl { display: none; }
 html.compact .runner-head .rh-back { padding: 4px 10px; }
 html.compact .runner-head .rh-title { font-size: 1.12rem; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; }
 html.compact .runner-head .rh-desc { display: none; font-size: 0.86rem; }
-html.compact .runner-head.desc-open .rh-desc { display: block; }
+/* one row in the compact layout: the rest opens from ⋯ */
+.rh-more { display: none; }
+html.compact .rh-titlerow > .rh-more { display: inline-flex; flex: none; min-width: 34px; padding: 0 4px; border-color: transparent; background: none; font-size: 1.2rem; }
+html.compact .runner-head .rh-info { display: none; }
+html.compact .runner-head:not(.more-open) .rh-sub, html.compact .runner-head:not(.more-open) .rh-acts > :is(.add-btn, .rh-all),
+html.compact .runner-head:not(.more-open) .rh-acts:not(:has(> :not(.add-btn, .rh-all, .rh-info))) { display: none; }
+html.compact .runner-head.more-open .rh-desc { display: block; }
 
 html.compact .card { padding: 10px; gap: 8px; border-radius: 11px; }
 html.compact .section { gap: 10px; }

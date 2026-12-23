@@ -4,7 +4,7 @@
    in Settings → Reminders. Time counts only while the app is on screen. */
 import { h } from './core.js';
 import E from '../engine.js';
-import { remindersOf, tick, EVERY, SING, POSTURE } from '../reminders.js';
+import { remindersOf, tick, EVERY, SING, SING_SHORT, POSTURE } from '../reminders.js';
 import './reminders.css';
 
 const get = () => remindersOf(E.state.settings.reminders);
@@ -16,7 +16,8 @@ function paint(show) {
   showing = show;
   if (!line) return;
   line.hidden = !show;
-  line.textContent = show === 'posture' ? POSTURE : SING;
+  // the smallest screens say it in fewer words, on one line
+  line.replaceChildren(...(show === 'posture' ? [POSTURE] : [h('span', { class: 'rl-long', text: SING }), h('span', { class: 'rl-short', text: SING_SHORT })]));
   line.classList.toggle('posture', show === 'posture');
   document.body.classList.toggle('remind-on', !!show);
   big(show === 'posture');
