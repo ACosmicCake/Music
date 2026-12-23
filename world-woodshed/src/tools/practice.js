@@ -399,7 +399,7 @@ tool('explorer', {
         h('div', { class: 'kv' }, h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: names.join('  ') }),
           h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: formula }),
           steps ? h('span', { class: 'muted', text: 'Steps' }) : null, steps ? h('span', { class: 'mono', text: steps }) : null),
-        st.mode === 'scale' ? h('p', { class: 'small muted', text: scaleOf(st.scale).aka + '. ' + scaleOf(st.scale).note }) : null,
+        st.mode === 'scale' ? h('p', { class: 'small muted', text: scaleOf(st.scale).aka + '. ' + scaleOf(st.scale).note }) : '',
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', onclick: () => playIt(iv) }, '▶ Play'),
           st.mode === 'scale' && scaleOf(st.scale).steps.every(Number.isInteger) ? h('button', { class: 'btn', onclick: () => ctxOpen('scalewarm', { scale: st.scale, tonic: st.root }) }, 'Warm up with it') : null,

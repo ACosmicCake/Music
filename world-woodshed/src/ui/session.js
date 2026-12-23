@@ -195,6 +195,8 @@ export function addMinutes(n) {
 export const PARK_DAYS = 7;
 export function finishEarly() {
   const s = E.session(); if (!s) return;
+  // on the last block's rating there is nothing left to keep for later: finish
+  if (s.between && nextIndex(s) >= s.blocks.length) { advance(); return; }
   const b = cur();
   if (b && secAcc >= 1000) { E.addTime(Math.round(secAcc / 1000), blockDef(b.type).skill); secAcc = 0; }
   if (b && b.cur && !b.rated && (b.elapsed || 0) > 20000) { const g = autoGrade(b); if (g) applyGrade(b, g); }
@@ -231,7 +233,7 @@ function tick() {
   }
   if (s.autoAt && !autoAdvanceOn()) s.autoAt = null; // turned off during the countdown
   if (s.autoAt && now >= s.autoAt) {
-    waitingForPause = now - Math.max(Mic.lastHeard, lastInput) < PAUSE_MS;
+    waitingForPause = now - Math.max(Mic.lastHeard, lastInput) < PAUSE_MS || !!document.querySelector('.sheet-back'); // or a sheet about this block is open
     if (waitingForPause) s.autoAt = now + 500;
     else { s.autoAt = null; if (inSessionTool()) next(false, true); }
   }
@@ -245,7 +247,7 @@ function timeUp(s, b) {
     [76, 81, 88].forEach((m, i) => A.note(m, t + i * 0.16, 0.5, 1.4));
   } catch (e) { /* audio unavailable */ }
   try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (e) { /* ignore */ }
-  const nxt = s.blocks[s.idx + 1];
+  const nxt = s.blocks[nextIndex(s)];
   if (autoAdvanceOn() && inSessionTool() && nxt) { s.autoAt = Date.now() + 10000; waitingForPause = false; }
   E.touchSession();
 }

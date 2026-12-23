@@ -6,7 +6,7 @@
    - mic: its MicToggle; only the button moves, as an icon, and its hint stays on the page.
    - extra: buttons of the same weight as Start (Take the test).
    - options: its Set up card. On a phone it leaves the page and opens from ⋯; from 900 px wide it stays on the page.
-   - focus: what you play from (the neck, the chart): brought to the top of the screen when you press Start.
+   - focus: what you play from (the neck, the chart), or a function that finds it: brought to the top of the screen when you press Start.
    - live: true for a game's run, which has no controls here: the tabs hide while it lasts.
    ctx.dock(null) takes the dock away (a tool's list of items); leaving the tool does too.
    Everything fixed at the bottom of the screen stands on floor(): the height of the tabs and the dock, kept in the
@@ -15,6 +15,7 @@ import { h, s, hooks } from './core.js';
 import './dock.css';
 
 const WIDE = window.matchMedia ? window.matchMedia('(min-width: 900px)') : { matches: false, addEventListener() {} };
+const TINY = window.matchMedia ? window.matchMedia('(max-width: 300px)') : { matches: false };
 let now = null, watch = null, opt = null;
 const main = h('div', { class: 'dk-main' }), done = h('div', { class: 'dk-done', hidden: true });
 const el = h('div', { class: 'dock', role: 'group', 'aria-label': 'Controls', hidden: true }, h('div', { class: 'dk-in' }, main, done));
@@ -32,12 +33,15 @@ function paint() {
 }
 /* what you play from comes to the top of the screen when you start, unless all of it shows already */
 function showFocus() {
-  const f = now.focus; if (!f || !f.isConnected) return;
+  const f = typeof now.focus === 'function' ? now.focus() : now.focus; if (!f || !f.isConnected) return;
   const bar = document.querySelector('.topbar'), top = bar ? bar.getBoundingClientRect().bottom : 0, r = f.getBoundingClientRect();
   // with a tap pad under it, always: the pad stands above the dock and would cover the line you tap to
   if (r.top >= top && r.bottom <= window.innerHeight - floor() && !document.querySelector('.pad-live:not(:empty), .sr-padbox.live')) return;
   window.scrollBy({ top: r.top - top - 10, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+
+/* a tempo label with its unit small under the number, as { unit } draws it, for a unit that changes */
+export const tempoText = (el, n, unit = 'bpm') => el.replaceChildren(String(n), ' ', h('span', { class: 'dk-unit', text: unit }));
 
 /* ---------- options ---------- */
 const dots = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [5, 12, 19].map(x => s('circle', { cx: x, cy: 12, r: 1.6, class: 'fill' })));
@@ -69,6 +73,12 @@ function placeOptions() {
 }
 WIDE.addEventListener('change', placeOptions);
 
+function openTempo(on) {
+  const g = main.querySelector('.dk-tempo'); if (!g || g.classList.contains('open') === on) return;
+  g.classList.toggle('open', on);
+  g.querySelector('.dk-bpm').setAttribute('aria-expanded', String(on));
+}
+
 /* ---------- the tool's controls ---------- */
 export function dock(o) {
   clearDock();
@@ -76,7 +86,13 @@ export function dock(o) {
   now = o;
   const t = o.tempo, step = (t && t.step) || 4;
   const nudge = d => h('button', { class: 'dk-btn', type: 'button', 'aria-label': (d < 0 ? 'Slower by ' : 'Faster by ') + Math.abs(d), onclick: () => t.nudge(d) }, d < 0 ? '−' : '+');
-  if (t) main.append(h('div', { class: 'dk-tempo', role: 'group', 'aria-label': 'Tempo' }, nudge(-step), h('div', { class: 'dk-bpm' }, t.label, t.unit === '' ? null : h('span', { class: 'dk-unit', text: t.unit || 'bpm' })), nudge(step)));
+  if (t) {
+    // on the smallest phones the tempo is one button, and − and + open above it (dock.css)
+    const box = h('div', { class: 'dk-bpm', onclick: () => { if (TINY.matches) openTempo(!group.classList.contains('open')); } }, t.label, t.unit === '' ? null : h('span', { class: 'dk-unit', text: t.unit || 'bpm' }));
+    const group = h('div', { class: 'dk-tempo', role: 'group', 'aria-label': 'Tempo' }, nudge(-step), box, nudge(step));
+    if (TINY.matches) { box.setAttribute('role', 'button'); box.tabIndex = 0; box.setAttribute('aria-expanded', 'false'); box.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); box.click(); } }; }
+    main.append(group);
+  }
   if (o.play) { o.play.classList.add('dk-play'); main.append(o.play); }
   (o.extra || []).filter(Boolean).forEach(b => { b.classList.add('dk-extra'); main.append(b); });
   if (o.mic) { o.mic.btn.classList.add('dk-mic'); main.append(o.mic.btn); }
@@ -127,9 +143,11 @@ export function bootDock() {
   window.addEventListener('resize', setFloor);
   if (window.ResizeObserver) { const ro = new ResizeObserver(setFloor); ro.observe(el); ro.observe(document.querySelector('.tabs')); }
   window.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') openTempo(false);
     if (!opt || ev.key !== 'Escape' || document.querySelector('.sheet-back')) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); closeOptions(true);
   }, true);
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.dk-tempo')) openTempo(false); }, true);
   // a tap on the page outside closes the options
   document.addEventListener('pointerdown', ev => { if (opt && !opt.contains(ev.target) && !el.contains(ev.target) && !ev.target.closest('.sheet-back, .toast')) closeOptions(); }, true);
 }

@@ -181,6 +181,8 @@ function toolHash(t, p) {
 window.addEventListener('popstate', e => {
   const st = e.state;
   if (!st || typeof st.ww !== 'number') return; // a typed link: the hashchange listener in main.js opens it
+  // a sheet open over the screen we leave goes with it
+  document.querySelectorAll('.sheet-back').forEach(b => { const x = b.matches('[data-back-close]') ? b : b.querySelector('[data-back-close]'); if (x) x.click(); });
   if (navStack[navIdx]) navStack[navIdx].y = window.scrollY;
   navIdx = st.ww;
   restoring = true;

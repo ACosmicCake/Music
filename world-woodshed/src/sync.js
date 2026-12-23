@@ -312,6 +312,9 @@ function mergeLibrary(a = {}, b = {}, tomb = {}) {
     return n;
   });
 }
+function dropUnmarked(times, tomb, prefix) { // lessons done and records heard are only a time each
+  return Object.fromEntries(Object.entries(times).filter(([k, t]) => !tomb[prefix + k] || t > tomb[prefix + k]));
+}
 function dropDeleted(obj, tomb, prefix) {
   if (!tomb) return obj;
   const out = {};
@@ -348,8 +351,8 @@ export function merge(local, remote) {
     library: dropDeleted(mergeLibrary(a.library, b.library, tomb), tomb, 'lib:'),
     routines: mergeList(a.routines, b.routines, r => r.id).filter(r => !tomb['routine:' + r.id] || stamp(r) > tomb['routine:' + r.id]),
     journal: mergeList(a.journal, b.journal, j => String(j.ts), 300).sort((x, y) => y.ts - x.ts),
-    lessons: byKey(a.lessons, b.lessons, maxNum),
-    heard: byKey(a.heard, b.heard, maxNum),
+    lessons: dropUnmarked(byKey(a.lessons, b.lessons, maxNum), tomb, 'lesson:'),
+    heard: dropUnmarked(byKey(a.heard, b.heard, maxNum), tomb, 'heard:'),
     records: byKey(a.records, b.records, maxNum),
     games: mergeGames(a.games, b.games),
     placementDone: !!(a.placementDone || b.placementDone),

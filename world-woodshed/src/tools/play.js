@@ -3,6 +3,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { guitarMidis } from '../voicings.js';
 import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
+import { tempoText } from '../ui/dock.js';
 import { withStar } from '../ui/favs.js';
 import { TapPad } from './rhythm.js';
 import { parseChord, flatName, prettySym } from '../theory.js';
@@ -362,7 +363,7 @@ tool('repertoire', {
       const legend = h('p', { class: 'small muted' });
       const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2) });
       const tempo = h('input', { type: 'range', min: 40, max: 300, value: bpm, id: 'tune-tempo', 'aria-label': 'Tempo' });
-      const tempoLbl = h('span', { class: 'mono small', text: bpm + ' bpm' });
+      const tempoLbl = h('span', { class: 'mono small' }); tempoText(tempoLbl, bpm);
       const playBtn = h('button', { class: 'btn primary' }, '▶ Play changes');
       const blindBtn = h('button', { class: 'btn small', 'aria-pressed': 'false' }, 'Hide chord names');
       const drillBtn = h('button', { class: 'btn brass' }, 'Drill guide tones');
@@ -410,7 +411,7 @@ tool('repertoire', {
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
           ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
       const setUp = h('div', { class: 'card stack' }, h('h3', { text: 'Options' }),
-        h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; }, { min: 40, max: 300 }))), tempo),
+        h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); }, { min: 40, max: 300 }))), tempo),
         band_);
       const nowRow = h('div', { class: 'spread' }, nowLbl, where);
       const card = h('div', { class: 'card' },
@@ -582,7 +583,7 @@ tool('repertoire', {
         band = Band({
           bars, barsFor, range, groove: g, grooveId: t.groove, bpm: () => bpm, parts: WHO[pref.who][1], comp: pref.comp, feel: pref.feel, countIn: pref.countIn, melody: melForBand(),
           onCount: n => { nowLbl.textContent = n; },
-          onChorus: () => { if (ramp) { bpm = Math.min(+tempo.max, bpm + ramp); setTimeout(() => { tempo.value = bpm; tempoLbl.textContent = bpm + ' bpm'; }, 0); } },
+          onChorus: () => { if (ramp) { bpm = Math.min(+tempo.max, bpm + ramp); setTimeout(() => { tempo.value = bpm; tempoText(tempoLbl, bpm); }, 0); } },
           onBeat: ({ bar: bi, beat, chorus, chord }) => {
             if (beat === 0) {
               curBar = bi;
@@ -606,7 +607,7 @@ tool('repertoire', {
       }
       stopTune = () => { report(); checks = 0; right = 0; };
       playBtn.onclick = () => { if (band) { stopLoop(); playBtn.textContent = '▶ Play changes'; } else play(); };
-      tempo.oninput = () => { bpm = +tempo.value; tempoLbl.textContent = bpm + ' bpm'; };
+      tempo.oninput = () => { bpm = +tempo.value; tempoText(tempoLbl, bpm); };
       blindBtn.onclick = () => { blind = !blind; blindBtn.setAttribute('aria-pressed', String(blind)); blindBtn.textContent = blind ? 'Show chord names' : 'Hide chord names'; drawChart(); highlight(curBar); showChord(check ? null : barsFor(shownCh)[curBar][0]); };
       drillBtn.onclick = () => { if (drillCleanup) drillCleanup(); drillHolder.innerHTML = ''; drillCleanup = drill(drillHolder, t, bars); drillHolder.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     }
@@ -731,7 +732,7 @@ tool('technique', {
       function setVar(i) { vi = ((i % vars.length) + vars.length) % vars.length; const o = Object.assign({}, E.state.settings.techVar || {}); o[ex.id] = vi; E.setSetting('techVar', o); drawVar(); }
       const burstBtn = h('button', { class: 'btn small', title: VX.burst || 'One bar at +20% tempo, then back to normal' }, '⚡ Burst');
       card.append(varBox, best, progress, h('div', { class: 'row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note);
-      ctx.dock({ play: playBtn, focus: varBox, tempo: { label: big, step: 2, nudge: d => { E.setTechBpm(ex.id, t.bpm + d); big.textContent = t.bpm; restart(); } }, mic });
+      ctx.dock({ play: playBtn, focus: () => varBox.querySelector('.fretwrap') || varBox, tempo: { label: big, step: 2, nudge: d => { E.setTechBpm(ex.id, t.bpm + d); big.textContent = t.bpm; restart(); } }, mic });
       drawVar();
       let burstNext = false, burstOn = false; // a burst starts on the next downbeat and lasts one bar
       function start(at) {

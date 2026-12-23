@@ -1,6 +1,7 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, tool, hooks, pickFor, openTool, TOOLS } from '../ui/core.js';
+import { tempoText } from '../ui/dock.js';
 import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset, feel16On } from './rhythm.js';
 import { withStar } from '../ui/favs.js';
 import { dalcrozeView } from './dalcroze.js';
@@ -114,7 +115,7 @@ tool('gym', {
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
       const card = h('div', { class: 'card' });
-      const bpmLbl = h('b', { class: 'mono', text: bpm + ' bpm' });
+      const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
       const opts = feelOpts(E.state.settings.gymFeel);
       const label = h('div', { class: 'prompt gym-label', text: ex.label(0, run, opts) });
       const builder = ex.feels ? FeelBuilder(opts, () => {
@@ -127,7 +128,7 @@ tool('gym', {
       const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
       const testBtn = h('button', { class: 'btn brass' }, 'Take the test');
       const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
-      const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); bpmLbl.textContent = bpm + ' bpm'; const o = Object.assign({}, E.state.settings.gymBpm || {}); o[ex.id] = bpm; E.setSetting('gymBpm', o); };
+      const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); tempoText(bpmLbl, bpm); const o = Object.assign({}, E.state.settings.gymBpm || {}); o[ex.id] = bpm; E.setSetting('gymBpm', o); };
       const hands = handsOf(ex);
       const twoOn = () => !!hands && !!E.state.settings.gymHands;
       const howTxt = () => twoOn()

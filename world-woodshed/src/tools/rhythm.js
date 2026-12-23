@@ -3,6 +3,7 @@ import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
 import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast } from '../ui/core.js';
+import { tempoText } from '../ui/dock.js';
 import Mic from '../listen.js';
 import { MicToggle, micSettingsCard } from '../ui/mic.js';
 import { Click, ClickCard, onKeep } from '../ui/keep.js';
@@ -315,7 +316,7 @@ tool('rhythms', {
       const lo = r.var && r.var.tempo ? r.var.tempo[0] : Math.round(r.bpm * 0.45), hi = r.var && r.var.tempo ? r.var.tempo[1] : Math.round(r.bpm * 1.6);
       tempo.min = Math.min(40, lo, r.bpm); tempo.max = Math.max(hi, r.bpm); tempo.value = bpm; // every rhythm can be slowed to 40 to learn it
       tempoRange.textContent = tempo.min + ' to ' + tempo.max;
-      tempoLbl.textContent = bpm + ' ' + unitLbl();
+      tempoText(tempoLbl, bpm, unitLbl());
       head.innerHTML = '';
       const st = E.skillState('rhythmTap').items[r.id];
       const nv = r.var ? (r.var.variations || []).length : 0, nf = r.var ? (r.var.fills || []).length : 0;
@@ -375,7 +376,7 @@ tool('rhythms', {
             cyc = cycle;
             const so = soloAt(cycle, opt.soloEvery, opt.solo), soNx = soloAt(cycle + 1, opt.soloEvery, opt.solo);
             if (so.solo) {
-              tempoLbl.textContent = Math.round(bpm) + ' ' + unitLbl(); tempo.value = Math.round(bpm);
+              tempoText(tempoLbl, Math.round(bpm), unitLbl()); tempo.value = Math.round(bpm);
               now.innerHTML = ''; now.className = 'studio-now solo';
               now.append(h('span', { class: 'mono small', text: 'Cycle ' + (cycle + 1) }),
                 h('b', { text: 'Solo: cycle ' + so.n + ' of ' + so.of }),
@@ -385,12 +386,12 @@ tool('rhythms', {
             }
             const p = sched(so.played), nx = soNx.solo ? { kind: 'solo', name: 'Solo break' } : sched(soNx.played);
             showGrid(p);
-            tempoLbl.textContent = Math.round(bpm) + ' ' + unitLbl(); tempo.value = Math.round(bpm);
+            tempoText(tempoLbl, Math.round(bpm), unitLbl()); tempo.value = Math.round(bpm);
             now.innerHTML = '';
             now.className = 'studio-now ' + p.kind;
             now.append(h('span', { class: 'mono small', text: 'Cycle ' + (cycle + 1) }),
               h('b', { text: p.kind === 'ghost' ? 'Your part is silent: keep it going' : p.kind === 'fill' ? 'Fill: ' + p.name : p.name }),
-              p.note && p.kind !== 'ghost' ? h('span', { class: 'small muted', text: p.note }) : '',
+              p.note && p.kind !== 'ghost' && p.note !== r.note ? h('span', { class: 'small muted', text: p.note }) : '',
               (nx.kind === 'fill' || nx.kind === 'solo') && p.kind !== 'fill' ? h('span', { class: 'small studio-next', text: 'Next cycle: ' + nx.name }) : '');
           }
           grid.setNow(i);
@@ -400,7 +401,7 @@ tool('rhythms', {
     }
     playBtn.onclick = () => (loop ? stop() : play());
     // the studio reads the tempo on every step, so it changes on the next note without starting over
-    tempo.oninput = () => { if (testing) { tempo.value = Math.round(bpm); return; } bpm = +tempo.value; tempoLbl.textContent = bpm + ' ' + unitLbl(); };
+    tempo.oninput = () => { if (testing) { tempo.value = Math.round(bpm); return; } bpm = +tempo.value; tempoText(tempoLbl, bpm, unitLbl()); };
     sel.onchange = () => { if (sel.value === NEW) { sel.value = r.id; openEditor(null); return; } closeEditor(); setR(findR(sel.value) || D.RHYTHMS[0]); };
 
     /* ---------- Your own rhythm: a run of sixteenths of any length, one row per sound ---------- */

@@ -262,7 +262,7 @@ tool('drill', {
         return h('div', { class: 'callout' }, h('p', { class: 'small', text: 'This drill is written for ' + t.name + ' tuning (' + t.midi.map(m => D.NOTE_NAMES[m % 12]).join(' ') + ', low to high); the app is set to ' + cur + ', so the fretboard and tab would show other frets.' }),
           h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => { E.setGuitar({ tuning: t.id }); toast('The whole app now uses ' + t.name + '. Settings → Your guitar changes it back.'); open(d); } }, 'Use ' + t.name), h('button', { class: 'btn small ghost', onclick: () => openTool('tuner', { returnTab: 'skills' }) }, 'Reference tones')));
       }
-      ctx.dock({ play: playBtn, tempo: { label: bpmLbl, unit, nudge: x => setTempo(bpm + x) }, mic, focus: varBox });
+      ctx.dock({ play: playBtn, tempo: { label: bpmLbl, unit, nudge: x => setTempo(bpm + x) }, mic, focus: () => varBox.querySelector('.drill-staff, .fretwrap, .cgrid') || varBox });
       drawVar();
       playBtn.onclick = () => { if (back.loop) { back.stop(); playBtn.textContent = '▶ Play'; ctx.setActive(false); } else { meter.reset(); back.start(); playBtn.textContent = '■ Stop'; ctx.setActive(true); } };
     }

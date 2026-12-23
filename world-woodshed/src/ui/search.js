@@ -157,6 +157,7 @@ export function openSearch(query) {
     });
     if (!found.length) list.append(h('p', { class: 'muted', role: 'status', text: 'Nothing is called “' + q + '”. Try one word of it, or what it is for.' }));
   }
+  let t = null;
   const rows = () => [...list.querySelectorAll('.se-row')];
   const keys = ev => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); close(); return; }
@@ -168,6 +169,7 @@ export function openSearch(query) {
     }
     if (ev.key === 'Enter' && ev.target === input) { // the best answer
       ev.preventDefault(); ev.stopImmediatePropagation();
+      if (input.value.trim() !== last) { clearTimeout(t); wide.clear(); draw(); } // Enter came before the list caught up
       const b = input.value.trim() ? rows()[1] : null; if (b) b.click();
       return;
     }
@@ -176,7 +178,6 @@ export function openSearch(query) {
   const back = h('div', { class: 'sheet-back se-back', onclick: ev => { if (ev.target === back) close(); } },
     h('div', { class: 'sheet se-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search everything' },
       h('div', { class: 'se-top' }, input, h('button', { class: 'btn small ghost', type: 'button', 'data-back-close': '', onclick: () => close() }, 'Close')), list));
-  let t = null;
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { wide.clear(); draw(); list.parentNode.scrollTop = 0; }, 60); });
   document.addEventListener('keydown', keys, true);
   document.body.append(back);

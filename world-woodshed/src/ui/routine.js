@@ -229,7 +229,7 @@ function editor(stored) {
   }
 
   function addSheet() {
-    const close = () => sheet.remove();
+    const close = () => { sheet.remove(); document.removeEventListener('keydown', esc); };
     const groups = Object.keys(CATS).map(c => {
       const types = BLOCK_ORDER.filter(t => BLOCKS[t].cat === c);
       return h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: CATS[c].name }),
@@ -241,10 +241,10 @@ function editor(stored) {
     });
     const sheet = h('div', { class: 'sheet-back', onclick: e => { if (e.target === sheet) close(); } },
       h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add a block' },
-        h('div', { class: 'spread' }, h('h2', { text: 'Add a block' }), h('button', { class: 'btn small ghost', onclick: close }, 'Close')),
+        h('div', { class: 'spread' }, h('h2', { text: 'Add a block' }), h('button', { class: 'btn small ghost', 'data-back-close': '', onclick: close }, 'Close')),
         groups));
     document.body.append(sheet);
-    const esc = e => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } };
+    function esc(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', esc);
   }
   draw();
