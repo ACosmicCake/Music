@@ -1020,6 +1020,8 @@ html.compact .runner-head.more-open .rh-desc { display: block; }
 html.compact .card { padding: 10px; gap: 8px; border-radius: 11px; }
 html.compact .section { gap: 10px; }
 html.compact .tile { padding: 9px 10px; border-radius: 10px; }
+html.compact .dtile > .tile { padding-right: 42px; }
+html.compact .dtile > .fav-star { min-width: 0; width: 40px; padding: 0; }
 html.compact .hero { padding: 10px 11px; gap: 8px; border-radius: 12px; }
 html.compact .hero h1 { font-size: 1.15rem; }
 html.compact .heromet { grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -1163,7 +1165,10 @@ html.compact .open-string { padding: 6px 1px; }
 html.compact .open-string b { font-size: 1.1rem; }
 .player-hub { scroll-margin-top: 72px; }
 .player-records li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-.dtile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
+.dtile { position: relative; }
+.dtile > .tile { padding-right: 50px; height: 100%; }
+/* the star sits in the tile's right end */
+.dtile > .fav-star { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 46px; border: 0; background: none; }
 .fav-star { min-width: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0 8px; }
 .fav-star[aria-pressed="true"] { color: var(--brass, #b8860b); }
 .row > .fav-star { min-height: 36px; }

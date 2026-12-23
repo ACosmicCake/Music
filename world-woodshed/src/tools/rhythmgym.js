@@ -7,6 +7,7 @@ import { withStar } from '../ui/favs.js';
 import { dalcrozeView } from './dalcroze.js';
 import { GYM, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf } from '../content/gym.js';
 import { stage } from '../ui/layout.js';
+import { Fold, Folds, openFold } from '../ui/folds.js';
 
 /* ======================================================
    RHYTHM GYM: tuplets, polyrhythms, the 16th-note grid, displaced clicks and rhythmic echo.
@@ -99,16 +100,19 @@ tool('gym', {
       ctx.dock(null); ctx.head(null);
       stop(); holder.innerHTML = '';
       const unlocked = E.unlockedTier('tuplets');
+      const folds = [];
       Object.entries(CATS).forEach(([c, nm]) => {
-        holder.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: nm }),
-          h('div', { class: 'tools' }, GYM.filter(x => x.cat === c).map(x => {
+        const xs = GYM.filter(x => x.cat === c), done = xs.filter(x => E.skillState('tuplets').items[x.id]).length;
+        folds.push(Fold('gym:' + c, nm, xs.length + (xs.length === 1 ? ' exercise' : ' exercises') + (done ? ', ' + done + ' played' : ''), () =>
+          h('div', { class: 'tools' }, xs.map(x => {
             const it = E.skillState('tuplets').items[x.id];
-            return withStar(h('button', { class: 'tile' + (x.tier > unlocked + 1 ? ' dim' : ''), onclick: () => open(x) }, h('span', { class: 't-title', text: x.name }), h('span', { class: 't-desc', text: 'Level ' + x.tier + ' · ' + x.desc }), h('span', { class: 't-meter', text: it ? Math.round(it.ema * 100) + '%' : 'new' })), 'gym', x.id, x.name);
+            return withStar(h('button', { class: 'tile' + (x.tier > unlocked + 1 ? ' dim' : ''), onclick: () => open(x) }, h('span', { class: 't-title', text: x.name }), h('span', { class: 't-desc', text: 'Level ' + x.tier + ' · ' + x.desc }), h('span', { class: 't-meter', text: it ? Math.round(it.ema * 100) + '%' : '' })), 'gym', x.id, x.name);
           }))));
       });
+      holder.append(Folds(folds));
     }
     function open(ex) {
-      ctx.showItem({ ex: ex.id });
+      ctx.showItem({ ex: ex.id }); openFold('gym:' + ex.cat);
       stop(); holder.innerHTML = '';
       ctx.thing('gym', ex.id, { all: ['All exercises', () => ctx.toList(list)] });
       if (ex.dz) return dalcrozeView(holder, ex, ctx, { setStop: fn => { stopFn = fn; }, TwoPads });

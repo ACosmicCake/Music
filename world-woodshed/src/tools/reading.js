@@ -4,6 +4,7 @@ import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, tool, toast, Fretboard, hooks, isCompact, TOOLS, openTool } from '../ui/core.js';
 import { stage } from '../ui/layout.js';
+import { tempoText } from '../ui/dock.js';
 import { fullScreen } from '../native.js';
 import { MicToggle, noteLabel } from '../ui/mic.js';
 import { TapPad } from './rhythm.js';
@@ -799,7 +800,7 @@ function goButton(start, stop) {
 }
 function tempoControl(get, set, lv) {
   const lbl = h('b', { class: 'mono sr-bpm' });
-  const paint = () => { lbl.textContent = get() + ' bpm'; };
+  const paint = () => { tempoText(lbl, get()); };
   const bump = d => { set(Math.max(30, Math.min(220, get() + d))); paint(); };
   paint();
   // the tempo itself is in the dock (label, bump); its range is a line among the options
