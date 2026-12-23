@@ -6,7 +6,7 @@ import './skills.css';
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
-import { view, h, ui, go, TOOLS, PAGES, ROUTES, openTool, teardown, renderTabs, remember, upTab, focusView, hooks } from './core.js';
+import { view, h, ui, go, TOOLS, PAGES, ROUTES, openTool, teardown, renderTabs, remember, upTab, focusView, regionName, hooks } from './core.js';
 import { favList, withStar, repaintStars } from './favs.js';
 import { bestLine } from './games.js';
 import { openThing } from './things.js';
@@ -17,6 +17,8 @@ import { theoryIndex, techniqueIndex } from '../tools/learn.js';
 import { scalesIndex } from '../tools/scales.js';
 import { cols } from './layout.js';
 import { movedNote } from './moved.js';
+import { shortOf } from '../shortdesc.js';
+import { Fold } from './folds.js';
 
 /* [id, name, tools, games, the skills whose answers it counts, the planner's kinds it reviews, lessons by the tools they practise in] */
 export const SKILL_PAGES = [
@@ -42,25 +44,29 @@ export function toolTile(id, extra) {
   if (m === 0 && !(E.state.skills[t.skill] || {}).last) m = null; // not tried yet: no score, rather than a 0% that reads as failing
   // a game shows your high score instead
   const meter = t.meter ? t.meter() : t.game ? bestLine(t.game) : m !== null ? m + '%' : '';
-  const tile = h('button', { class: 'tile' + (t.game ? ' game-tile' : ''), onclick: () => openTool(id, extra || {}) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: t.desc }), h('span', { class: 't-meter', text: meter }));
+  const tile = h('button', { class: 'tile' + (t.game ? ' game-tile' : ''), onclick: () => openTool(id, extra || {}) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: shortOf(id, t) }), h('span', { class: 't-meter', text: meter }));
   return extra && extra.star ? withStar(tile, 'tool', id, t.title, extra.star) : tile;
 }
 /* A favourite's tile: tools, Rhythm gym and technique exercises, style drills (src/ui/favs.js) */
 function favTile(f, redraw) {
   const to = (tool, params, title, desc) => withStar(h('button', { class: 'tile', onclick: () => openTool(tool, { params, returnTab: 'skills' }) }, h('span', { class: 't-title', text: title }), h('span', { class: 't-desc', text: desc })), f.kind, f.id, title, redraw);
   if (f.kind === 'tool') return TOOLS[f.id] ? toolTile(f.id, { returnTab: 'skills', star: redraw }) : null;
-  if (f.kind === 'gym') { const x = GYM.find(g => g.id === f.id); return x && TOOLS.gym ? to('gym', { ex: x.id }, x.name, 'Rhythm gym · ' + x.desc.split('. ')[0] + '.') : null; }
-  if (f.kind === 'tech') { const x = D.EXERCISES.find(e => e.id === f.id); return x && TOOLS.technique ? to('technique', { exercise: x.id }, x.name, 'Technique · ' + (x.how || '').split('. ')[0]) : null; }
-  if (f.kind === 'drill') { const x = D.DRILLS.find(d => d.id === f.id); return x && TOOLS.drill ? to('drill', { drill: x.id }, x.name, 'Style drill · ' + (x.goal || '')) : null; }
+  if (f.kind === 'gym') { const x = GYM.find(g => g.id === f.id); return x && TOOLS.gym ? to('gym', { ex: x.id }, x.name, 'Rhythm gym') : null; }
+  if (f.kind === 'tech') { const x = D.EXERCISES.find(e => e.id === f.id); return x && TOOLS.technique ? to('technique', { exercise: x.id }, x.name, 'Technique') : null; }
+  if (f.kind === 'drill') { const x = D.DRILLS.find(d => d.id === f.id); return x && TOOLS.drill ? to('drill', { drill: x.id }, x.name, 'Style drill, ' + regionName(x.style)) : null; }
   return null;
 }
-/* ★ Favourites: everything starred. Unstarring a tile here takes it off. */
+/* ★ Favourites: everything starred, above the skills on a phone. Unstarring a tile here takes it off. */
+const FIRST_FAVS = 4; // the rest are one tap away, so the skills stay near the top
 function favSection() {
   const box = h('section', { class: 'stack fav-page' });
   const draw = () => {
-    const all = favList().filter(f => !away() || (f.kind === 'tool' ? NO_GUITAR.has(f.id) : f.kind === 'gym'));
-    box.replaceChildren(h('h2', { class: 'eyebrow', text: '★ Favourites' }), all.length ? h('div', { class: 'tools' }, all.map(f => favTile(f, draw)).filter(Boolean))
-      : h('p', { class: 'small muted', text: 'Tap ☆ on any tool, game, exercise or drill and it comes here. Smart practice mixes one into most sessions.' }));
+    const tiles = favList().filter(f => !away() || (f.kind === 'tool' ? NO_GUITAR.has(f.id) : f.kind === 'gym')).map(f => favTile(f, draw)).filter(Boolean);
+    const rest = tiles.length > FIRST_FAVS + 1 ? tiles.splice(FIRST_FAVS) : [];
+    box.classList.toggle('col-early', !!tiles.length);
+    box.replaceChildren(h('h2', { class: 'eyebrow', text: '★ Favourites' }), tiles.length ? h('div', { class: 'tools' }, tiles) : '',
+      rest.length ? Fold('favs', rest.length + ' more', '', () => h('div', { class: 'tools' }, rest)) : '',
+      tiles.length ? '' : h('p', { class: 'small muted', text: 'Tap ☆ on any tool, game, exercise or drill and it comes here. Smart practice mixes one into most sessions.' }));
   };
   draw();
   return box;

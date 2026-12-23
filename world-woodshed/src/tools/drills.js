@@ -18,6 +18,7 @@ import { PLAYERS } from '../taste.js';
 import { spotifyWeb, openSpotify } from '../spotify.js';
 import { BioFold } from '../ui/bio.js';
 import { stage } from '../ui/layout.js';
+import { Fold, Folds, openFold } from '../ui/folds.js';
 
 /* ======================================================
    STYLE DRILLS: the exercises a teacher of each tradition would give, with a backing loop,
@@ -116,7 +117,7 @@ tool('drill', {
     let relist = null;
     const drillTile = d => {
       const best = (E.state.settings.drillBest || {})[d.id];
-      return h('div', { class: 'dtile' }, h('button', { class: 'tile', onclick: () => open(d) }, h('span', { class: 't-title', text: d.name }), h('span', { class: 't-desc', text: FOCUS[d.focus] + ' · level ' + d.level + ' · ' + d.goal }), h('span', { class: 't-meter', text: best ? best + ' bpm' : 'new' })),
+      return h('div', { class: 'dtile' }, h('button', { class: 'tile', onclick: () => open(d) }, h('span', { class: 't-title', text: d.name }), h('span', { class: 't-desc', text: FOCUS[d.focus] + ' · level ' + d.level + ' · ' + d.goal }), h('span', { class: 't-meter', text: best ? best + ' bpm' : '' })),
         starBtn(d, () => { if (relist) relist(); }));
     };
     /* The drills listed by style (the regions, your ranked styles first) or by musician (PLAYERS, your favourites
@@ -138,27 +139,29 @@ tool('drill', {
       }
       const pri = (Cur.prefs().styles || []);
       const styles = [...new Set(D.DRILLS.map(d => d.style))].sort((a, b) => (pri.indexOf(a) < 0 ? 99 : pri.indexOf(a)) - (pri.indexOf(b) < 0 ? 99 : pri.indexOf(b)));
+      const folds = [];
       styles.forEach(st => {
         const ds = D.DRILLS.filter(d => d.style === st && (filter === 'all' || d.focus === filter));
         if (!ds.length) return;
-        holder.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: regionName(st) + (pri.includes(st) ? ' · your focus' : '') }),
-          h('div', { class: 'tools' }, ds.map(drillTile))));
+        const played = ds.filter(d => (E.state.settings.drillBest || {})[d.id]).length;
+        folds.push(Fold('drill:' + st, regionName(st), ds.length + (ds.length === 1 ? ' drill' : ' drills') + (played ? ', ' + played + ' played' : '') + (pri.includes(st) ? ' · your focus' : ''),
+          () => h('div', { class: 'tools' }, ds.map(drillTile))));
       });
+      holder.append(Folds(folds));
     }
     function byMusician(filter, scrollTo) {
       const fav = Cur.prefs().players || [];
       const order = PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id));
-      holder.append(h('nav', { class: 'chips', 'aria-label': 'Musicians' }, order.map(pl => h('button', { class: 'chip', onclick: () => { const el = document.getElementById('pl-' + pl.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, (fav.includes(pl.id) ? '★ ' : '') + pl.name))));
-      order.forEach(pl => {
+      if (scrollTo) openFold('player:' + scrollTo);
+      holder.append(Folds(order.map(pl => {
         const on = fav.includes(pl.id);
         const ds = D.DRILLS.filter(d => (d.players || []).includes(pl.id) && (filter === 'all' || d.focus === filter)).sort((a, b) => a.level - b.level);
         const ts = D.TUNES.filter(t => (t.players || []).includes(pl.id));
         const star = h('button', { class: 'chip', 'aria-pressed': String(on), onclick: () => {
           Cur.setPrefs({ players: on ? fav.filter(x => x !== pl.id) : fav.concat([pl.id]) }); list(filter, pl.id);
         } }, on ? '★ Favourite' : '☆ Favourite');
-        holder.append(h('section', { class: 'card stack player-hub', id: 'pl-' + pl.id },
-          h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: regionName(pl.style) }), star),
-          h('h2', { text: pl.name }),
+        const f = Fold('player:' + pl.id, (on ? '★ ' : '') + pl.name, regionName(pl.style) + ' · ' + ds.length + (ds.length === 1 ? ' drill' : ' drills'), () => [
+          h('div', { class: 'row' }, star),
           h('p', { class: 'small muted', text: pl.blurb }),
           BioFold(pl.id, pl.name),
           ds.length ? h('div', { class: 'tools' }, ds.map(drillTile)) : h('p', { class: 'small muted', text: 'No ' + FOCUS[filter].toLowerCase() + ' drills for ' + pl.name + ' yet.' }),
@@ -169,12 +172,14 @@ tool('drill', {
               const q = pl.name + ' ' + work;
               return h('li', {}, h('a', { href: spotifyWeb(q), target: '_blank', rel: 'noopener', onclick: ev => openSpotify(ev, q) }, work + ' ↗'),
                 ' · ' + when + (note ? ', ' + note : ''));
-            }))) : ''));
-      });
+            }))) : null]);
+        f.id = 'pl-' + pl.id; f.classList.add('player-hub');
+        return f;
+      })));
       if (scrollTo) { const el = document.getElementById('pl-' + scrollTo); if (el) el.scrollIntoView({ block: 'start' }); }
     }
     function open(d) {
-      ctx.showItem({ drill: d.id });
+      ctx.showItem({ drill: d.id }); openFold('drill:' + d.style);
       ctx.thing('drill', d.id, { all: ['All drills', () => ctx.toList(() => list())] });
       stopAll(); holder.innerHTML = '';
       const vars = d.variations || [];

@@ -21,6 +21,7 @@ import { guessKey, cleanDraft } from '../notate.js';
 import { parseMel, cleanMelody, packNotes, shiftNotes, trimLead, staffKey, melodyBars, readMelodyFile, MELODY_FILE } from '../melody.js';
 import { listEntries, getFile } from '../library.js';
 import { stage } from '../ui/layout.js';
+import { Fold, Folds, openFold } from '../ui/folds.js';
 
 /* ======================================================
    PLAY TOOLS
@@ -196,27 +197,23 @@ tool('repertoire', {
       tuneCard.innerHTML = ''; listCard.innerHTML = '';
       const tile = t => {
         const st = E.skillState('repertoire').items[t.id];
-        return h('button', { class: 'tile', onclick: () => openTune(t) }, h('span', { class: 't-title', text: t.name }), h('span', { class: 't-desc', text: (t.region ? regionName(t.region) + ' · ' : '') + D.GROOVES[t.groove].name + ' · ' + (t.note || t.bars.length + ' bars') }), h('span', { class: 't-meter', text: st ? Math.round(st.ema * 100) + '%' : 'new' }));
+        return h('button', { class: 'tile', onclick: () => openTune(t) }, h('span', { class: 't-title', text: t.name }), h('span', { class: 't-desc', text: (t.region ? regionName(t.region) + ' · ' : '') + D.GROOVES[t.groove].name + ' · ' + (t.note || t.bars.length + ' bars') }), h('span', { class: 't-meter', text: st ? Math.round(st.ema * 100) + '%' : '' }));
       };
       const mine = E.listTunes().map(TN.playable).filter(Boolean);
       listCard.append(h('div', { class: 'spread' }, h('h2', { text: 'Your tunes' }), h('button', { class: 'btn small', onclick: () => editTune() }, '+ New tune')));
       listCard.append(mine.length ? h('div', { class: 'tools' }, mine.map(tile)) : h('p', { class: 'small muted', text: 'Type a chord chart, pick a groove and a tempo, and the band plays it like the tunes below.' }));
+      const folds = [];
       ['Jazz standards', 'Players', 'Blues, rock & roots', 'World grooves'].forEach(g => {
-        if (g !== 'Players') {
-          listCard.append(h('h2', { text: g }));
-          listCard.append(h('div', { class: 'tools' }, D.TUNES.filter(t => t.group === g).map(tile)));
-          return;
-        }
+        const all = D.TUNES.filter(t => t.group === g);
+        if (g !== 'Players') { folds.push(Fold('tunes:' + g, g, all.length + ' tunes', () => h('div', { class: 'tools' }, all.map(tile)))); return; }
         // tunes in the manner of a player, a heading each, your favourite players first
         const fav = (E.state.cur && E.state.cur.prefs && E.state.cur.prefs.players) || [];
-        listCard.append(h('h2', { text: 'Favourite players' }));
-        PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).forEach(pl => {
-          const ts = D.TUNES.filter(t => t.group === g && (t.players || []).includes(pl.id));
-          if (!ts.length) return;
-          listCard.append(h('h3', { class: 'small', text: (fav.includes(pl.id) ? '★ ' : '') + pl.name + (pl.style !== 'jazz' ? ' · ' + regionName(pl.style) : '') }));
-          listCard.append(h('div', { class: 'tools' }, ts.map(tile)));
-        });
+        folds.push(Fold('tunes:Players', 'Favourite players', all.length + ' tunes', () => PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).flatMap(pl => {
+          const ts = all.filter(t => (t.players || []).includes(pl.id));
+          return ts.length ? [h('h3', { class: 'small', text: (fav.includes(pl.id) ? '★ ' : '') + pl.name + (pl.style !== 'jazz' ? ' · ' + regionName(pl.style) : '') }), h('div', { class: 'tools' }, ts.map(tile))] : [];
+        })));
       });
+      listCard.append(Folds(folds));
     }
     /* Write a tune, edit one of yours, start your own version of a preset (src), or check a draft made from
        a Transcribe song (fromSong: an editor draft with the song's id). Saved tunes have the shape of D.TUNES
@@ -299,7 +296,7 @@ tool('repertoire', {
       if (!src && !fromSong) (forSong && forSong.name ? chart : name).focus();
     }
     function openTune(t, replace) {
-      ctx.showItem({ tune: t.id }, replace);
+      ctx.showItem({ tune: t.id }, replace); if (t.group) openFold('tunes:' + t.group);
       tune = t; listCard.innerHTML = ''; tuneCard.innerHTML = ''; dropNotes();
       const g = D.GROOVES[t.groove];
       const engine = t.groove === 'swing' ? 'swing' : t.groove === 'bossa' ? 'bossa' : 'pattern';

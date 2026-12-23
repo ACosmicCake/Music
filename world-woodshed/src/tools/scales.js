@@ -17,6 +17,7 @@ import { loadScaleLib, loadTuneNotes, drawWhenLoaded } from '../content/lazy.js'
 import { Identifier } from '../ui/identify.js';
 import './scales.css';
 import { stage } from '../ui/layout.js';
+import { Fold, Folds } from '../ui/folds.js';
 
 const mod12 = x => ((x % 12) + 12) % 12;
 const cards = () => libraryCards(D, E.state.myScales);
@@ -64,12 +65,9 @@ const lst = { q: '', fam: 'all', n: 0 };
 export function scalesIndex(view) {
   const own = listOwn(E.state.myScales).length;
   view.append(h('div', { class: 'tools sl-tools' },
-    h('button', { class: 'tile', onclick: () => openTool('scalefinder', { returnTab: 'skills' }) },
-      h('span', { class: 't-title', text: 'Find a scale or chord' }),
-      h('span', { class: 't-desc', text: 'Tap notes on the neck or play them into the mic: every chord and scale they could be, narrowing as you add notes.' })),
     h('button', { class: 'tile', onclick: () => openTool('myscales', { returnTab: 'skills' }) },
       h('span', { class: 't-title', text: 'My scales' + (own ? ' (' + own + ')' : '') }),
-      h('span', { class: 't-desc', text: 'Make your own: tap the notes on the neck or type the steps. Quarter tones too.' }))));
+      h('span', { class: 't-desc', text: 'Make your own, quarter tones too' }))));
   const box = h('div', { class: 'stack' });
   view.append(box);
   drawWhenLoaded(loadScaleLib, box, () => libraryList(box));
@@ -77,15 +75,14 @@ export function scalesIndex(view) {
 function libraryList(box) {
   const all = cards();
   const search = h('input', { type: 'search', class: 'search', placeholder: 'Search ' + all.length + ' scales: names, ragas, maqamat, places…', 'aria-label': 'Search scales', value: lst.q });
-  const famChips = h('div', { class: 'chips' }), nChips = h('div', { class: 'chips' });
+  const nChips = h('div', { class: 'chips' });
   const count = h('p', { class: 'small muted' });
   const list = h('div', { class: 'sl-list' });
-  box.append(search, famChips, h('div', { class: 'spread sl-nrow' }, h('span', { class: 'eyebrow', text: 'Notes' }), nChips), count, list);
-  const fams = [['all', 'All']].concat(listOwn(E.state.myScales).length ? [['mine', 'My scales']] : [], D.SCALE_LIB.FAMILIES, [['micro', 'Microtonal']]);
+  box.append(search, h('div', { class: 'spread sl-nrow' }, h('span', { class: 'eyebrow', text: 'Notes' }), nChips), count, list);
   function chips() {
-    famChips.innerHTML = ''; nChips.innerHTML = '';
-    fams.forEach(([k, t]) => famChips.append(h('button', { class: 'chip', 'aria-pressed': String(lst.fam === k), onclick: () => { lst.fam = k; chips(); draw(); } }, t)));
+    nChips.innerHTML = '';
     [[0, 'Any'], [5, '5'], [6, '6'], [7, '7'], [8, '8+']].forEach(([k, t]) => nChips.append(h('button', { class: 'chip', 'aria-pressed': String(lst.n === k), onclick: () => { lst.n = k; chips(); draw(); } }, t)));
+    nChips.append(h('button', { class: 'chip', 'aria-pressed': String(lst.fam === 'micro'), onclick: () => { lst.fam = lst.fam === 'micro' ? 'all' : 'micro'; chips(); draw(); } }, '¼ Microtonal'));
   }
   function row(c) {
     const same = c.same && all.find(x => x.id === c.same);
@@ -100,12 +97,10 @@ function libraryList(box) {
     count.textContent = found.length === all.length ? all.length + ' scales' : found.length + ' of ' + all.length + ' scales';
     list.innerHTML = '';
     if (!found.length) { list.append(h('p', { class: 'muted', text: 'No scale matches. Try fewer words, or make it yourself in My scales.' })); return; }
-    // with no search, the whole library goes under headings by family (a scale under its first one)
-    if (lst.fam === 'all' && !lst.q) {
-      ['mine'].concat(D.SCALE_LIB.FAMILIES.map(f => f[0])).forEach(f => {
-        const g = found.filter(c => c.fam[0] === f);
-        if (g.length) list.append(h('h3', { class: 'sl-head', text: famName(f) + ' · ' + g.length }), ...g.map(row));
-      });
+    // with no search, a row per family (a scale in every one it belongs to)
+    if (!lst.q) {
+      list.append(Folds(['mine'].concat(D.SCALE_LIB.FAMILIES.map(f => f[0])).map(f => [f, found.filter(c => c.fam.includes(f))]).filter(([, g]) => g.length)
+        .map(([f, g]) => Fold('scales:' + f, famName(f), g.length + (g.length === 1 ? ' scale' : ' scales'), () => h('div', { class: 'sl-list' }, g.map(row))))));
     } else list.append(...found.map(row));
   }
   let t = null;

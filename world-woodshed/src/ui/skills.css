@@ -9,9 +9,24 @@
 .cols { gap: 18px; }
 html.compact .cols, html.compact .cols > .col { gap: 10px; }
 /* on a phone the two columns are one list, where what is marked col-late goes to the end */
-@media (max-width: 1099px) { .cols > .col { display: contents; } .cols > .col > * { min-width: 0; } .col-late { order: 1; } }
-/* a small phone: two lines about each tool, the rest on its page */
-html.compact .tool-group .t-desc, html.compact .fav-page .t-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-width: 1099px) { .cols > .col { display: contents; } .cols > .col > * { min-width: 0; } .col-late { order: 1; } .col-early { order: -1; } }
+/* two lines about each item of a long list, the rest on its page */
+.list-fold .t-desc, html.compact .tech-card > .muted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* long lists folded by group (folds.js) */
+.list-folds { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: clip; }
+.list-fold > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.list-fold > summary::-webkit-details-marker { display: none; }
+.list-fold > summary > * { grid-column: 1; }
+.list-fold > summary::after { content: '▸'; grid-column: 2; grid-row: 1 / span 2; color: var(--muted); transition: transform 0.15s; }
+.list-fold[open] > summary::after { transform: rotate(90deg); }
+.list-fold > summary > span:empty { display: none; }
+.list-folds > .list-fold + .list-fold { border-top: 1px solid var(--line); }
+.list-fold > summary:focus-visible { outline-offset: -3px; }
+.list-folds > .list-fold[open] { background: var(--sunk); }
+.list-folds > .list-fold > .lf-body { padding: 2px 10px 12px; }
+.fav-page > .list-fold > summary { min-height: 44px; padding: 4px 2px; }
+html.compact .list-fold > summary { min-height: 44px; padding: 5px 10px; }
+html.compact .list-folds > .list-fold > .lf-body { padding: 0 6px 8px; }
 /* a tool's page: what you play from, then the words and the options (stage in layout.js) */
 .stage, .stage > .st-play, .stage > .st-side { display: grid; gap: 18px; min-width: 0; align-content: start; }
 html.compact .stage, html.compact .stage > .st-play, html.compact .stage > .st-side { gap: 10px; }

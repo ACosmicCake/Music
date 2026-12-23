@@ -1,7 +1,6 @@
 /* Learn → Scales: the library, one scale, the finder and your own scales (src/tools/scales.js) */
 .sl-tools { margin-bottom: 4px; }
 .sl-list { display: grid; gap: 4px; }
-.sl-head { margin: 14px 0 2px; font-size: 1rem; }
 .sl-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; text-align: left; padding: 7px 10px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
 .sl-row:hover { border-color: var(--ink); }

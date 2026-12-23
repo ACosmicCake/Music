@@ -13,6 +13,8 @@ import Cur from '../curriculum.js';
 import { thing, turnsUp } from '../things.js';
 import { addBtn, thingChip, turnsUpStrip } from '../ui/things.js';
 import { cols } from '../ui/layout.js';
+import { Fold, Folds, openFold } from '../ui/folds.js';
+import { shortOf } from '../shortdesc.js';
 import { movedNote } from '../ui/moved.js';
 
 /* ======================================================
@@ -25,7 +27,7 @@ const ext = (href, label, cls) => h('a', { class: cls || 'linkbtn', href, target
 const spotify = (e, label, cls) => { const q = spotifyQuery(e); return h('a', { class: cls || 'linkbtn', href: spotifyWeb(q), target: '_blank', rel: 'noopener', 'aria-label': 'Open ' + e.work + ' in Spotify', onclick: ev => openSpotify(ev, q) }, label, ' ↗'); };
 export function heardCount(r) { return (r.essential || []).filter(e => E.heard(heardKey(r, e))).length; }
 export function nextRecording(r) { return (r.essential || []).find(e => !E.heard(heardKey(r, e))) || null; }
-const AREAS = ['All', 'Americas', 'Europe', 'Africa', 'Middle East & India', 'East Asia'];
+const AREAS = ['Americas', 'Europe', 'Africa', 'Middle East & India', 'East Asia'];
 const STUDY_KIND = { book: 'Book', method: 'Method', film: 'Film', documentary: 'Documentary', museum: 'Visit' };
 
 /* ---------- The World tab ---------- */
@@ -43,48 +45,44 @@ PAGES.world = function () {
 
 function stylesIndex(week) {
   const rw = E.regionOfWeek();
-  let area = ui.section.area || 'All', q = '';
-  const chips = h('div', { class: 'chips' });
+  let q = '';
   const search = h('input', { type: 'search', placeholder: 'Search styles, players, instruments…', 'aria-label': 'Search styles', class: 'search' });
-  const grid = h('div', { class: 'stylegrid' });
+  const grid = h('div', {});
   /* Your musicians: each opens the drills By musician at that player's drills, tunes and records. */
   const fav = Cur.prefs().players || [];
   const players = PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id));
   const byPlayer = h('div', { class: 'stack col-late' }, h('span', { class: 'eyebrow', text: 'Players' }),
     h('div', { class: 'chips' }, players.map(pl => h('button', { class: 'chip', onclick: () => openTool('drill', { params: { player: pl.id }, returnTab: 'world' }) }, (fav.includes(pl.id) ? '★ ' : '') + pl.name))));
-  cols([week, byPlayer, h('div', { class: 'tools col-late' }, tile('atlasquiz'))], [h('div', { class: 'stack' }, search, chips), grid]);
-  function drawChips() {
-    chips.innerHTML = '';
-    AREAS.forEach(a => chips.append(h('button', { class: 'chip', 'aria-pressed': a === area ? 'true' : 'false', onclick: () => { area = a; ui.section.area = a; drawChips(); draw(); } }, a)));
-  }
+  cols([week, byPlayer, h('div', { class: 'tools col-late' }, tile('atlasquiz'))], [search, grid]);
   function matches(r) {
-    if (area !== 'All' && r.area !== area) return false;
     if (!q) return true;
     const hay = [r.name, r.places, r.summary, (r.listen || []).join(' '), (r.instruments || []).join(' '), (r.players || []).map(p => p.name).join(' '), (r.substyles || []).map(x => x.name).join(' ')].join(' ').toLowerCase();
     return q.split(/\s+/).every(w => hay.includes(w));
   }
   function draw() {
-    grid.innerHTML = '';
-    const list = D.REGIONS.filter(matches);
-    if (!list.length) grid.append(h('p', { class: 'muted', text: 'No style matches "' + q + '".' }));
-    list.forEach(r => {
-      const n = (r.essential || []).length, hd = heardCount(r);
-      grid.append(h('button', { class: 'stylecard area-' + slug(r.area), onclick: () => stylePage(r) },
-        h('span', { class: 'eyebrow', text: r.area + (rw.id === r.id ? ' · this week' : '') }),
-        h('b', { class: 'sc-name', text: r.name }),
-        h('span', { class: 'small muted', text: r.places }),
-        h('span', { class: 'sc-meta' }, h('span', { class: 'mono small', text: (r.era || '') }), h('span', { class: 'mono small', text: hd + ' of ' + n + ' heard' })),
-        bar(n ? 100 * hd / n : 0, 'brass')));
-    });
+    const list = D.REGIONS.filter(matches), wide = matchMedia('(min-width: 1100px)').matches;
+    const cards = rs => h('div', { class: 'stylegrid' }, rs.map(card));
+    // a search lists what it finds; otherwise a row per part of the world, this week's open where there is room
+    grid.replaceChildren(q ? (list.length ? cards(list) : h('p', { class: 'muted', text: 'No style matches "' + q + '".' }))
+      : Folds(AREAS.map(a => { const rs = list.filter(r => r.area === a); return Fold('world:' + a, a, rs.length + ' styles', () => cards(rs), wide && a === rw.area); })));
+  }
+  function card(r) {
+    const n = (r.essential || []).length, hd = heardCount(r);
+    return h('button', { class: 'stylecard area-' + slug(r.area), onclick: () => { openFold('world:' + r.area); stylePage(r); } },
+      q || rw.id === r.id ? h('span', { class: 'eyebrow', text: [q ? r.area : '', rw.id === r.id ? 'This week' : ''].filter(Boolean).join(' · ') }) : null,
+      h('b', { class: 'sc-name', text: r.name }),
+      h('span', { class: 'small muted', text: r.places }),
+      h('span', { class: 'sc-meta' }, h('span', { class: 'mono small', text: (r.era || '') }), h('span', { class: 'mono small', text: hd + ' of ' + n + ' heard' })),
+      bar(n ? 100 * hd / n : 0, 'brass'));
   }
   search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); draw(); });
-  drawChips(); draw();
+  draw();
 }
 const slug = s => s.toLowerCase().replace(/[^a-z]+/g, '-');
 function tile(id, params, returnTab = 'world') {
   const t = TOOLS[id];
   const m = t.skill && E.SKILLS[t.skill] ? Math.round(E.mastery(t.skill)) + '%' : '';
-  return h('button', { class: 'tile', onclick: () => openTool(id, { params, returnTab }) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: t.desc }), h('span', { class: 't-meter', text: m }));
+  return h('button', { class: 'tile', onclick: () => openTool(id, { params, returnTab }) }, h('span', { class: 't-title', text: t.title }), h('span', { class: 't-desc', text: shortOf(id, t) }), h('span', { class: 't-meter', text: m }));
 }
 
 /* ---------- Style page ---------- */
@@ -245,15 +243,14 @@ export function theoryIndex() {
     bar(100 * done / D.LESSONS.length, 'brass'),
     h('p', { class: 'small muted', text: 'Short lessons with examples you can hear and see on the neck, practice links into the trainers, and three check questions each.' }),
     nxt ? h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => lessonPage(nxt) }, (done ? 'Continue: ' : 'Start: ') + nxt.title)) : h('b', { text: 'Course complete. Revisit any lesson below.' })));
-  LEVELS.forEach(lv => {
+  view.append(Folds(LEVELS.map(lv => {
     const ls = D.LESSONS.filter(l => l.level === lv);
     const d = ls.filter(l => E.lessonDone(l.id)).length;
-    view.append(h('div', { class: 'stack' }, h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: lv }), h('span', { class: 'mono small muted', text: d + '/' + ls.length })),
-      h('div', { class: 'lessongrid' }, ls.map(l => h('button', { class: 'lessoncard' + (E.lessonDone(l.id) ? ' done' : ''), onclick: () => lessonPage(l) },
+    return Fold('lessons:' + lv, lv, d + ' of ' + ls.length + ' done', () => h('div', { class: 'lessongrid' }, ls.map(l => h('button', { class: 'lessoncard' + (E.lessonDone(l.id) ? ' done' : ''), onclick: () => lessonPage(l) },
         h('span', { class: 'lc-num mono', text: E.lessonDone(l.id) ? '✓' : String(D.LESSONS.indexOf(l) + 1) }),
         h('span', { class: 'lc-body' }, h('b', { text: l.title }), h('span', { class: 'small muted', text: l.summary })),
-        h('span', { class: 'mono small muted', text: l.minutes + ' min' }))))));
-  });
+        h('span', { class: 'mono small muted', text: l.minutes + ' min' })))), !!nxt && nxt.level === lv);
+  })));
   if (TOOLS.circle) view.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Keys at a glance' }), h('div', { class: 'tools' }, tile('circle', null, 'skills'))));
 }
 export function lessonPage(l) {
@@ -439,17 +436,13 @@ function essay(secs, allOpen) {
 const FAMILIES = ['Picking hand', 'Fretting hand', 'Fingerstyle', 'Rhythm', 'Expression', 'Body & mind'];
 export function techniqueIndex() {
   view.append(h('p', { class: 'small muted', text: 'Each guide covers why the technique exists, the idea behind it, exactly how both hands move, the usual problems and their fixes, a path from first try to fluent, and recordings where you can hear it done well.' }));
-  FAMILIES.forEach(f => {
-    const ts = D.TECHNIQUES.filter(t => t.family === f);
-    if (!ts.length) return;
-    view.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: f }),
-      h('div', { class: 'stylegrid' }, ts.map(t => {
+  view.append(Folds(FAMILIES.map(f => [f, D.TECHNIQUES.filter(t => t.family === f)]).filter(([, ts]) => ts.length).map(([f, ts]) =>
+    Fold('guides:' + f, f, ts.length + (ts.length === 1 ? ' guide' : ' guides'), () => h('div', { class: 'stylegrid' }, ts.map(t => {
         const ex = D.EXERCISES.find(e => e.id === t.id), st = ex && E.state.tech[ex.id];
         return h('button', { class: 'stylecard tech-card', onclick: () => techniquePage(t) },
           h('b', { class: 'sc-name', text: t.name }), h('span', { class: 'small muted', text: t.summary }),
           ex ? h('span', { class: 'sc-meta' }, h('span', { class: 'mono small', text: 'Tempo ladder' }), h('span', { class: 'mono small', text: (st && st.best ? st.best : '—') + ' / ' + ex.target })) : null);
-      }))));
-  });
+      }))))));
 }
 export function techniquePage(t, back) {
   teardown(); ui.runner = { id: 'technique-guide', opts: {} }; ui.tab = 'skills'; remember('#guide/' + t.id, () => techniquePage(t, back)); renderTabs();

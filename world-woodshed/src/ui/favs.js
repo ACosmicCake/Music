@@ -3,7 +3,7 @@ import { h, toast } from './core.js';
 import { FAV_KINDS, favsOf } from '../favlist.js';
 
 /* Favourites across the app: Train tools, Rhythm gym exercises, technique exercises and style drills, starred
-   beside their tile or on their page and listed together at the top of Train (`favList`).
+   on their tile or their page and listed together on the Skills tab (`favList`).
    Drills keep their own list (settings.favDrills, older than this); the rest are 'kind:id' in settings.favs. */
 export { FAV_KINDS };
 const own = () => (Array.isArray(E.state.settings.favs) ? E.state.settings.favs : []);
@@ -32,5 +32,5 @@ function paintStar(b) {
 }
 /* Bring every star under root up to date (the same item can be starred in two places on one page) */
 export const repaintStars = root => root.querySelectorAll('.fav-star[data-fav]').forEach(paintStar);
-/* A tile with its star beside it */
+/* A tile with its star at its right end */
 export const withStar = (tile, kind, id, name, onChange) => h('div', { class: 'dtile' }, tile, favStar(kind, id, name, onChange));
