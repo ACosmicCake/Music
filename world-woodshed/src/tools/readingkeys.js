@@ -23,11 +23,11 @@ export function keysMode(root, ctx, p, modes) {
   let api = null;
 
   const minor = () => MINOR_KEYS.includes(key);
-  // the key is picked above what you read; what the key is, and its neck, come under it
+  // the key is picked above what you read; what the key is, and its neck, come after it (modes.beside)
   const picker = h('div', { class: 'sr-keyrow' }), facts = h('div', { class: 'card stack sr-keycard' });
   const exSeg = h('div', { class: 'seg big sr-keyex', role: 'group', 'aria-label': 'Exercise' });
   const body = h('div', { class: 'section' });
-  root.append(exSeg, picker, body, facts);
+  root.append(exSeg, picker, body); modes.beside.append(facts);
 
   // the key's neck is folded away until asked for, and stays as it was left while keys are changed
   let neckOpen = false;

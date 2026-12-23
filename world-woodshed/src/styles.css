@@ -741,7 +741,7 @@ html.compact .tn-note { font-size: 2.4rem; }
 .sr-keys-pick { position: relative; display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .sr-keys-pick::-webkit-scrollbar { display: none; }
 @media (max-width: 480px) { .sr-modes button { padding-left: 4px; padding-right: 4px; } .sr-long { display: none; } .sr-cap::first-letter { text-transform: uppercase; } .sr-keyrow > .seg button { padding-left: 9px; padding-right: 9px; } }
-@media (min-width: 700px) { .sr-keys-pick { gap: 3px; } .sr-keys-pick .sr-key { flex-basis: 42px; min-width: 42px; } }
+@media (min-width: 700px) { .sr-keys-pick { gap: 3px; } .sr-keys-pick .sr-key { flex-basis: 36px; min-width: 36px; } }
 html.compact .seg.sr-modes, html.compact .seg.sr-keyex { flex-wrap: nowrap; }
 html.compact .seg.sr-modes button, html.compact .seg.sr-keyex button { flex: 1 1 auto; min-width: 0; padding: 4px 2px; font-size: 0.74rem; }
 html.compact .sr-src.fresh { display: none; }

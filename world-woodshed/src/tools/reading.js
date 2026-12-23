@@ -3,6 +3,7 @@ import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, tool, toast, Fretboard, hooks, isCompact, TOOLS, openTool } from '../ui/core.js';
+import { stage } from '../ui/layout.js';
 import { fullScreen } from '../native.js';
 import { MicToggle, noteLabel } from '../ui/mic.js';
 import { TapPad } from './rhythm.js';
@@ -341,8 +342,9 @@ tool('sightread', {
     const keyHint = h('p', { class: 'row small muted sr-keyhint' }, keyHelp, h('span', { text: 'or press ?' }));
     // the switches go with each mode's own options: behind ⋯ in the dock on a phone, on the page where it is wide
     ctx.toggles = h('div', { class: 'stack sr-toggles' }, accBox, chordBox, paper);
-    // what you read first, the level under it (Pan's request)
-    wrap.append(modeSeg, modeBody, levelCard, keyHint, how);
+    // what you read first, the level under it (beside it on a laptop)
+    const beside = h('div', { class: 'section', hidden: true }); // a key drill's own card
+    wrap.append(modeSeg, stage({ play: modeBody, side: [levelCard, beside, keyHint, how] }));
     body.append(wrap);
     if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
       TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
@@ -358,7 +360,7 @@ tool('sightread', {
     function renderLevel() {
       const top = unlocked(), lv = L();
       levelCard.innerHTML = '';
-      const stage = STAGES.find(st => level >= st.from && level <= st.to);
+      const part = STAGES.find(st => level >= st.from && level <= st.to);
       const chip = x => {
         const locked = x.id > top;
         const st = itemState('L' + x.id + ':melody');
@@ -380,7 +382,7 @@ tool('sightread', {
           h('button', { class: 'btn small', 'aria-label': 'Next level', disabled: level >= LEVELS.length ? true : null, onclick: () => go(level + 1) }, '→')),
         // one line until opened: the note or the melody is what the first screen is for
         h('details', { class: 'sr-about', open: aboutOpen ? true : null, ontoggle: e => { if (e.target.classList.contains('sr-about')) aboutOpen = e.target.open; } }, h('summary', { class: 'small' }, 'About this level, tips and all levels'),
-        h('p', { class: 'small muted', text: (stage ? stage.name + '. ' : '') + 'Unlocked up to level ' + top + '.' }),
+        h('p', { class: 'small muted', text: (part ? part.name + '. ' : '') + 'Unlocked up to level ' + top + '.' }),
         h('p', { text: lv.goal }),
         lv.acc ? h('p', { class: 'small muted sr-accnote', text: lv.accOnly === '#' ? 'With sharps only: notes can carry a ♯ (and a ♮ to cancel it), which lasts to the end of the bar.' : lv.accOnly === 'b' ? 'With flats only: notes can carry a ♭ (and a ♮ to cancel it), which lasts to the end of the bar.' : 'With sharps and flats: notes can carry a ♯ or ♭ (and a ♮ to cancel it), which lasts to the end of the bar.' }) : '',
         lv.fit ? h('p', { class: 'small muted sr-accnote', text: 'With chords: ' + CHORD_NOTE[lv.chords] + (lv.keys.includes('Am') ? ' In C major or A minor.' : '') }) : '',
@@ -395,10 +397,10 @@ tool('sightread', {
     }
     function renderMode() {
       if (modeApi) { try { modeApi.cleanup(); } catch (e) { console.error(e); } }
-      modeBody.innerHTML = '';
+      modeBody.innerHTML = ''; beside.innerHTML = ''; beside.hidden = mode !== 'keys';
       levelCard.hidden = mode === 'scores' || mode === 'keys'; // your own scores and the key drills have no level
       ctx.setActive(false);
-      if (mode === 'keys') { modeApi = keysMode(modeBody, ctx, p, { notes: notesMode, melody: melodyMode }); return; }
+      if (mode === 'keys') { modeApi = keysMode(modeBody, ctx, p, { notes: notesMode, melody: melodyMode, beside }); return; }
       modeApi = (mode === 'notes' ? notesMode : mode === 'rhythm' ? rhythmMode : mode === 'scores' ? scoresMode : melodyMode)(modeBody, L(), ctx, mode === 'scores' ? p : undefined);
     }
     let rsz = null, lastW = window.innerWidth;
