@@ -5,6 +5,7 @@ export const EVERY = [2, 5, 10, 15, 20, 30, 45, 60];
 export const DEFAULTS = { sing: true, posture: true, every: 5 };
 export const SHOW_SECS = 20; // how long the posture nudge stays up
 export const SING = '🎤 Sing it first, then find it on the guitar';
+export const SING_SHORT = '🎤 Sing it, then find it';
 export const POSTURE = '🧍 Straight back: sit tall, shoulders down, breathe';
 
 // any saved value (maybe from another device or an older copy) made safe

@@ -4,7 +4,7 @@
    - play: its Start button. While it reads ■ the player is playing (body.playing) and the tabs hide.
    - tempo: the element that shows the tempo, and nudge(d) to change it by d; − and + go either side.
    - mic: its MicToggle; only the button moves, as an icon, and its hint stays on the page.
-   - extra: buttons of the same weight as Start (Take the test).
+   - extra: buttons of the same weight as Start (Test).
    - options: its Set up card. On a phone it leaves the page and opens from ⋯; from 900 px wide it stays on the page.
    - focus: what you play from (the neck, the chart), or a function that finds it: brought to the top of the screen when you press Start.
    - live: true for a game's run, which has no controls here: the tabs hide while it lasts.
@@ -15,6 +15,7 @@ import { h, s, hooks } from './core.js';
 import './dock.css';
 
 const WIDE = window.matchMedia ? window.matchMedia('(min-width: 900px)') : { matches: false, addEventListener() {} };
+const TINY = window.matchMedia ? window.matchMedia('(max-width: 300px)') : { matches: false };
 let now = null, watch = null, opt = null;
 const main = h('div', { class: 'dk-main' }), done = h('div', { class: 'dk-done', hidden: true });
 const el = h('div', { class: 'dock', role: 'group', 'aria-label': 'Controls', hidden: true }, h('div', { class: 'dk-in' }, main, done));
@@ -72,6 +73,12 @@ function placeOptions() {
 }
 WIDE.addEventListener('change', placeOptions);
 
+function openTempo(on) {
+  const g = main.querySelector('.dk-tempo'); if (!g || g.classList.contains('open') === on) return;
+  g.classList.toggle('open', on);
+  g.querySelector('.dk-bpm').setAttribute('aria-expanded', String(on));
+}
+
 /* ---------- the tool's controls ---------- */
 export function dock(o) {
   clearDock();
@@ -79,7 +86,13 @@ export function dock(o) {
   now = o;
   const t = o.tempo, step = (t && t.step) || 4;
   const nudge = d => h('button', { class: 'dk-btn', type: 'button', 'aria-label': (d < 0 ? 'Slower by ' : 'Faster by ') + Math.abs(d), onclick: () => t.nudge(d) }, d < 0 ? '−' : '+');
-  if (t) main.append(h('div', { class: 'dk-tempo', role: 'group', 'aria-label': 'Tempo' }, nudge(-step), h('div', { class: 'dk-bpm' }, t.label, t.unit === '' ? null : h('span', { class: 'dk-unit', text: t.unit || 'bpm' })), nudge(step)));
+  if (t) {
+    // on the smallest phones the tempo is one button, and − and + open above it (dock.css)
+    const box = h('div', { class: 'dk-bpm', onclick: () => { if (TINY.matches) openTempo(!group.classList.contains('open')); } }, t.label, t.unit === '' ? null : h('span', { class: 'dk-unit', text: t.unit || 'bpm' }));
+    const group = h('div', { class: 'dk-tempo', role: 'group', 'aria-label': 'Tempo' }, nudge(-step), box, nudge(step));
+    if (TINY.matches) { box.setAttribute('role', 'button'); box.tabIndex = 0; box.setAttribute('aria-expanded', 'false'); box.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); box.click(); } }; }
+    main.append(group);
+  }
   if (o.play) { o.play.classList.add('dk-play'); main.append(o.play); }
   (o.extra || []).filter(Boolean).forEach(b => { b.classList.add('dk-extra'); main.append(b); });
   if (o.mic) { o.mic.btn.classList.add('dk-mic'); main.append(o.mic.btn); }
@@ -130,9 +143,11 @@ export function bootDock() {
   window.addEventListener('resize', setFloor);
   if (window.ResizeObserver) { const ro = new ResizeObserver(setFloor); ro.observe(el); ro.observe(document.querySelector('.tabs')); }
   window.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') openTempo(false);
     if (!opt || ev.key !== 'Escape' || document.querySelector('.sheet-back')) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); closeOptions(true);
   }, true);
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.dk-tempo')) openTempo(false); }, true);
   // a tap on the page outside closes the options
   document.addEventListener('pointerdown', ev => { if (opt && !opt.contains(ev.target) && !el.contains(ev.target) && !ev.target.closest('.sheet-back, .toast')) closeOptions(); }, true);
 }

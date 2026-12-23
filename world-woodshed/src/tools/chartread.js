@@ -23,6 +23,7 @@ import { chordBox } from '../ui/chordbox.js';
 import { shapesOf, openChordSheet } from './chordbook.js';
 import './chordbook.css';
 import './chartread.css';
+import { stage } from '../ui/layout.js';
 
 const GROOVE_IDS = ['swing', 'bossa', 'funk', 'rock', 'shuffle', 'son', 'reggae', 'bolero'];
 const DENSITY = [['one', '1 a bar'], ['two', 'Up to 2'], ['four', 'Up to 4']];
@@ -102,7 +103,7 @@ tool('chartread', {
     const chartCard = h('div', { class: 'card stack cr-chartcard' });
     // the chart first; where it comes from and how it plays are the options
     const setUp = h('div', { class: 'stack' }, setupCard, playCard);
-    body.append(chartCard, setUp);
+    body.append(stage({ play: chartCard, side: setUp }));
 
     function drawSetup() {
       setupCard.innerHTML = '';

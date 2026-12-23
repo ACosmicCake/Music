@@ -16,6 +16,7 @@ import { statsPage } from '../ui/stats.js';
 import { resolveScale, listOwn } from '../scalelib.js';
 import { loadScaleLib, drawWhenLoaded } from '../content/lazy.js';
 import { ARP_ORDER, arpOf, toneLabel, windowNotes, arpPositions, PROGRESSIONS, progOf, progChords, bestPosition } from '../arpeggios.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    PRACTICE TOOLS: scale warm-up, explorer, circle of fifths, tuner, free practice, break
@@ -169,7 +170,7 @@ function warmUp(body, ctx) {
     const report = extra => { Object.assign(sig, extra || {}, { bpm }); if (hooks.signal) hooks.signal('warm:' + (scaleOf(st.scale).same || st.scale), sig); };
     let loop = null, seq = [], notes = [], rounds = 0;
     const card = h('div', { class: 'card' }), ctl = h('div', { class: 'card' });
-    body.append(card, ctl);
+    body.append(stage({ play: card, side: ctl }));
     const now = h('div', { class: 'big-number mono warm-note', text: '—' });
     const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
     const info = h('p', { class: 'small muted' });

@@ -10,6 +10,7 @@ import { MicToggle } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { selectEl } from './practice.js';
 import { VAMPS, CATS, vampOf, roll, build, makeJudge, vampBars, marksFor, constraintOf } from '../constraints.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    CONSTRAINT ROLL: improvise over a vamp on the band with one limit at a time (three notes, one string, off the
@@ -43,7 +44,7 @@ tool('constraint', {
     const bpmOf = () => st.bpm[vamp.id] || vamp.bpm;
 
     const card = h('div', { class: 'card cr-card' }), ctl = h('div', { class: 'card' }), keptCard = h('div', { class: 'card' });
-    body.append(card, ctl, keptCard);
+    body.append(stage({ play: card, side: [ctl, keptCard] }));
     const kindLbl = h('span', { class: 'eyebrow' });
     const rules = h('div', { class: 'stack cr-rules' });
     const timeLbl = h('div', { class: 'big-number mono cr-time', text: '—' });

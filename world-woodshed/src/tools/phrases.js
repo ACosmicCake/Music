@@ -9,6 +9,7 @@ import { keepAwake } from '../native.js';
 import { selectEl } from './practice.js';
 import { VAMPS, vampOf, vampBars } from '../constraints.js';
 import { LENGTHS, FIXED, lengthOf, Phraser, MIX_EVERY, mixFrom, barsName } from '../phrases.js';
+import { stage } from '../ui/layout.js';
 
 /* ======================================================
    PHRASE LENGTHS: solo in phrases of a set length. Play a phrase of 1, 2, 4 or 8 bars (or half a bar), then rest as
@@ -52,7 +53,7 @@ tool('phrases', {
     const bpb = () => (back.click ? st.click.bpb : Math.round(D.GROOVES[back.groove].steps / D.GROOVES[back.groove].spb) || 4);
 
     const card = h('div', { class: 'card ph-card' }), ctl = h('div', { class: 'card' });
-    body.append(card, ctl);
+    body.append(stage({ play: card, side: ctl }));
     const nameLbl = h('h2', { class: 'ph-name' });
     const lenChips = h('div', { class: 'chips ph-lens', role: 'group', 'aria-label': 'Phrase length' });
     const stateLbl = h('div', { class: 'big-number ph-state', 'aria-live': 'polite', text: 'Ready' });
