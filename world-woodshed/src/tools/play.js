@@ -2,7 +2,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import { guitarMidis } from '../voicings.js';
-import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton } from '../ui/core.js';
+import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
 import { withStar } from '../ui/favs.js';
 import { TapPad } from './rhythm.js';
 import { parseChord, flatName, prettySym } from '../theory.js';
@@ -222,11 +222,13 @@ tool('repertoire', {
     function editTune(src, fromSong) {
       stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes(); ctx.dock(null); ctx.head(null);
       listCard.innerHTML = ''; tuneCard.innerHTML = '';
+      const forSong = fromSong && !fromSong.song ? fromSong : null; // typed for a song of yours (its entry), or as a new one
+      if (forSong) fromSong = null;
       const saved = src && src.mine ? E.getTune(src.id) : null;
       const songOf = fromSong ? fromSong.song : saved ? saved.song : null;
       const toSong = () => openTool('transcribe', { params: { song: fromSong.song }, returnTab: 'library' });
-      const leave = () => (src ? openTune(src) : fromSong && E.getSong(fromSong.song) ? toSong() : showList());
-      const d0 = fromSong || (src ? { name: saved ? src.name : src.name + ' (my version)', chart: TN.chartText(src.bars), groove: src.groove, bpm: src.bpm, form: TN.formText(src.form), note: src.note } : { groove: 'swing', bpm: 120 });
+      const leave = () => (src ? openTune(src) : fromSong && E.getSong(fromSong.song) ? toSong() : forSong && forSong.entry ? hooks.openPiece(forSong.entry) : forSong ? go('library') : showList());
+      const d0 = fromSong || forSong || (src ? { name: saved ? src.name : src.name + ' (my version)', chart: TN.chartText(src.bars), groove: src.groove, bpm: src.bpm, form: TN.formText(src.form), note: src.note } : { groove: 'swing', bpm: 120 });
       const name = h('input', { type: 'text', id: 'tune-name', maxlength: 60, value: d0.name || '', placeholder: 'Blues in F' });
       const chart = h('textarea', { id: 'tune-chart', rows: 6, spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'Dm7 | G7 | Cmaj7 | Cmaj7\nEm7 A7 | Dm7 G7 | C | %' });
       chart.value = d0.chart || '';
@@ -267,9 +269,10 @@ tool('repertoire', {
         if (!r.tune) { const first = Object.keys(warn).find(k => r.errors[k]); if (first) { const f = warn[first].closest('label'); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.querySelector('input, textarea, select').focus({ preventScroll: true }); } return; }
         const t = E.saveTune(saved ? Object.assign({ id: saved.id, created: saved.created }, r.tune) : r.tune);
         toast(saved ? 'Tune saved' : 'Tune added to Your tunes');
-        openTune(TN.playable(t), !!fromSong);
+        if (forSong && forSong.entry && hooks.joinSong) hooks.joinSong(forSong.entry, 'tune:' + t.id);
+        openTune(TN.playable(t), !!(fromSong || forSong));
       } }, saved ? 'Save changes' : 'Save tune');
-      const head = h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: leave }, src ? '← Back to the tune' : fromSong ? '← Back to the song' : '← All tunes'), h('span', { class: 'eyebrow', text: 'Your tunes' }));
+      const head = h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: leave }, src ? '← Back to the tune' : fromSong || (forSong && forSong.entry) ? '← Back to the song' : forSong ? '← Songs' : '← All tunes'), h('span', { class: 'eyebrow', text: 'Your tunes' }));
       const FROM = { sections: 'one chart section for each of its sections', loop: 'the bars of its loop', song: 'the whole song, bar by bar' };
       const card = h('div', { class: 'card' }, head,
         h('h2', { text: saved ? 'Edit ' + src.name : src ? 'Your version of ' + src.name : fromSong ? 'A tune from ' + fromSong.title : 'New tune' }),
@@ -291,7 +294,7 @@ tool('repertoire', {
           } }, 'Delete') : null));
       tuneCard.append(card);
       redraw();
-      if (!src && !fromSong) name.focus();
+      if (!src && !fromSong) (forSong && forSong.name ? chart : name).focus();
     }
     function openTune(t, replace) {
       ctx.showItem({ tune: t.id }, replace);

@@ -36,8 +36,8 @@ async function scoreBytes(blob, kind) {
    section cleanly. opts.edit (a score the app read from a page): { save(xmlText) → Promise } lets you fix
    its notes (src/scoreedit.js); the fixes are saved when you leave Fix notes or close the score.
    opts.sightread(): a Sight-read button that closes the score (saving any fixes first) and calls it.
-   opts.fix: open with Fix notes on (with opts.edit). */
-export async function openScore(blob, { title, kind, tempos, edit, sightread, fix } = {}, onClose) {
+   opts.fix: open with Fix notes on (with opts.edit). opts.at: [from, to], open with these bars looped. */
+export async function openScore(blob, { title, kind, tempos, edit, sightread, fix, at = null } = {}, onClose) {
   let data = await scoreBytes(blob, kind);
   const toCheck = kind === 'musicxml' ? checkBars(data) : [];
   let closed = false;
@@ -57,7 +57,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
   const trackWrap = h('span', { hidden: true });
 
   // the tempo, in beats a minute: the score's own, slowed down or sped up
-  let written = 120, bpm = 120, nBars = 0, tempoSet = false;
+  let written = 120, bpm = 120, nBars = 0, tempoSet = false, atDone = false;
   const bpmOut = h('output', { class: 'mono lib-bpm', 'aria-live': 'polite' });
   const setBpm = v => {
     bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(v)));
@@ -455,6 +455,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
       const tracks = score.tracks || [];
       written = Math.max(BPM_MIN, Math.round(score.tempo || 120));
       nBars = score.masterBars.length;
+      if (at && !atDone) { atDone = true; setTimeout(() => { fromIn.value = at[0]; toIn.value = at[1]; range(); if (!sec.loop) loopBtn.click(); else applySection(); drawRecords(); }, 0); }
       fromIn.max = nBars; toIn.max = nBars;
       if (Number(toIn.value) > nBars) toIn.value = nBars;
       if (!tempoSet) { tempoSet = true; setBpm(written); }

@@ -14,7 +14,8 @@ import { GYM } from '../content/gym.js';
 import { PLAYERS } from '../taste.js';
 import { loadScaleLib } from '../content/lazy.js';
 import { libraryCards } from '../scalelib.js';
-import { listEntries, STATUSES } from '../library.js';
+import { listEntries } from '../library.js';
+import { songs, isTake } from './songs.js';
 import './search.css';
 
 const KEY = 'ww-search', SHOWN = 4, RECENT = 6;
@@ -64,10 +65,9 @@ function build() {
   const out = [], region = id => (D.REGIONS.find(r => r.id === id) || {}).name || '';
   const put = (kind, id, name, sub, words, open, boost) => { if (name) out.push({ key: kind + ':' + id, kind, id, name, sub: sub || '', words: [words].flat(3).filter(Boolean).join(' '), open, boost }); };
   const of = (group, kind, id, words, boost) => { const t = thing(kind, id); if (t) put(group, kind + '/' + id, t.name, t.sub, words, () => openThing(kind, id, { returnTab: ui.tab }), boost); };
-  const statusName = Object.fromEntries(STATUSES);
-  listEntries().forEach(e => put('mine', 'piece/' + e.id, e.title, [e.by, statusName[e.status]].filter(Boolean).join(' · '), [e.notes, (e.files || []).map(f => f.name), 'song score library'], () => openThing('piece', e.id), 8));
-  E.listSongs().forEach(x => put('mine', 'song/' + x.id, x.title || 'Untitled', 'Recording you transcribe', [x.link, 'transcribe song'], () => openThing('song', x.id), 8));
-  E.listTunes().forEach(t => of('mine', 'tune', t.id, 'own tune band', 8));
+  songs().forEach(x => put('mine', x.key, x.title, [x.by, x.entry ? '' : x.recs.length ? 'Recording' : 'Your chart'].filter(Boolean).join(' · '),
+    ['song score library transcribe', x.entry ? [x.entry.notes, x.entry.files.map(f => f.name)] : '', x.recs.map(r => [r.title, r.link]), x.tune ? x.tune.name : ''], () => hooks.openPiece(x.key), 8));
+  listEntries().filter(isTake).forEach(e => put('mine', e.id, e.title, 'My take', 'recording improvisation', () => hooks.openPiece(e.id), 4));
   D.TUNES.forEach(t => of('tune', 'tune', t.id, [t.note, region(t.region), (t.players || []).map(p => (PLAYERS.find(x => x.id === p) || {}).name)], 3));
   const cards = D.SCALE_LIB ? libraryCards(D, E.state.myScales) : D.SCALES;
   cards.forEach(c => put('scale', c.id, c.name, [c.own ? 'Your scale' : '', c.aka, c.region].filter(Boolean).join(' · '), [c.more, c.also, c.note], (tonic) => openThing('scale', c.id, { tonic, returnTab: ui.tab })));

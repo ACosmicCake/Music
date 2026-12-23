@@ -8,6 +8,7 @@
 
    The helpers at the top are pure (no DOM, no storage): what kind a file is, making an entry from another
    device safe to show, search and sort. */
+import { cleanLinks, withLink } from './songs.js';
 import E from './engine.js';
 import { putFile, getFile as readFile, delFile, localIds, thumbnail } from './libfiles.js';
 
@@ -82,7 +83,7 @@ export function cleanEntry(e) {
   return {
     id: e.id, title: str(e.title, 200).trim() || 'Untitled', by: str(e.by, 200).trim(),
     status: STATUS_IDS.has(e.status) ? e.status : 'learning', notes: str(e.notes, 8000), link: webLink(e.link),
-    files, source: str(e.source, 40), learned: num(e.learned), created: num(e.created), updatedAt: num(e.updatedAt)
+    files, links: cleanLinks(e.links), source: str(e.source, 40), learned: num(e.learned), created: num(e.created), updatedAt: num(e.updatedAt)
   };
 }
 /* the fields a new entry starts with */
@@ -173,6 +174,11 @@ export function updateEntry(id, fields) {
   if ('link' in fields) next.link = webLink(fields.link);
   const out = 'status' in fields ? withStatus(next, fields.status) : next;
   return E.saveLibEntry(out);
+}
+/* Join a recording ('rec:<id>'), a chart ('tune:<id>') or a take ('take:<entry>') to a song, or take it off */
+export function linkEntry(id, key, on = true) {
+  const e = E.getLibEntry(id);
+  return e ? E.saveLibEntry(withLink(e, key, on)) : null;
 }
 /* ---------- how fast you can play each section of a score ----------
    entry.tempos: { '<file id>:<from>-<to>': { best, of, t } }: the fastest tempo (beats a minute) you marked a
