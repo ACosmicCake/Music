@@ -145,7 +145,7 @@ tool('formgame', {
         Leaderboard('formgame', { mark: tm, detail }));
       }
       stopBtn.onclick = () => end();
-      stopRun = () => { if (!over) cleanup(); };
+      stopRun = () => { if (!ended) { ended = true; cleanup(); } }; // also in the moment between the last slip and the end card
       drawHud();
       band.start(); ctx.setActive(true); ctx.timeSkill = 'repertoire';
     }

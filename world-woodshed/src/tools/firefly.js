@@ -56,7 +56,7 @@ tool('firefly', {
         onOff: () => { if (micOff) micOff(); micOff = null; } });
       let micOff = null;
       holder.append(h('div', { class: 'card ff-card' }, h('div', { class: 'spread' }, prompt, stopBtn), hud, timeBar, sub, h('div', { class: 'ff-neck' }, fb.el), mic.el));
-      const drawHud = () => { hud.textContent = score.toLocaleString() + ' pts · round ' + (round + 1) + ' · ' + '♥'.repeat(lives) + '♡'.repeat(3 - lives) + ' · ' + (targets.length - left.length) + ' of ' + targets.length + ' found'; };
+      const drawHud = () => { hud.textContent = score.toLocaleString() + ' pts · round ' + (between ? round : round + 1) + ' · ' + '♥'.repeat(lives) + '♡'.repeat(3 - lives) + ' · ' + (targets.length - left.length) + ' of ' + targets.length + ' found'; };
       const caught = [], misses = [];
       const paint = () => fb.mark(caught.map(x => ({ s: x.s, f: x.f, kind: 'good', label: D.NOTE_NAMES[x.p] })).concat(misses.map(x => ({ s: x.s, f: x.f, kind: 'bad', label: '✕' }))));
 
@@ -69,8 +69,8 @@ tool('firefly', {
         targets = positionsOfPc(pcs, 12); left = targets.slice(); caught.length = 0; misses.length = 0;
         prompt.textContent = 'Find every ' + pcs.map(p => D.NOTE_FULL[p]).join(' and every ');
         sub.textContent = targets.length + ' fireflies are hiding, frets 0 to 12.';
-        paint(); drawHud();
         deadline = performance.now() + r.secs * 1000; between = false;
+        paint(); drawHud();
         const tick = () => {
           if (!alive || between) return;
           const rem = Math.max(0, deadline - performance.now()), full = fireflyRound(round).secs * 1000;
@@ -117,6 +117,7 @@ tool('firefly', {
       function cleanup() { alive = false; between = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); mic.cleanup(); ctx.setActive(false); cleanupRun = null; }
       function end() {
         if (!alive) return;
+        if (!between) round++; // stopped in the middle of a round: it was played too
         cleanup();
         const t = Date.now(), rank = score > 0 ? E.addGameScore('firefly', { s: score, t, round, found }) : 0;
         holder.innerHTML = '';

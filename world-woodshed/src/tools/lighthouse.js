@@ -121,6 +121,7 @@ tool('lighthouse', {
         const bar = timeBar.firstChild; bar.style.transition = 'none'; bar.style.width = '100%';
         const mine = q;
         later(() => {
+          if (q !== mine || answered) return; // answered while the horn was still sounding
           t0 = performance.now();
           requestAnimationFrame(() => { bar.style.transition = 'width ' + secs + 's linear'; bar.style.width = '0%'; });
           later(() => { if (q === mine && !answered) answer(null); }, secs * 1000);

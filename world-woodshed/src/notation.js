@@ -22,7 +22,10 @@ export const KEYS = {
   F: { fifths: -1, tonic: 5 }, Bb: { fifths: -2, tonic: 10 }, Eb: { fifths: -3, tonic: 3 }, Ab: { fifths: -4, tonic: 8 }, Db: { fifths: -5, tonic: 1 },
   Am: { fifths: 0, tonic: 9, minor: true }, Em: { fifths: 1, tonic: 4, minor: true }, Bm: { fifths: 2, tonic: 11, minor: true },
   'F#m': { fifths: 3, tonic: 6, minor: true }, Dm: { fifths: -1, tonic: 2, minor: true }, Gm: { fifths: -2, tonic: 7, minor: true },
-  Cm: { fifths: -3, tonic: 0, minor: true }
+  Cm: { fifths: -3, tonic: 0, minor: true },
+  // the rest of the circle, for the key drills
+  Gb: { fifths: -6, tonic: 6 }, 'C#m': { fifths: 4, tonic: 1, minor: true }, 'G#m': { fifths: 5, tonic: 8, minor: true },
+  Fm: { fifths: -4, tonic: 5, minor: true }, Bbm: { fifths: -5, tonic: 10, minor: true }, Ebm: { fifths: -6, tonic: 3, minor: true }, 'D#m': { fifths: 6, tonic: 3, minor: true }
 };
 const LETTERS = 'CDEFGAB';
 const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
@@ -57,6 +60,8 @@ function mkSpell(midi, L, alter) {
 export function spell(midi, key = 'C', pref) {
   const k = KEYS[key] || KEYS.C, alt = keyAlters(k.fifths), pc = mod(midi, 12);
   for (let L = 0; L < 7; L++) if (mod(LETTER_PC[L] + alt[L], 12) === pc) return mkSpell(midi, L, alt[L]);
+  // a minor key's raised 7th keeps the 7th's letter: E♯ in F♯ minor and B♯ in C♯ minor, not F♮ and C♮
+  if (k.minor && !pref && pc === mod(k.tonic - 1, 12)) for (let L = 0; L < 7; L++) if (mod(LETTER_PC[L] + alt[L] + 1, 12) === pc && alt[L] >= 0) return mkSpell(midi, L, alt[L] + 1);
   for (let L = 0; L < 7; L++) if (LETTER_PC[L] === pc) return mkSpell(midi, L, 0);
   const dir = pref === '#' ? 1 : pref === 'b' ? -1 : (k.fifths < 0 && !k.minor ? -1 : 1);
   for (let L = 0; L < 7; L++) if (mod(LETTER_PC[L] + dir, 12) === pc) return mkSpell(midi, L, dir);

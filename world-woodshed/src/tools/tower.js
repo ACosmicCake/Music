@@ -176,6 +176,7 @@ tool('tower', {
         const qNow = q;
         t0 = performance.now() + 1600;
         later(() => {
+          if (answered) return; // answered while she was still singing
           t0 = performance.now();
           if (!ttl) return;
           requestAnimationFrame(() => { bar.style.transition = 'width ' + ttl + 's linear'; bar.style.width = '0%'; });
@@ -194,9 +195,9 @@ tool('tower', {
         step = r.step;
         if (ok) { right++; points += towerPoints(rt, st.secs); } else hearts--;
         drawHud();
-        const name = ivOf(q.iv).name;
-        if (ok) prompt.textContent = 'Yes, a ' + name.toLowerCase() + '. Up you go!';
-        else prompt.textContent = (id ? 'That was a ' + name.toLowerCase() + ', not a ' + ivOf(id).name.toLowerCase() : 'Too slow: it was a ' + name.toLowerCase()) + (was === step ? '. You hold on to the ledge.' : '. You slip down a step.');
+        const an = iv => { const n = ivOf(iv).name.toLowerCase(); return (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
+        if (ok) prompt.textContent = 'Yes, ' + an(q.iv) + '. Up you go!';
+        else prompt.textContent = (id ? 'That was ' + an(q.iv) + ', not ' + an(id) : 'Too slow: it was ' + an(q.iv)) + (was === step ? '. You hold on to the ledge.' : '. You slip down a step.');
         if (r.topped) {
           scene.atTop(); points += 50; drawHud();
           prompt.textContent = 'You reached her window! ' + towerStage(r.tower).name + ' is next: ' + towerStage(r.tower).note;
