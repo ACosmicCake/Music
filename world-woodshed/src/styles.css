@@ -415,6 +415,7 @@ input[type="search"].search { width: 100%; border: 1px solid var(--line); backgr
 .mins { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
 .mins .mono { min-width: 40px; text-align: center; font-weight: 500; }
 .mbtn { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--sunk); cursor: pointer; font-weight: 700; }
+.mbtn.sure { width: auto; padding: 0 10px; border-radius: 15px; color: var(--bad); }
 .mbtn:hover { background: var(--line); }
 .bpanel { border-top: 1px dashed var(--line); padding: 12px; display: grid; gap: 10px; }
 .addblock { width: 100%; justify-content: center; border-style: dashed; }

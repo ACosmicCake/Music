@@ -29,6 +29,7 @@ body.stand-docked .tr-deck, body.stand-docked .np-bar, body.stand-docked .toast 
 #stand-btn[aria-expanded="true"] { color: var(--ink); background: var(--sunk); }
 /* the click's own card (src/ui/keep.js) */
 .kc-bpm { flex-wrap: nowrap; gap: 6px; }
+.kc-bpm .type-num { font: 800 1.9rem var(--font-display); width: 2.6em; }
 .kc-bpm .big-number { min-width: 2.1em; text-align: center; }
 .kc-bpm .btn { min-width: 42px; padding-inline: 6px; justify-content: center; }
 .kc-dots { display: flex; flex-wrap: wrap; gap: 6px; }

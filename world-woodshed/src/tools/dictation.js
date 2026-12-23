@@ -4,7 +4,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, pickFor, Fretboard, hooks } from '../ui/core.js';
+import { h, tool, pickFor, Fretboard, hooks, covered } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
 import { spell, keyPrefersFlats } from '../theory.js';
 import { DICT_ITEMS, DICT_SOURCES, dictationItems, genMelody, genRhythm, tonicFor, padFor, degOf } from '../content/dictation.js';
@@ -323,7 +323,7 @@ tool('dictation', {
 
     function onKey(e) {
       const tg = e.target;
-      if (tg && /^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)) return;
+      if (covered() || (tg && /^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName))) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (tg && tg.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return; // the button handles it
       if (e.key === 'Backspace') { e.preventDefault(); undo(); return; }

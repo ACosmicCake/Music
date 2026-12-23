@@ -194,6 +194,18 @@ describe('build mode', () => {
     expect(club.placed[r.uid].gone).toBe(1);
     expect(C.sell(club, 's:cafe:0', T0 + 4).refund).toBe(0);
   });
+  it('a fixture built where furniture stands moves it out of the way', () => {
+    const club = C.openClub({}, {}, T0);
+    club.nights['2026-11-12'] = { m: 1, t: 99999, crowd: 0, g: {} };
+    ['cafe', 'kitchen', 'courtyard', 'jazzbar', 'hall', 'studio'].forEach(r => { club.bought[r] = T0; });
+    const [x0, z0] = C.itemOf('booth').at.map(v => Math.round(v / C.CELL));
+    const p = C.place(club, 'chair', x0, z0, 0, T0);
+    expect(p.ok).toBe(true);
+    expect(C.buy(club, 'booth', 999, T0 + 1).ok).toBe(true);
+    const c = club.placed[p.uid];
+    expect(c.gone).toBeUndefined();
+    expect(C.fits(club, 'chair', c.x, c.z, c.r, p.uid).ok).toBe(true);
+  });
   it('one of a unique piece, a room\'s pieces wait for the room, and effects count once per kind', () => {
     const club = rich();
     expect(C.buy(club, 'upright', 0).ok).toBe(true);

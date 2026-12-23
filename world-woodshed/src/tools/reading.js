@@ -2,7 +2,7 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, toast, Fretboard, hooks, isCompact, TOOLS, openTool } from '../ui/core.js';
+import { h, tool, toast, Fretboard, hooks, isCompact, TOOLS, openTool, covered } from '../ui/core.js';
 import { stage } from '../ui/layout.js';
 import { tempoText } from '../ui/dock.js';
 import { fullScreen } from '../native.js';
@@ -536,7 +536,8 @@ function notesMode(root, lv, ctx) {
     else finish(false, 'Heard ' + soundName(got) + '.');
   }
   function onKey(e) {
-    if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    // with Ctrl, Cmd or Alt held the key is the browser's (Ctrl+F finds, Ctrl+D bookmarks), not an answer
+    if (covered() || e.ctrlKey || e.metaKey || e.altKey || (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName))) return;
     const k = e.key;
     if (!answered && /^[a-gA-G]$/.test(k)) { e.preventDefault(); answer(k.toUpperCase(), accSel); }
     else if (!answered && (k === '#' || k === '+')) { accSel = 1; paintAcc(); }
@@ -756,7 +757,12 @@ function libraryPanel(kind, lv, onOpen) {
           h('span', { class: 'small muted', text: (kind === 'm' ? keyName(pc.key) + ' · ' : '') + pc.time + ' · ' + d.reads + ' read' + (d.reads === 1 ? '' : 's') + ' · best ' + d.best + '% · ' + d.when }),
           Lib.isDue(p) ? h('span', { class: 'badge brass', text: 'due' }) : p.due && kind !== 'm' ? h('span', { class: 'small muted', text: 'back in ' + Math.max(1, Math.ceil((p.due - Date.now()) / 864e5)) + ' d' }) : ''),
         h('button', { class: 'mbtn', 'aria-label': p.star ? 'Unstar' : 'Star', title: p.star ? 'Starred: kept for good' : 'Star to keep it for good', onclick: () => { Lib.star(p.id, !p.star); draw(); } }, p.star ? '★' : '☆'),
-        h('button', { class: 'mbtn', 'aria-label': 'Delete', title: 'Delete', onclick: () => { Lib.remove(p.id); draw(); } }, '✕'));
+        h('button', { class: 'mbtn', 'aria-label': 'Delete', title: 'Delete', onclick: e => {
+          const b = e.currentTarget;
+          if (b.dataset.sure) { Lib.remove(p.id); draw(); return; }
+          b.dataset.sure = '1'; b.textContent = 'Delete?'; b.setAttribute('aria-label', 'Tap again to delete'); b.classList.add('sure');
+          setTimeout(() => { delete b.dataset.sure; b.textContent = '✕'; b.setAttribute('aria-label', 'Delete'); b.classList.remove('sure'); }, 3000);
+        } }, '✕'));
     })));
   }
   return { el: box, toggle() { box.hidden = !box.hidden; if (!box.hidden) draw(); }, draw };
@@ -848,7 +854,7 @@ function rhythmMode(root, lv, ctx) {
     info.textContent = piece.time + ' · ' + (parseTime(piece.time).compound ? 'beat = dotted quarter' : 'beat = quarter');
     return staff;
   }
-  let summary = null;
+  let summary = null, stops = 0; // stops: goes up with every stop, so a score still to come is dropped once you go on
   let ear = null; // the mic following the rhythm (listenAlong)
   function stop(byHand) {
     const late = Mic.state === 'on' ? MIC_TAIL : 260;
@@ -856,8 +862,8 @@ function rhythmMode(root, lv, ctx) {
     if (ear) { const e = ear; ear = null; setTimeout(() => e.stop(), byHand ? late + 100 : 0); }
     if (pad) { pad.cleanup(); pad.el.remove(); pad = null; } padBox.classList.remove('live'); runBar.hidden = true; goBtn.paint(false);
     ctx.setActive(false); startBtn.disabled = false; hearBtn.disabled = false; newBtn.disabled = false;
-    const f = summary; summary = null;
-    if (byHand && f) setTimeout(f, late + 60); // after the piece that just ended is scored
+    const f = summary, mine = ++stops; summary = null;
+    if (byHand && f) setTimeout(() => { if (mine === stops) f(); }, late + 60); // after the piece that just ended is scored
   }
   hearBtn.onclick = () => {
     stop(); draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live'); goBtn.paint(true);
@@ -1084,7 +1090,8 @@ function melodyMode(root, lv, ctx, own) {
     paintFs();
     draw();
   }
-  const mic = MicToggle({ label: 'Check my playing', onLabel: 'Listening: notes and timing are checked', hint: 'Headphones help, so the mic hears your guitar and not the click.' });
+  const mic = MicToggle({ label: 'Check my playing', onLabel: 'Listening: notes and timing are checked', hint: 'Headphones help, so the mic hears your guitar and not the click.',
+    onOff: () => { if (ear) stop(true); } }); // switched off while reading: what was read is scored, and nothing listens on
   const opts = own ? own.opts : lengthControls('m', () => { if (!run && !cur.entry) newBtn.onclick(); });
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: own ? own.title : lv.chords ? 'Play these chords at sight' : 'Play this at sight' }), info), src, staffBox, runBar,
     h('div', { class: 'row' }, hearBtn, prevBtn, secCount, libBtn.el, fullBtn),
@@ -1134,15 +1141,17 @@ function melodyMode(root, lv, ctx, own) {
     libBtn.paint();
     return staff;
   }
-  let onStop = null;
+  let onStop = null, stops = 0; // stops: goes up with every stop, so a score still to come is dropped once you go on
   function stop(byHand) {
     const wasMic = !!ear;
-    if (run) run.stop(); run = null; hearing = false;
+    if (run) run.stop(); run = null;
+    if (hearing) Mic.unmute(); // it was deaf to the app's own playing, until its end
+    hearing = false;
     if (ear) { const e = ear; ear = null; setTimeout(() => e.stop(), byHand ? MIC_TAIL + 100 : 0); }
     ctx.setActive(false); startBtn.disabled = hearBtn.disabled = newBtn.disabled = false; if (prevBtn) prevBtn.disabled = false; runBar.hidden = true; goBtn.paint(false);
     paintFs();
-    const f = onStop; onStop = null;
-    if (byHand && f) setTimeout(f, wasMic ? MIC_TAIL + 60 : 320); // after the piece that just ended is scored
+    const f = onStop, mine = ++stops; onStop = null;
+    if (byHand && f) setTimeout(() => { if (mine === stops) f(); }, wasMic ? MIC_TAIL + 60 : 320); // after the piece that just ended is scored
   }
   function fresh() { stop(); marks = {}; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; live.textContent = ''; draw(); }
   hearBtn.onclick = () => {
