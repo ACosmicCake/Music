@@ -114,11 +114,7 @@ tool('gym', {
       if (ex.dz) return dalcrozeView(holder, ex, ctx, { setStop: fn => { stopFn = fn; }, TwoPads });
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
-<<<<<<< HEAD
       const card = h('div', { class: 'card' });
-=======
-      const card = h('div', { class: 'card' }); holder.append(card);
->>>>>>> origin/main
       const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
       const opts = feelOpts(E.state.settings.gymFeel);
       const label = h('div', { class: 'prompt gym-label', text: ex.label(0, run, opts) });

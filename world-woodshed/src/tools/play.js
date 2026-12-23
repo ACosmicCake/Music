@@ -410,11 +410,7 @@ tool('repertoire', {
         tally,
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
           ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
-<<<<<<< HEAD
       const setUp = h('div', { class: 'card stack' }, h('h3', { text: 'Options' }),
-=======
-      const setUp = h('div', { class: 'stack' }, h('h3', { text: 'Options' }),
->>>>>>> origin/main
         h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); }, { min: 40, max: 300 }))), tempo),
         band_);
       const nowRow = h('div', { class: 'spread' }, nowLbl, where);
@@ -669,16 +665,11 @@ tool('technique', {
       const card = h('div', { class: 'card' });
       ctx.thing('tech', ex.id, { all: ['All exercises', () => ctx.toList(list)] });
       const guide = D.TECHNIQUES.find(g => g.id === ex.id);
-<<<<<<< HEAD
       const VX = ex.vars || {};
       holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.how }),
         VX.cue ? h('p', { class: 'small cue', text: '🎧 ' + VX.cue }) : null,
         VX.burst ? h('p', { class: 'small muted', text: 'Burst: ' + VX.burst }) : null,
         guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : null] }));
-=======
-      card.append(h('p', { class: 'small', text: ex.how }),
-        guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : '');
->>>>>>> origin/main
       const best = h('p', { class: 'small muted' });
       const progress = h('div');
       function refreshStats() {
@@ -740,12 +731,7 @@ tool('technique', {
       }
       function setVar(i) { vi = ((i % vars.length) + vars.length) % vars.length; const o = Object.assign({}, E.state.settings.techVar || {}); o[ex.id] = vi; E.setSetting('techVar', o); drawVar(); }
       const burstBtn = h('button', { class: 'btn small', title: VX.burst || 'One bar at +20% tempo, then back to normal' }, '⚡ Burst');
-<<<<<<< HEAD
       card.append(varBox, best, progress, h('div', { class: 'row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note);
-=======
-      card.append(best, progress, varBox, cueEl, h('div', { class: 'row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note,
-        VX.burst ? h('p', { class: 'small muted', text: 'Burst: ' + VX.burst }) : '');
->>>>>>> origin/main
       ctx.dock({ play: playBtn, focus: () => varBox.querySelector('.fretwrap') || varBox, tempo: { label: big, step: 2, nudge: d => { E.setTechBpm(ex.id, t.bpm + d); big.textContent = t.bpm; restart(); } }, mic });
       drawVar();
       let burstNext = false, burstOn = false; // a burst starts on the next downbeat and lasts one bar
