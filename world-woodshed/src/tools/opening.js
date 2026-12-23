@@ -7,8 +7,8 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import Lib from '../readlib.js';
-import Mic from '../listen.js';
 import { h, tool } from '../ui/core.js';
+import { listenAlong } from '../ui/readmic.js';
 import { MicToggle } from '../ui/mic.js';
 import { TapPad, tapTime } from './rhythm.js';
 import { renderStaff, parseTime } from '../notation.js';
@@ -66,11 +66,11 @@ tool('opening', {
       const nowBox = h('div', { class: 'on-staff now' }), nextBox = h('div', { class: 'on-staff next' });
       const stopBtn = h('button', { class: 'btn small' }, '■ Stop');
       const padHolder = h('div');
-      let micOff = null;
+      let ear = null; // the mic following the lines (src/ui/readmic.js)
       const mic = MicToggle({ label: 'Score my pitch (mic)', onLabel: 'Listening: play what you read', hint: 'Headphones keep the click out of the mic. Any octave counts.',
-        onOn: () => { usedMic = true; micOff = Mic.on('note', ev => heard(ev.t - Mic.latencyMs() / 1000, Math.round(ev.midi))); }, onOff: () => { if (micOff) micOff(); micOff = null; } });
+        onOn: () => { usedMic = true; ear = listenAlong(played); }, onOff: () => { if (ear) ear.stop(); ear = null; } });
       holder.append(h('div', { class: 'card ud-card' }, h('div', { class: 'spread' }, h('b', { class: 'on-level' }), stopBtn), hud, crowdBar, status, nowBox, nextBox, mic.el, padHolder));
-      const pad = TapPad(ev => heard(tapTime(ev, lat), null), 'Tap the rhythm (or space bar)', {});
+      const pad = TapPad(ev => heard(tapTime(ev, lat)), 'Tap the rhythm (or space bar)', {});
       padHolder.append(pad.el);
       const drawHud = () => {
         hud.textContent = score.toLocaleString() + ' pts · ' + barsDone + ' bars · run ' + streak + ' · ' + bpm + ' bpm';
@@ -101,7 +101,14 @@ tool('opening', {
         drawHud();
       }
 
-      function heard(raw, midi) {
+      // what the mic made of a written note: right, another note in its place, or nothing
+      function played(v) {
+        const e = exp[v.id];
+        if (over || !e || (e.hit && e.pitch !== false) || (!v.right && v.d === null) || (e.hit && !v.right)) return;
+        e.hit = true; e.pitch = v.right;
+        if (staffNow && e.line.idx === shown) staffNow.mark(e.a.i, v.right ? 'good' : 'bad');
+      }
+      function heard(raw) {
         if (over) return;
         const t = raw - delay.get();
         let best = null, bd = Infinity;
@@ -110,8 +117,8 @@ tool('opening', {
         const gap = Math.min(...best.line.ats.map(a => Math.abs(a.q - best.a.q)).filter(x => x > 1e-6), 2) * qd;
         if (bd > Math.max(0.08, Math.min(0.16, gap * 0.5))) return;
         best.hit = true; delay.add(raw - best.t);
-        best.pitch = midi === null ? null : ((midi - (best.a.midi - 12)) % 12 + 12) % 12 === 0;
-        if (staffNow && best.line.idx === shown) staffNow.mark(best.a.i, best.pitch === false ? 'bad' : 'good');
+        best.pitch = null; // tapped: the rhythm alone
+        if (staffNow && best.line.idx === shown) staffNow.mark(best.a.i, 'good');
       }
       // a bar is judged once its time and the window after it have passed
       function judgeBar(line, b) {
@@ -144,10 +151,12 @@ tool('opening', {
         // the count-in: the first line's beats
         for (let b = 0; b < ts.beats; b++) A.hit(b === 0 ? 'clickHi' : 'click', t0 - ts.barQ * qd + b * ts.beatQ * qd, 0.9);
         show(0);
-        let judgedTo = { line: 0, bar: 0 };
+        let judgedTo = { line: 0, bar: 0 }, asked = 0;
         sched = setInterval(() => {
           if (over) return;
           const now = A.now();
+          // the notes coming up, for the mic to listen for
+          for (; asked < exp.length && exp[asked].t < now + 0.3; asked++) if (ear) { const e = exp[asked]; ear.expect({ id: asked, t: e.t, want: [e.a.midi - 12] }); }
           // the click, bar by bar along the lines, a little ahead
           while (true) {
             const line = lines.find(l => clickQ >= l.q0 - 1e-6 && clickQ < l.q0 + l.len - 1e-6) || (addLine(), null);
@@ -164,7 +173,7 @@ tool('opening', {
           while (true) {
             const line = lines[judgedTo.line]; if (!line) break;
             const b = line.bars[judgedTo.bar];
-            if (heardNow < t0 + (b.q0 + b.len) * qd + 0.16) break;
+            if (heardNow < t0 + (b.q0 + b.len) * qd + (ear ? 0.6 : 0.16)) break; // the mic needs the sound after a note to be sure of it
             judgeBar(line, b);
             judgedTo.bar++;
             if (judgedTo.bar >= line.bars.length) {

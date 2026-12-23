@@ -733,6 +733,25 @@ html.compact .tn-note { font-size: 2.4rem; }
 .sr-len button { min-width: 0; }
 .sr-acctoggle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .sr-accseg button { min-width: 0; }
+.sr-acctoggle[hidden] { display: none; }
+/* Keys: one key signature at a time */
+.sr-cap { display: inline-block; }
+.sr-keyrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sr-keyrow > .seg { flex: none; }
+.sr-keys-pick { position: relative; display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sr-keys-pick::-webkit-scrollbar { display: none; }
+@media (max-width: 480px) { .sr-modes button { padding-left: 4px; padding-right: 4px; } .sr-long { display: none; } .sr-cap::first-letter { text-transform: uppercase; } .sr-keyrow > .seg button { padding-left: 9px; padding-right: 9px; } }
+@media (min-width: 700px) { .sr-keys-pick { gap: 3px; } .sr-keys-pick .sr-key { flex-basis: 36px; min-width: 36px; } }
+html.compact .seg.sr-modes, html.compact .seg.sr-keyex { flex-wrap: nowrap; }
+html.compact .seg.sr-modes button, html.compact .seg.sr-keyex button { flex: 1 1 auto; min-width: 0; padding: 4px 2px; font-size: 0.74rem; }
+html.compact .sr-src.fresh { display: none; }
+.sr-key { flex-direction: column; justify-content: center; gap: 0; flex: 1 0 48px; min-width: 48px; min-height: 48px; padding: 4px 2px; line-height: 1.15; }
+.sr-key.done:not([aria-pressed="true"]) { border-color: var(--good); color: var(--good); }
+.sr-keyname { margin: 4px 0 0; }
+.sr-keyopts label { flex: 1 1 150px; }
+.sr-sigchoices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sr-siganswers { display: grid; gap: 10px; }
+.sr-siganswers .choice[aria-pressed="true"]:not(.correct, .wrong) { border-color: var(--brass); background: var(--brass-soft); }
 .sr-run { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .sr-run li { font-size: 0.85rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunk); }
 .sr-run li.ok { border-color: var(--good); }

@@ -88,7 +88,7 @@ describe('placing and saving a melody', () => {
     expect(staffKey('Bb')).toBe('Bb');
     expect(staffKey('Gm')).toBe('Gm');
     expect(staffKey('Gm', 2)).toBe('Am');
-    expect(staffKey('Ebm')).toBe('F#'); // G♭ major's six flats, written as F♯ major's six sharps
+    expect(staffKey('Ebm')).toBe('Ebm'); // six flats, a signature of its own since the key drills
     expect(staffKey('nonsense')).toBe('C');
   });
 });
