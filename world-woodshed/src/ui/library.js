@@ -7,7 +7,8 @@
 import './library.css';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
-import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks } from './core.js';
+import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks, isMini } from './core.js';
+import { parts } from './lines.js';
 import { thing } from '../things.js';
 import * as Songs from './songs.js';
 import { addBtn } from './things.js';
@@ -115,8 +116,10 @@ PAGES.library = function () {
     if (!tIn.value.trim()) { tIn.focus(); return; }
     entryPage(await L.addToLibrary({ title: tIn.value, by: bIn.value, status: newStatus }));
   });
+  const mini = isMini(); // the mini layout (mini.js): Add beside the filters, then the songs, one line each
+  let addBtn = null;
   view.append(h('div', { class: 'spread song-head' }, h('h1', { text: 'Songs' }),
-    h('button', { class: 'btn brass', onclick: () => Songs.addSong(newFrom, () => { songForm.hidden = false; tIn.focus(); }) }, '＋ Add')), movedNote('library'), songForm);
+    addBtn = h('button', { class: 'btn brass', onclick: () => Songs.addSong(newFrom, () => { songForm.hidden = false; tIn.focus(); }) }, '＋ Add')), movedNote('library'), songForm);
 
   // the song open last in Transcribe on this device (src/tools/transcribe.js keeps it), one tap back to it
   let lastId = null;
@@ -132,8 +135,8 @@ PAGES.library = function () {
       h('p', { class: 'muted small', text: 'Add your first one from what is playing now, a recording, a photo of a score, a file, or just its name.' })));
     return;
   }
-  const match = Songs.matchCard(redraw); if (match) view.append(match);
-  const due = Songs.dueCard(); if (due) view.append(due);
+  const asks = [Songs.matchCard(redraw), Songs.dueCard()].filter(Boolean);
+  if (!mini) view.append(...asks);
   const n = { all: all.length, takes: takes.length };
   STATUSES.forEach(([id]) => { n[id] = all.filter(x => x.entry && x.entry.status === id).length; });
   const filters = [['all', 'All'], ['learning', 'Learning'], ['want', 'Want'], ['learned', 'Learned'], ['takes', 'My takes']].filter(([id]) => id === 'all' || n[id]);
@@ -141,13 +144,14 @@ PAGES.library = function () {
   const search = h('input', { type: 'search', class: 'search', placeholder: 'Search titles, composers, notes', 'aria-label': 'Search your songs', value: filter.q });
   const chips = h('div', { class: 'chips song-filters', role: 'group', 'aria-label': 'Show' }, filters.map(([id, label]) =>
     h('button', { class: 'chip', 'aria-pressed': String(filter.status === id), onclick: () => { filter.status = id; redraw(); } }, label + ' ' + n[id])));
+  if (mini) { addBtn.classList.add('small'); chips.prepend(addBtn); }
   if (all.length <= 6) filter.q = ''; // no search box to clear it with
-  view.append(...(all.length > 6 ? [search] : []), chips);
+  view.append(...(all.length > 6 ? (mini ? [chips, search] : [search, chips]) : [chips]));
   if (filter.status === 'takes') { view.append(improvisations(takes)); return; }
   const sortSel = h('select', { 'aria-label': 'Sort by', onchange: e => { filter.sort = e.target.value; drawList(); } },
     [['recent', 'Last changed'], ['title', 'Title'], ['by', 'Composer or artist']].map(([v, l]) => h('option', { value: v, selected: v === filter.sort ? true : null }, l)));
   const list = h('div', { class: 'card song-list' });
-  view.append(list, h('p', { class: 'small muted', text: 'The three marks are a recording, a score and chords. Tap a lit one to use it, or the song to add what is missing.' }),
+  view.append(list, ...(mini ? asks : []), h('p', { class: 'small muted', text: 'The three marks are a recording, a score and chords. Tap a lit one to use it, or the song to add what is missing.' }),
     all.length > 3 ? h('label', { class: 'row small muted' }, 'Sort ', sortSel) : '', syncLine());
   search.addEventListener('input', () => { filter.q = search.value; drawList(); });
   let localP = null;
@@ -250,7 +254,10 @@ export function entryPage(id, opts = {}) {
   const drawPractice = () => { practice.innerHTML = ''; practice.append(practiceCard(id, { onOpen: true })); };
   const match = Songs.matchCard(redraw, id);
   const filesCard = h('section', { class: 'card', id: 'song-files' }), about = h('div', { class: 'stack' });
-  cols([h('div', { class: 'stack' }, seg, learnedNote), match, Songs.partsCard(song, redraw), Songs.sectionsCard(e), practice], [Songs.usesCard(song), filesCard, about]);
+  const state = h('div', { class: 'stack' }, seg, learnedNote), has = Songs.partsCard(song, redraw), secs = Songs.sectionsCard(e), uses = Songs.usesCard(song);
+  if (isMini()) view.append(...[match, has, ...parts([['How it’s going', practice], secs && ['Each section', secs], uses && ['What it uses', uses], ['Pages and files', filesCard, e.files.length || ''],
+    ['Details', about]].filter(Boolean)), state].filter(Boolean));
+  else cols([state, match, has, secs, practice], [uses, filesCard, about]);
   drawPractice();
 
   // pages and files
@@ -264,7 +271,7 @@ export function entryPage(id, opts = {}) {
   let offJobs = null;
   loadReader().then(R => {
     const draw = () => {
-      if (!view.contains(filesCard)) { if (offJobs) offJobs(); return; }
+      if (!filesCard.isConnected) { if (offJobs) offJobs(); return; }
       const js = R.jobsFor(id);
       const last = R.lastResult(id);
       readNote.hidden = !js.length && !last;
@@ -272,7 +279,7 @@ export function entryPage(id, opts = {}) {
       if (!js.length && last) readNote.append(h('p', { class: 'small', text: 'Last reading: ' + R.describe(last) }));
       js.forEach(j => readNote.append(h('div', { class: 'stack' }, h('span', { class: 'small', text: j.text }),
         h('progress', { max: 1, value: j.frac || 0, 'aria-label': 'Reading the notes' }))));
-      if (!js.length && view.contains(filesCard)) drawFiles();
+      if (!js.length && filesCard.isConnected) drawFiles();
     };
     offJobs = R.onJobs(draw);
     draw();
@@ -287,7 +294,7 @@ export function entryPage(id, opts = {}) {
       for (const f of files) {
         fetchNote.textContent = 'Downloading ' + f.name + (files.length > 1 ? ' (' + (n + 1) + ' of ' + files.length + ')' : '') + '…';
         try { await LS.fetchFile(id, f); n++; } catch (err) { toast(f.name + ': ' + err.message); }
-        if (!view.contains(filesCard)) return;
+        if (!filesCard.isConnected) return;
       }
       fetchNote.textContent = '';
     } finally { fetching = false; }

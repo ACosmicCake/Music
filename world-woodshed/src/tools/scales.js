@@ -149,9 +149,9 @@ function scalePage(body, p, ctx) {
       h('div', { class: 'row' },
         h('div', { class: 'seg' }, [['deg', 'Intervals'], ['name', 'Notes']].map(([k, t]) => h('button', { 'aria-pressed': String(st.labels === k), onclick: () => { st.labels = k; draw(); } }, t)))),
       fb.el,
-      h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }),
-        h('div', { class: 'chips' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
-      h('div', { class: 'kv' },
+      h('div', { class: 'stack mn-aside', 'data-name': 'Key' }, h('span', { class: 'eyebrow', text: 'Key' }),
+        h('div', { class: 'chips keys' }, D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'aria-pressed': String(i === st.tonic), onclick: () => { st.tonic = i; ctx.showItem({ id: sc.id, tonic: i }, true); if (!sc.own) E.setSetting('scaleLibKey', i); draw(); } }, n)))),
+      h('div', { class: 'kv mn-aside', 'data-name': 'Notes and formula' },
         h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: sc.steps.map(x => noteName(st.tonic, x, flats)).join('  ') }),
         h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: sc.steps.map(degName).join(' ') }),
         h('span', { class: 'muted', text: 'Steps' }), h('span', { class: 'mono', text: stepWords(sc.steps) + '  (' + stepsText(sc.steps) + ')' }))
@@ -185,11 +185,11 @@ function scalePage(body, p, ctx) {
 tool('scalefinder', {
   tab: 'skills', skill: null, title: 'Find a scale or chord', eyebrow: 'Scale library',
   desc: 'Tap notes on the neck, or play them into the mic: every chord and scale they could be shows under the neck and narrows as you add notes, from every tradition in the library and your own scales, with how each is used.',
-  render(body) { return drawWhenLoaded(loadScaleLib, body, () => finder(body)); }
+  render(body, ctx) { return drawWhenLoaded(loadScaleLib, body, () => finder(body, ctx)); }
 });
 /* the identifier (src/ui/identify.js): the neck first, every chord and scale the notes could be under it */
-function finder(body) {
-  const id = Identifier({ mic: true });
+function finder(body, ctx) {
+  const id = Identifier({ mic: true, dock: ctx.dock });
   body.append(h('div', { class: 'id-page' }, id.el));
   return () => id.cleanup();
 }

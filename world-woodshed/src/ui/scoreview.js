@@ -4,7 +4,7 @@
    the first time a score is opened. A MIDI file is read into a draft (src/midiread.js) and written out as
    MusicXML (src/notate.js) first, since alphaTab reads scores, not performances. */
 import * as alphaTab from '@coderline/alphatab';
-import { h, tapButton } from './core.js';
+import { h, tapButton, isMini } from './core.js';
 import { parseMidi, midiToDraft } from '../midiread.js';
 import { toMusicXML } from '../notate.js';
 import { editBeat, toggleTie, beatInfo, pitchName, barsToCheck, LENGTHS, setKey, settings as xmlSettings } from '../scoreedit.js';
@@ -147,7 +147,8 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
   // following you with the mic: each note you play is matched to the written one; at the end of a pass the
   // notes are coloured and the bars with the most to fix are offered as a section to loop
   const fo = { on: false, f: null, exp: [], refs: [], tick: 0, wall: 0, playing: false, off: null, styled: [], laps: 0 };
-  const followBtn = h('button', { class: 'btn small', 'aria-pressed': 'false', title: 'Play along: the mic hears your notes and marks them on the score', onclick: () => setFollow(!fo.on) }, '🎤 Follow me');
+  const followTxt = h('span', { text: 'Follow me' });
+  const followBtn = h('button', { class: 'btn small', 'aria-pressed': 'false', title: 'Play along: the mic hears your notes and marks them on the score', onclick: () => setFollow(!fo.on) }, '🎤 ', followTxt);
   const soundBtn = h('button', { class: 'btn small', 'aria-pressed': 'false', hidden: true, title: 'With headphones you can hear the score while it listens', onclick: () => {
     const on = soundBtn.getAttribute('aria-pressed') !== 'true';
     soundBtn.setAttribute('aria-pressed', String(on)); muteScore(!on);
@@ -255,10 +256,10 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
   }
   async function setFollow(on) {
     if (on) {
-      followBtn.textContent = '🎤 Starting…';
+      followTxt.textContent = 'Starting…';
       const ok = await Mic.start();
       if (closed) { letGo(); return; } // closed while the mic was opening
-      followBtn.textContent = '🎤 Follow me';
+      followTxt.textContent = 'Follow me';
       note.textContent = ok ? '' : (Mic.state === 'denied' ? 'The microphone is blocked, so tap along instead (or allow it for this site).' : 'No microphone here: tap along instead.');
       fo.on = true;
       if (ok) {
@@ -375,16 +376,21 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
     fx.on = on;
     fixBtn.setAttribute('aria-pressed', String(on));
     fixTools.hidden = !on;
+    showTools(false); moreBtn.textContent = on ? '✓' : '⋯'; moreBtn.setAttribute('aria-label', on ? 'Done fixing' : 'Tempo, section and view');
     box.classList.toggle('lib-fixing', on); // the tempo and section controls step aside while you fix notes
     if (on) { if (playBtn.textContent === '⏸') api.pause(); if (fo.on) setFollow(false); describeSel(); } else saveFixes();
   }
 
+  // a small phone: the score first, with the tempo, the section and the rest behind ⋯ (mini.css)
+  const moreBtn = h('button', { class: 'btn small mn-only lib-more', type: 'button', 'aria-label': 'Tempo, section and view', 'aria-expanded': 'false', onclick: () => { if (fx.on) setFix(false); else showTools(!box.classList.contains('lib-tools')); } }, '⋯');
+  function showTools(on) { box.classList.toggle('lib-tools', on); moreBtn.setAttribute('aria-expanded', String(on)); }
   const box = h('div', { class: 'lib-viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Score' },
-    h('div', { class: 'lib-vbar' }, closeBtn, playBtn, stopBtn, followBtn, tapBtn, soundBtn, fixBtn, readBtn, note),
+    h('div', { class: 'lib-vbar' }, closeBtn, playBtn, stopBtn, followBtn, tapBtn, soundBtn, ...(isMini() ? [] : [fixBtn, readBtn]), note, moreBtn),
     h('div', { class: 'lib-vtools' },
       h('span', { class: 'lib-vgroup', role: 'group', 'aria-label': 'Tempo' }, slower, bpmOut, faster, tapButton(v => setBpm(v), { min: BPM_MIN, max: BPM_MAX }), clickBtn),
       h('span', { class: 'lib-vgroup', role: 'group', 'aria-label': 'Section' }, h('span', { class: 'small', text: 'Bars' }), fromIn, h('span', { class: 'small', text: 'to' }), toIn, loopBtn, rampBtn, onlyBtn, cleanBtn),
-      h('span', { class: 'lib-vgroup' }, viewSel, zoomSel, trackWrap)),
+      h('span', { class: 'lib-vgroup' }, viewSel, zoomSel, trackWrap),
+      isMini() ? h('span', { class: 'lib-vgroup' }, fixBtn, readBtn) : null),
     h('div', { class: 'lib-vinfo' }, fixTools, followLine, followBars, recLine, recList, checkNote), pane);
   document.body.append(box);
 

@@ -6,7 +6,7 @@
    over any page (the chord chart reader opens it when a chord is tapped). */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, tool, openTool, Fretboard, hooks } from '../ui/core.js';
+import { h, tool, openTool, Fretboard, hooks, isMini } from '../ui/core.js';
 import { parseSym, pretty, rootSpelling, CHORD_BOOK } from '../chordsym.js';
 import { shapesFor, FAMILIES } from '../chordshapes.js';
 import { spellTone } from '../chordid.js';
@@ -15,6 +15,8 @@ import './chordbook.css';
 import { finderNav } from './whatis.js';
 import { turnsUpStrip } from '../ui/things.js';
 import { stage } from '../ui/layout.js';
+import { pick as pickLine } from '../ui/lines.js';
+import { closeLayers } from '../ui/mini.js';
 
 const tuning = () => E.STRINGS.map(x => x.midi);
 const cache = new Map();
@@ -61,12 +63,12 @@ export function ChordView(host, sym, o = {}) {
   let c = parseSym(sym), fam = o.fam || null, picked = null;
   const head = h('div', { class: 'cbk-head' });
   const famRow = h('div', { class: 'chips cbk-fams', role: 'group', 'aria-label': 'Ways to play it' });
-  const about = h('p', { class: 'small muted cbk-about' });
+  const about = h('p', { class: 'small muted cbk-about mn-aside', 'data-name': 'About these shapes' });
   const grid = h('div', { class: 'cbk-grid' });
   const fb = Fretboard({ label: 'The chord on the neck' });
   const neckNote = h('p', { class: 'small muted' }), songs = h('div');
-  host.append(head, h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Ways to play it' }), famRow, about), grid,
-    h('details', { class: 'cbk-neck', open: !o.compact },
+  host.append(head, h('div', { class: 'stack' }, h('span', { class: 'eyebrow mn-gone', text: 'Ways to play it' }), famRow, about), grid,
+    h('details', { class: 'cbk-neck', open: !o.compact && !isMini() },
       h('summary', { text: 'On the neck' }), neckNote, fb.el), songs);
 
   function draw() {
@@ -82,8 +84,8 @@ export function ChordView(host, sym, o = {}) {
       h('div', { class: 'cbk-sym', text: pretty(c.sym) }),
       h('p', { class: 'cbk-name', text: c.name + (c.bassName ? ', over ' + pretty(c.bassName) + ' in the bass' : '') }),
       h('div', { class: 'wi-tones' }, tones.map(t => h('span', { class: 'wi-tone' + (t.semi === 0 ? ' root' : '') }, h('b', { text: t.name }), h('span', { text: t.deg })))),
-      c.alt ? h('p', { class: 'small muted', text: 'Alt means any of the altered tensions: players pick two or three of ♭9, ♯9, ♯11 and ♭13 over the 3rd and ♭7. The shapes below use the ones that sit best.' }) : null,
-      c.iv.length > 4 ? h('p', { class: 'small muted', text: 'Six-string guitars play four or five of these at once. The 5th goes first, then the root (the bass has it), then the natural 9th under an 11th or 13th.' }) : null,
+      c.alt ? h('p', { class: 'small muted mn-aside', 'data-name': 'What alt means', text: 'Alt means any of the altered tensions: players pick two or three of ♭9, ♯9, ♯11 and ♭13 over the 3rd and ♭7. The shapes below use the ones that sit best.' }) : null,
+      c.iv.length > 4 ? h('p', { class: 'small muted mn-aside', 'data-name': 'Which notes to leave out', text: 'Six-string guitars play four or five of these at once. The 5th goes first, then the root (the bass has it), then the natural 9th under an 11th or 13th.' }) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn', disabled: !first, onclick: () => strumShape(picked || first) }, '▶ Hear it'),
         o.compact ? h('button', { class: 'btn ghost', onclick: () => { if (o.onLeave) o.onLeave(); openTool('chordbook', { params: { sym: c.sym }, returnTab: 'skills' }); } }, 'Open in the chord lookup') : null)].filter(Boolean));
     fams.forEach(f => famRow.append(h('button', { class: 'chip', 'aria-pressed': String(f.id === fam), onclick: () => { fam = f.id; picked = null; if (o.onFam) o.onFam(fam); draw(); } },
@@ -140,16 +142,21 @@ tool('chordbook', {
     const persist = patch => E.setSetting('chordBook', Object.assign({}, E.state.settings.chordBook || {}, patch));
     const input = h('input', { type: 'text', class: 'cbk-input', value: pretty(sym), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Chord symbol', placeholder: 'C7♯9, B♭m7♭5, F/A…' });
     const err = h('p', { class: 'small bad-text', hidden: true });
-    const rootRow = h('div', { class: 'chips cbk-roots', role: 'group', 'aria-label': 'Root' });
+    const rootRow = h('div', { class: 'chips keys cbk-roots', role: 'group', 'aria-label': 'Root' });
     const groupRow = h('div', { class: 'chips cbk-groups', role: 'group', 'aria-label': 'Kind of chord' });
     const qualRow = h('div', { class: 'chips cbk-quals', role: 'group', 'aria-label': 'Chord' });
     let group = Math.max(0, CHORD_BOOK.findIndex(([, l]) => l.some(([q]) => c && q === c.q)));
     const view = h('div', { class: 'card stack' });
     const pick = h('div', { class: 'card stack cbk-pick' },
-      h('form', { class: 'row cbk-form', onsubmit: e => { e.preventDefault(); go(input.value); } },
+      h('form', { class: 'row cbk-form', onsubmit: e => { e.preventDefault(); go(input.value); if (err.hidden) closeLayers(); } },
         input, h('button', { class: 'btn', type: 'submit' }, 'Show')), err,
       h('span', { class: 'eyebrow', text: 'Or pick one' }), rootRow, groupRow, qualRow);
-    body.append(finderNav('name'), stage({ play: pick, side: view, even: true }));
+    const nameLine = h('div', { class: 'mn-only' });
+    if (isMini()) { // the chord and its shapes; the picker behind its name
+      pick.classList.add('mn-aside'); pick.dataset.name = 'Pick a chord';
+      body.append(finderNav('name'), nameLine, pick, view);
+    } else body.append(finderNav('name'), stage({ play: pick, side: view, even: true }));
+    const showName = () => nameLine.replaceChildren(pickLine(pretty(sym), pick, 'Pick a chord'));
     const cv = ChordView(view, sym, { fam: saved.fam, onFam: f => persist({ fam: f }) });
 
     function go(text) {
@@ -157,7 +164,7 @@ tool('chordbook', {
       if (!x) { err.hidden = false; err.textContent = '“' + text + '” isn’t a chord symbol the app can read. Start with a note from A to G, then the chord: m7, maj9, 7♯9, 13♭9, 7alt, m7♭5, 6/9, sus4, or a slash and a bass note.'; return; }
       err.hidden = true; c = x; sym = x.sym; input.value = pretty(sym);
       const gi = CHORD_BOOK.findIndex(([, l]) => l.some(([q]) => q === x.q)); if (gi >= 0) group = gi;
-      persist({ sym }); ctx.showItem({ sym }, true); cv.set(sym); pickers();
+      persist({ sym }); ctx.showItem({ sym }, true); cv.set(sym); pickers(); showName();
     }
     function pickers() {
       rootRow.innerHTML = ''; groupRow.innerHTML = ''; qualRow.innerHTML = '';
@@ -167,8 +174,8 @@ tool('chordbook', {
       }
       CHORD_BOOK.forEach(([name], i) => groupRow.append(h('button', { class: 'chip', 'aria-pressed': String(i === group), onclick: () => { group = i; pickers(); } }, name)));
       CHORD_BOOK[group][1].forEach(([q, name]) => qualRow.append(h('button', { class: 'chip', 'aria-pressed': String(!!c && c.q === q && c.bass === null), title: name,
-        onclick: () => go(rootSpelling(c ? c.root : 0) + q) }, pretty('C' + q).slice(1) || 'maj', pretty('C' + q).slice(1) !== name ? h('span', { class: 'cbk-qn', text: name }) : null)));
+        onclick: () => { closeLayers(); go(rootSpelling(c ? c.root : 0) + q); } }, pretty('C' + q).slice(1) || 'maj', pretty('C' + q).slice(1) !== name ? h('span', { class: 'cbk-qn', text: name }) : null)));
     }
-    pickers();
+    pickers(); showName();
   }
 });

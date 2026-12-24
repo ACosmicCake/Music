@@ -93,7 +93,8 @@ tool('arpwarm', {
     const now = h('div', { class: 'big-number mono warm-note', text: '—' });
     const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
     const title = h('h2', { class: 'arp-title' });
-    const info = h('p', { class: 'small muted' });
+    const next = h('span', { class: 'mn-only mn-next small muted' }), brief = h('p', { class: 'mn-only mn-brief small muted' }); // the mini layout, as in the Scale warm-up
+    const info = h('p', { class: 'small muted mn-aside', 'data-name': 'About this arpeggio' });
     const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2) });
     const playBtn = h('button', { class: 'btn primary' }, '▶ Start');
     const roundLbl = h('span', { class: 'small muted mono' });
@@ -101,9 +102,9 @@ tool('arpwarm', {
     const chordName = () => spell(st.root, flats()) + ' ' + arpOf(st.chord).name.toLowerCase();
     card.append(
       title,
-      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now), roundLbl),
-      fb.el, info,
-      h('div', { class: 'row' },
+      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now), next, roundLbl),
+      fb.el, brief, info,
+      h('div', { class: 'row clean-row' },
         h('button', { class: 'btn brass', onclick: () => { saveBest(); setBpm(bpm + 4); sig.clean++; report(); toast('Clean. Up to ' + bpm + ' bpm'); } }, 'Clean ✓ +4'),
         h('button', { class: 'btn', onclick: () => { setBpm(bpm - 6); sig.notClean++; report(); toast('Back to ' + bpm + ' bpm. Rebuild it clean.'); } }, 'Not clean'),
         h('button', { class: 'btn ghost small', onclick: () => { A.ensure(); A.fresh(); const c = arpOf(st.chord); A.strum(guitarMidis(st.root, c.iv), A.now() + 0.03, 0.6, 0.025, 1.8); } }, 'Hear the chord')));
@@ -135,6 +136,8 @@ tool('arpwarm', {
       make();
       const c = arpOf(st.chord);
       title.textContent = chordName();
+      card.dataset.bar = chordName() + ', frets ' + st.start + '–' + (st.start + 4);
+      brief.textContent = ARP_PATTERNS[st.pattern] + ', one note per ' + SUBS[st.sub];
       fb.mark(marks(notes));
       const ps = arpPositions(st.root, strings()), pi = ps.indexOf(st.start);
       const tones = c.iv.map(x => spell(st.root + x, flats()) + ' (' + toneLabel(x, c.id) + ')').join(', ');
@@ -165,8 +168,8 @@ tool('arpwarm', {
           if (i === n - 1 && loop === lp) nextRound(t + sd);
         },
         onVisual: i => {
-          if (i < len) { fb.mark(marks(rn, rs[i])); now.textContent = spell(rs[i].p, flats()); }
-          if (i === 0) { title.textContent = name; bpmLbl.textContent = Math.round(60 / sd / st.sub); roundLbl.textContent = 'Round ' + (round + 1) + (label ? ' · ' + label : ''); }
+          if (i < len) { fb.mark(marks(rn, rs[i])); now.textContent = spell(rs[i].p, flats()); next.textContent = 'next ' + spell(rs[(i + 1) % len].p, flats()); }
+          if (i === 0) { title.textContent = name; card.dataset.bar = name + (label ? ', ' + label : ', frets ' + st.start + '–' + (st.start + 4)); bpmLbl.textContent = Math.round(60 / sd / st.sub); roundLbl.textContent = 'Round ' + (round + 1) + (label ? ' · ' + label : ''); }
         }
       });
       loop = lp; loops.push(lp); if (loops.length > 3) loops.shift();
@@ -253,7 +256,7 @@ tool('arpchanges', {
     const now = h('div', { class: 'big-number mono warm-note', text: '—' });
     const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
     const strip = h('div', { class: 'chips arp-strip' });
-    const info = h('p', { class: 'small muted' });
+    const info = h('p', { class: 'small muted mn-aside', 'data-name': 'About these changes' });
     const err = h('p', { class: 'small bad', hidden: true });
     const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2) });
     const playBtn = h('button', { class: 'btn primary' }, '▶ Start');

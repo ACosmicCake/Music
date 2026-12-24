@@ -123,7 +123,7 @@ export function sciencePage() {
   teardown(); ui.runner = { id: 'science', opts: {} }; remember('#science', sciencePage); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   view.append(h('div', { class: 'hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => back(() => go(ui.tab || 'today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'The science' })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => back(() => go(ui.tab || 'today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'The science' })),
     h('h1', { text: 'How the app decides what you practise' }),
     h('p', { class: 'lede', text: 'The smart plan follows what research on learning and memory has found, and says where the evidence is thin. These are the principles, what they mean for you, and the studies behind them.' })));
   whenLoaded(loadScience, ui, view, toast, () => (D.SCIENCE || []).forEach((x, i) => view.append(h('section', { class: 'card science' },

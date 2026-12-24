@@ -4,7 +4,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, pickFor, Fretboard, hooks, covered } from '../ui/core.js';
+import { h, tool, pickFor, Fretboard, hooks, covered, isMini } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
 import { spell, keyPrefersFlats } from '../theory.js';
 import { DICT_ITEMS, DICT_SOURCES, dictationItems, genMelody, genRhythm, tonicFor, padFor, degOf } from '../content/dictation.js';
@@ -134,15 +134,17 @@ tool('dictation', {
     const out = h('div', { class: 'feedback', hidden: true, 'aria-live': 'polite' });
     card.append(
       h('div', { class: 'stack' }, eyebrow, prompt, sub),
-      h('div', { class: 'row' }, playBtn, melBtn, slowBtn, tonicBtn),
+      h('div', { class: 'row dict-hear' }, isMini() ? null : playBtn, melBtn, slowBtn, tonicBtn),
       hintBox,
       slots,
-      h('div', { class: 'dict-opts' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Answer with' }), inputSeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Labels' }), labelSeg)),
+      h('div', { class: 'dict-opts mn-aside', 'data-name': 'How you answer' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Answer with' }), inputSeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Labels' }), labelSeg)),
       pad, legend, fretBox, mic.el,
-      h('div', { class: 'row' }, undoBtn, hintBtn, giveBtn),
+      h('div', { class: 'row dict-acts' }, isMini() ? null : undoBtn, hintBtn, giveBtn),
       out,
-      h('div', { class: 'dict-opts' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Set the key with' }), keySeg))
+      h('div', { class: 'dict-opts mn-aside', 'data-name': 'How the key is set' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Set the key with' }), keySeg))
     );
+
+    if (isMini()) { playBtn.textContent = '▶ Again'; ctx.dock({ play: playBtn, extra: [undoBtn], mic }); }
 
     /* ----- sound ----- */
     const muteMic = until => Mic.muteUntil(until + 0.3 + Mic.latencyMs() / 1000);

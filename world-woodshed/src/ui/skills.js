@@ -6,7 +6,7 @@ import './skills.css';
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
-import { view, h, ui, go, TOOLS, PAGES, ROUTES, openTool, teardown, renderTabs, remember, upTab, focusView, regionName, hooks } from './core.js';
+import { view, h, ui, go, TOOLS, PAGES, ROUTES, openTool, teardown, renderTabs, remember, upTab, isMini, focusView, regionName, hooks } from './core.js';
 import { favList, withStar, repaintStars } from './favs.js';
 import { bestLine } from './games.js';
 import { openThing } from './things.js';
@@ -19,6 +19,7 @@ import { cols } from './layout.js';
 import { movedNote } from './moved.js';
 import { shortOf } from '../shortdesc.js';
 import { Fold } from './folds.js';
+import { line, lines, pageMenu } from './lines.js';
 
 /* [id, name, tools, games, the skills whose answers it counts, the planner's kinds it reviews, lessons by the tools they practise in] */
 export const SKILL_PAGES = [
@@ -62,7 +63,7 @@ function favSection() {
   const box = h('section', { class: 'stack fav-page' });
   const draw = () => {
     const tiles = favList().filter(f => !away() || (f.kind === 'tool' ? NO_GUITAR.has(f.id) : f.kind === 'gym')).map(f => favTile(f, draw)).filter(Boolean);
-    const rest = tiles.length > FIRST_FAVS + 1 ? tiles.splice(FIRST_FAVS) : [];
+    const rest = tiles.length > FIRST_FAVS + 1 && !isMini() ? tiles.splice(FIRST_FAVS) : [];
     box.classList.toggle('col-early', !!tiles.length);
     box.replaceChildren(h('h2', { class: 'eyebrow', text: '★ Favourites' }), tiles.length ? h('div', { class: 'tools' }, tiles) : '',
       rest.length ? Fold('favs', rest.length + ' more', '', () => h('div', { class: 'tools' }, rest)) : '',
@@ -102,7 +103,17 @@ function lineFor(p) {
 /* ---------- the tab ---------- */
 const awaySwitch = redraw => h('label', { class: 'check skills-away' }, h('input', { type: 'checkbox', checked: away() ? true : null, onchange: e => { E.setSetting('skillsAway', e.target.checked); redraw(); } }), 'Only what works without a guitar');
 const fits = id => TOOLS[id] && (!away() || NO_GUITAR.has(id));
+/* the mini layout (src/ui/mini.js): one line each, the favourites on a page of their own */
+function miniSkills() {
+  const n = favList().length, word = p => { const due = dueFor(p).reduce((a, x) => a + x.n, 0); return due ? due + ' due' : (/^Level \d+/.exec(lineFor(p)) || [''])[0].toLowerCase(); };
+  view.append(h('h1', { text: 'Skills' }), movedNote('skills'), away() ? h('p', { class: 'small muted mn-note', text: 'Only what works without a guitar' }) : '', lines(
+    line('★ Favourites', n ? String(n) : '', () => skillPage('favs')),
+    SKILL_PAGES.filter(p => !away() || p[0] === 'theory' || p[2].concat(p[3]).some(fits)).map(p => line(p[1], word(p), () => skillPage(p[0]))),
+    line('Games', '', () => skillPage('games'))));
+}
+pageMenu.skills = () => [[away() ? 'Show everything' : 'Only what works without a guitar', () => { E.setSetting('skillsAway', !away()); go('skills'); }]];
 PAGES.skills = function () {
+  if (isMini()) { miniSkills(); return; }
   const redraw = () => go('skills');
   view.append(h('div', { class: 'spread skills-head' }, h('h1', { text: 'Skills' }), h('button', { class: 'btn', onclick: () => hooks.openProgress() }, 'Progress')), movedNote('skills'), awaySwitch(redraw));
   const rows = SKILL_PAGES.filter(p => !away() || p[0] === 'theory' || p[2].concat(p[3]).some(fits)).map(p => skillRow(p[1], lineFor(p), () => skillPage(p[0])));
@@ -116,9 +127,9 @@ PAGES.skills = function () {
 const skillRow = (name, line, open) => h('button', { class: 'prac-row', type: 'button', onclick: open }, h('b', { text: name }), h('span', { class: 'small muted', text: line }));
 
 /* ---------- a skill ---------- */
-const TITLES = { games: 'Games', techniques: 'Technique guides' };
+const TITLES = { games: 'Games', favs: 'Favourites', techniques: 'Technique guides' };
 export function skillPage(id) {
-  if (id === 'favs') { go('skills'); return; }
+  if (id === 'favs' && !isMini()) { go('skills'); return; }
   const p = pageOf(id); if (!p && !TITLES[id]) { go('skills'); return; }
   teardown(); ui.runner = { id: 'skill', opts: {} }; ui.tab = 'skills'; remember('#skills/' + id, () => skillPage(id)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
@@ -126,6 +137,7 @@ export function skillPage(id) {
   view.append(h('div', { class: 'pagehead' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: up[1] }, up[0])), h('h1', { text: p ? p[1] : TITLES[id] })));
   if (id === 'techniques') { techniqueIndex(); focusView(); return; }
   if (id === 'theory') { theoryIndex(); focusView(); return; }
+  if (id === 'favs') { view.append(favSection()); focusView(); return; }
   const star = () => repaintStars(view), tiles = ids => h('div', { class: 'tools' }, ids.map(x => toolTile(x, { returnTab: 'skills', star })));
   if (id === 'games') { view.append(clubCard({ where: 'games' }), tiles(GAMES.filter(fits))); focusView(); return; }
   const sec = (name, ...kids) => h('section', { class: 'stack tool-group' }, h('h2', { class: 'eyebrow', text: name }), ...kids);

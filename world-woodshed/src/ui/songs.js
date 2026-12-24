@@ -8,7 +8,7 @@ import Cur from '../curriculum.js';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL } from '../library.js';
 import { listOf, matches, pairKey, weakest, alike } from '../songs.js';
-import { h, s, go, toast, openTool, TOOLS, hooks } from './core.js';
+import { h, s, go, toast, openTool, TOOLS, hooks, isMini } from './core.js';
 import { thing, extra, turnsUp } from '../things.js';
 import { openThing } from './things.js';
 import { prettySym } from '../theory.js';
@@ -112,7 +112,7 @@ export function partsCard(song, redraw) {
       if (!slot.isConnected) return;
       const a = scoreAction(e, have);
       slot.disabled = false; slot.textContent = a ? a[0] : 'Files';
-      slot.onclick = a ? a[1] : () => { const f = document.getElementById('song-files'); if (f) f.scrollIntoView({ block: 'start' }); };
+      slot.onclick = a ? a[1] : () => { const f = document.getElementById('song-files'); if (f && isMini()) hooks.openCard(f, 'Pages and files'); else if (f) f.scrollIntoView({ block: 'start' }); };
     });
   } else card.append(row('Score', '', adder('a score', () => addScore(song))));
   const t = song.tune;

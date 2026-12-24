@@ -8,7 +8,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, Fretboard, openTool, ui } from './core.js';
+import { h, Fretboard, openTool, ui, isMini } from './core.js';
 import { MicToggle } from './mic.js';
 import { Steady } from './steady.js';
 import { keepAwake } from '../native.js';
@@ -37,6 +37,7 @@ const useLoad = import('../content/usage.js').then(m => { USE = m; });
 
 /* opts: { mic: offer the mic too, tab(): 'chord' | 'scale', setTab(t), onChange() } */
 export function Identifier(opts = {}) {
+  const docked = !!(opts.dock && isMini()); // Play, Undo, Clear and the mic in the dock of the small phone's layout
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } })();
   let tabLocal = saved.tab === 'scale' ? 'scale' : 'chord';
   const tab = () => (opts.tab ? opts.tab() : tabLocal);
@@ -90,14 +91,14 @@ export function Identifier(opts = {}) {
     const pcs = pcsOf(st.notes);
     // above the neck: the notes so far, and what to do with them
     head.innerHTML = '';
-    if (mic) head.append(h('div', { class: 'row id-mic' }, mic.el,
+    if (mic && (!docked || mic.on)) head.append(h('div', { class: 'row id-mic' }, docked ? null : mic.el,
       mic.on ? h('div', { class: 'ni-seg' }, [['notes', 'Notes one by one'], ['chord', 'A strummed chord']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(st.ear === k), onclick: () => { st.ear = k; startEar(); draw(); } }, t))) : null));
     // the same shape with or without notes (the buttons wait, greyed), so the neck under it doesn't move
     const none = pcs.length ? null : '';
     head.append(h('div', { class: 'id-notes' },
       h('div', { class: 'id-pcs' }, pcs.length ? pcs.map(p => h('span', { class: 'id-pc', text: microName(p, q => D.NOTE_NAMES[q]) }))
         : h('span', { class: 'id-pc id-none', text: 'No notes yet' })),
-      h('div', { class: 'row id-acts' },
+      docked ? null : h('div', { class: 'row id-acts' },
         h('button', { class: 'btn small', disabled: none, onclick: () => playNotes(st.notes.map(n => n.midi), false) }, '▶ Play'),
         h('button', { class: 'btn small ghost', disabled: none, onclick: () => playNotes(st.notes.filter(n => Number.isInteger(n.midi)).map(n => n.midi), true) }, 'Strum'),
         h('button', { class: 'btn small ghost', disabled: none, onclick: () => { st.notes.pop(); st.more = {}; draw(); } }, 'Undo'),
@@ -109,7 +110,7 @@ export function Identifier(opts = {}) {
     const t = tab();
     list.innerHTML = '';
     if (!pcs.length) {
-      list.append(h('p', { class: 'muted id-hint', text: 'Tap notes on the neck, one at a time. The chords and scales they could be show here and narrow as you add more. Tap a note again to take it away.' }));
+      list.append(h('p', { class: 'muted id-hint', text: isMini() ? 'Tap notes on the neck: what they could be shows here.' : 'Tap notes on the neck, one at a time. The chords and scales they could be show here and narrow as you add more. Tap a note again to take it away.' }));
       fb.mark([]); opts.onChange && opts.onChange(); return;
     }
     list.append(h('div', { class: 'ni-seg id-tabs', role: 'tablist' },
@@ -213,6 +214,11 @@ export function Identifier(opts = {}) {
     fb.mark(out);
   }
 
+  if (docked) {
+    const act = (text, onclick, cls) => h('button', { class: 'btn' + (cls || ''), onclick }, text);
+    opts.dock({ play: act('▶ Play', () => playNotes(st.notes.map(n => n.midi), false), ' primary'), mic,
+      extra: [act('Undo', () => { st.notes.pop(); st.more = {}; draw(); }), act('Clear', clear)] });
+  }
   draw();
   return {
     el,

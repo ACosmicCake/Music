@@ -32,7 +32,33 @@ export function stage({ play, read, side, even, label = 'How to play it' }) {
     const wide = () => { if (!box.isConnected) TWO.removeEventListener('change', wide); else more.open = TWO.matches; };
     TWO.addEventListener('change', wide);
   }
+  const tabs = more && list(play).map(x => (x.querySelector ? x.querySelector('.panes') : null)).find(Boolean);
+  if (tabs) tabs.about(more, label);
   const right = [more, ...list(side)].filter(Boolean);
   const box = h('div', { class: 'stage' + (even ? ' even' : '') }, h('div', { class: 'st-play' }, list(play)), right.length ? h('div', { class: 'st-side' }, right) : null);
+  return box;
+}
+
+/* What you play from in parts, for the mini layout (mini.js): there one part shows at a time, with a strip of their names
+   under it, so nothing is below the fold. Everywhere else they stand one under the other as they always did.
+   list: [[name, element]]; a part that is empty or hidden has no name in the strip. The one picked is kept by key while the app runs. */
+const picked = {};
+export function panes(list, key) {
+  const parts = list.filter(p => p && p[1]).map(([name, el]) => [name, h('div', { class: 'pn stack' }, el)]);
+  const strip = h('div', { class: 'pn-strip', role: 'group', 'aria-label': 'What to show' });
+  const box = h('div', { class: 'panes stack' }, parts.map(p => p[1]), strip);
+  let more = null;
+  const full = p => p[1].innerHTML && [...p[1].children].some(x => !x.hidden && (x.children.length || x.textContent || x.tagName === 'svg'));
+  const draw = () => {
+    const xs = parts.filter(full), on = xs.find(p => p[0] === picked[key]) || xs[0];
+    parts.forEach(p => p[1].classList.toggle('on', p === on));
+    const names = xs.length > 1 ? xs.map(p => h('button', { type: 'button', 'aria-pressed': String(p === on), onclick: () => { picked[key] = p[0]; draw(); } }, p[0])) : [];
+    if (more) names.push(h('button', { type: 'button', onclick: () => hooks.openCard(more[0], more[1]) }, 'About'));
+    strip.replaceChildren(...names);
+  };
+  box.redraw = draw;
+  box.show = name => { picked[key] = name; draw(); };
+  box.about = (el, label) => { more = [el, label]; draw(); };
+  draw();
   return box;
 }

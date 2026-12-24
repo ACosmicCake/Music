@@ -12,7 +12,7 @@ import { addBtn, toolThing, turnsUpStrip } from './things.js';
 
 export const PAGES = {};
 // filled in by other modules (session.js) to avoid import cycles
-export const hooks = { dock: null, clearDock: null, closeStand: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onScreen: [] };
+export const hooks = { dock: null, clearDock: null, closeStand: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onMini: null, onScreen: [] };
 
 export const view = document.getElementById('view');
 const tabsEl = document.getElementById('tabs');
@@ -228,12 +228,21 @@ window.addEventListener('popstate', e => {
 
 /* Compact layout for small phones (e.g. 3-inch screens): automatic below 380 x 640 CSS px, or chosen in
    Settings → Display. Text size is separate. Both are per device. */
+/* The mini layout (src/ui/mini.js) is the compact one on a 3-inch screen such as the Jelly Star's (240 px wide, or
+   turned on its side): one slim bar, what you play from, and the rest behind •••. Choosing Compact in Settings asks for it
+   on any phone. The keyboard opening must not turn a bigger phone into one, so a short screen counts only while it is narrow too. */
+export const isMini = () => document.documentElement.classList.contains('mini');
 export function isCompact() { return document.documentElement.classList.contains('compact'); }
 export function applyDisplay() {
   const st = E.state.settings || {}, mode = st.display || 'auto';
   const small = window.innerWidth <= 380 || window.innerHeight <= 640;
   document.documentElement.classList.toggle('compact', mode === 'compact' || (mode === 'auto' && small));
   document.documentElement.dataset.text = st.textSize || 'm';
+  const w = window.innerWidth, tall = window.innerHeight, was = isMini();
+  const on = mode === 'compact' ? Math.min(w, tall) <= 480 : mode === 'auto' && (w <= 340 || (tall <= 340 && w <= 600));
+  document.documentElement.classList.toggle('mini', on);
+  document.documentElement.classList.toggle('mini-side', on && w > tall && w >= 380); // on its side, not a keyboard over half the screen
+  if (on !== was && hooks.onMini) { hooks.onMini(on); if (!ui.runner && view.children.length) go(ui.tab); }
 }
 export function renderTabs() {
   document.body.classList.toggle('in-tool', !!ui.runner);
@@ -543,8 +552,9 @@ export function pickFor(skill, ctx, regionFilter) {
 
 /* ---------- Generic quiz component ---------- */
 export function Quiz(container, ctx, gen, opts = {}) {
-  const card = h('div', { class: 'card' });
+  const card = h('div', { class: 'card quiz' });
   container.append(card);
+  let asked = 0, right = 0; // in this sitting, shown beside the question in the mini layout
   let q = null, t0 = 0, answered = false, autoTimer = null, alive = true, nextBtn = null;
   // every sound the quiz plays starts over: whatever the last button played stops first
   const hear = fn => () => { A.ensure(); A.fresh(); return fn(); };
@@ -559,14 +569,14 @@ export function Quiz(container, ctx, gen, opts = {}) {
       const keep = q.choices.filter(c => pair.some(x => x === c.id || String(x).split(':')[0] === c.id));
       if (keep.length >= 2) q.choices = keep;
     }
-    card.innerHTML = '';
+    card.innerHTML = ''; card.classList.remove('answered');
     if (pair) card.append(h('div', { class: 'callout contrast-banner' }, h('b', { text: 'Contrast drill' }), h('span', { class: 'small', text: ' Just these two, in random order. Listen for what makes them different; when you get most right, go back to the full mix.' })));
-    const top = h('div', { class: 'stack' });
+    const top = h('div', { class: 'stack qz-top' });
     if (q.eyebrow) top.append(h('span', { class: 'eyebrow', text: q.eyebrow }));
-    top.append(h('div', { class: 'prompt', text: q.prompt }));
+    top.append(h('div', { class: 'prompt', text: q.prompt }), h('span', { class: 'qz-score small muted', text: asked ? right + ' of ' + asked + ' right' : '' }));
     if (q.sub) top.append(h('p', { class: 'muted small', text: q.sub }));
     card.append(top);
-    const ctrl = h('div', { class: 'row' });
+    const ctrl = h('div', { class: 'row qz-ctrl' });
     // Play again and Next are in the dock, under the thumb on every question
     nextBtn = h('button', { class: 'btn brass', disabled: true, onclick: next }, 'Next →');
     ctx.dock({ play: q.play ? h('button', { class: 'btn primary', onclick: hear(q.play) }, '▶ ' + (q.replayLabel || 'Play again')) : null, extra: [nextBtn] });
@@ -577,7 +587,7 @@ export function Quiz(container, ctx, gen, opts = {}) {
       else if (q.hint.mode === 'button') ctrl.append(h('button', { class: 'btn small ghost', onclick: () => { hintBox.hidden = false; hintBox.textContent = q.hint.text; } }, 'Hint'));
     }
     card.append(ctrl, hintBox);
-    const grid = h('div', { class: 'choices' + (q.wide ? ' wide' : '') });
+    const grid = h('div', { class: 'choices' + (q.wide ? ' wide' : '') + (q.choices.length > 8 ? ' many' : '') });
     q.choices.forEach(c => {
       const b = h('button', { class: 'choice' + (q.wide ? ' wide' : ''), 'data-id': c.id, onclick: () => answer(c.id, b) }, h('b', { text: c.label }), c.sub ? h('span', { text: c.sub }) : null);
       grid.append(b);
@@ -589,8 +599,8 @@ export function Quiz(container, ctx, gen, opts = {}) {
     // keyboard users keep their place: the next question starts on its first answer
     if (keepFocus) { const first = grid.querySelector('.choice'); if (first) first.focus({ preventScroll: true }); }
     A.ensure();
-    const asked = q;
-    setTimeout(() => { if (alive && q === asked && q.play && !q.noAutoplay) hear(q.play)(); t0 = performance.now(); }, 120);
+    const mine = q;
+    setTimeout(() => { if (alive && q === mine && q.play && !q.noAutoplay) hear(q.play)(); t0 = performance.now(); }, 120);
     t0 = performance.now();
   }
   function answer(id) {
@@ -599,6 +609,8 @@ export function Quiz(container, ctx, gen, opts = {}) {
     const wasInCard = card.contains(document.activeElement);
     const rt = performance.now() - t0;
     const correct = id === q.answer;
+    asked++; if (correct) right++;
+    card.classList.add('answered');
     card.querySelectorAll('.choice').forEach(b => {
       b.disabled = true;
       if (b.dataset.id === q.answer) b.classList.add('correct');

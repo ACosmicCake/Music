@@ -5,7 +5,7 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, toast, Fretboard, openTool } from '../ui/core.js';
+import { h, tool, toast, Fretboard, openTool, isMini } from '../ui/core.js';
 import { noteLabel, letGo } from '../ui/mic.js';
 import { renderStaff, parseTime, keyName, KEYS } from '../notation.js';
 import { cleanDraft, quantize, takeNotes, keyOf, guessKey, placeFrets, toMusicXML, toMidi, fileBase, TIMES } from '../notate.js';
@@ -359,22 +359,23 @@ tool('notate', {
     /* ----- layout ----- */
     body.append(...(tuneBox ? [tuneBox] : []),
       h('div', { class: 'card stack nt-setup' },
-        title,
-        h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tempo' }), bpmRow),
-        h('div', { class: 'nt-opts' },
+        h('div', { class: 'stack mn-aside', 'data-name': 'Title' }, title),
+        h('div', { class: 'stack mn-tempo' }, h('span', { class: 'eyebrow', text: 'Tempo' }), bpmRow),
+        h('div', { class: 'nt-opts mn-aside', 'data-name': 'Time, notes and click' },
           h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Time' }), timeSeg.el),
           h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Smallest note' }), gridSeg.el),
           h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Click' }), clickSeg.el)),
-        keySel,
-        h('div', { class: 'row' }, recBtn, meter, heard),
+        h('div', { class: 'mn-aside', 'data-name': 'Key' }, keySel),
+        h('div', { class: 'row' }, isMini() ? null : recBtn, meter, heard),
         status,
-        h('p', { class: 'small muted', text: 'It writes single notes, not chords. If the click plays all the way, wear headphones so the mic hears only your guitar.' }),
+        h('p', { class: 'small muted mn-aside', 'data-name': 'How it listens', text: 'It writes single notes, not chords. If the click plays all the way, wear headphones so the mic hears only your guitar.' }),
         stepBox),
       h('div', { class: 'card stack nt-score' },
-        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Your score' }), h('div', { class: 'row' }, playBtn, undoBtn, clearBtn)),
+        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Your score' }), h('div', { class: 'row' }, isMini() ? null : playBtn, isMini() ? null : undoBtn, clearBtn)),
         empty, staffBox, edit,
         h('label', { class: 'row small', for: 'nt-hold' }, hold, 'Hold each note until the next one (short gaps aren’t rests)')),
       exportBox);
+    if (isMini()) { clearBtn.classList.add('mn-act'); ctx.dock({ play: recBtn, extra: [playBtn, undoBtn] }); }
     draw();
     paintLib();
     if (ctx.params.load) loadFromLib(String(ctx.params.load));

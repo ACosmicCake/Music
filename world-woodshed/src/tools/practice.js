@@ -1,7 +1,9 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, s, toast, tool, openTool, Fretboard, positionsOfPc, hooks } from '../ui/core.js';
+import { pick } from '../ui/lines.js';
+import { closeLayers } from '../ui/mini.js';
+import { h, s, toast, tool, openTool, Fretboard, positionsOfPc, hooks, isMini } from '../ui/core.js';
 import { degreeLabel, diatonicChords, spell, keyPrefersFlats, prettySym, flatName, QUAL } from '../theory.js';
 import { PATTERNS, DRILLS, warmScales } from '../routines.js';
 import { guitarMidis, progressionMidis } from '../voicings.js';
@@ -44,7 +46,7 @@ export function selectEl(id, label, options, value, onchange) {
   return h('label', { class: 'stack field', for: id }, h('span', { class: 'eyebrow', text: label }), sel);
 }
 export function keyChips(value, onpick) {
-  const wrap = h('div', { class: 'chips' });
+  const wrap = h('div', { class: 'chips keys' });
   D.NOTE_NAMES.forEach((n, i) => wrap.append(h('button', { class: 'chip', 'aria-pressed': i === value ? 'true' : 'false', onclick: () => onpick(i) }, n)));
   return wrap;
 }
@@ -172,9 +174,11 @@ function warmUp(body, ctx) {
     const card = h('div', { class: 'card' }), ctl = h('div', { class: 'card' });
     body.append(stage({ play: card, side: ctl }));
     const now = h('div', { class: 'big-number mono warm-note', text: '—' });
+    // the mini layout (ui/mini.js) keeps the note, the one after it and the pattern beside the neck; the rest is behind •••
+    const next = h('span', { class: 'mn-only mn-next small muted' }), brief = h('p', { class: 'mn-only mn-brief small muted' });
     const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
-    const info = h('p', { class: 'small muted' });
-    const timeLbl = h('p', { class: 'small muted scaletime-line' });
+    const info = h('p', { class: 'small muted mn-aside', 'data-name': 'About this scale' });
+    const timeLbl = h('p', { class: 'small muted scaletime-line mn-aside', 'data-name': 'Time on this scale' });
     const keyName = () => spell(st.tonic, keyPrefersFlats(st.tonic, scaleOf(st.scale).steps[2] === 3));
     const paintTime = () => { timeLbl.textContent = scaleTimeText('p', st.scale, st.tonic, keyName()); };
     // played time on this scale and key, while the click runs
@@ -184,9 +188,9 @@ function warmUp(body, ctx) {
     const roundLbl = h('span', { class: 'small muted mono' });
     const rampLbl = h('p', { class: 'small mono warm-ramp', hidden: true });
     card.append(
-      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now), roundLbl),
-      rampLbl, fb.el, info, timeLbl,
-      h('div', { class: 'row' },
+      h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Now' }), now), next, roundLbl),
+      rampLbl, fb.el, brief, info, timeLbl,
+      h('div', { class: 'row clean-row' },
         h('button', { class: 'btn brass', onclick: () => { saveBest(); setBpm(bpm + 4); sig.clean++; report(); toast('Clean. Up to ' + bpm + ' bpm'); } }, 'Clean ✓ +4'),
         h('button', { class: 'btn', onclick: () => { setBpm(bpm - 6); sig.notClean++; report(); toast('Back to ' + bpm + ' bpm. Rebuild it clean.'); } }, 'Not clean')));
 
@@ -243,6 +247,8 @@ function warmUp(body, ctx) {
       info.textContent = spell(st.tonic, flats) + ' ' + sc.name + ', frets ' + st.start + '–' + (st.start + 4) + (pi >= 0 ? ' (position ' + (pi + 1) + ' of ' + ps.length + ')' : '') + ' · ' + PATTERNS[st.pattern].toLowerCase() + ' · ' + seq.length + ' notes per round, root to root. ' +
         'Gold = root. Play one note per ' + ['', 'beat', 'half beat', 'triplet', 'sixteenth'][st.sub] + '.' + (st.autoPos ? ' The position moves every ' + st.posEvery + ' round' + (st.posEvery > 1 ? 's' : '') + '.' : '') +
         (st.ramp ? ' The tempo goes up ' + st.rampStep + ' bpm every ' + (st.rampMin === 1 ? 'minute' : st.rampMin + ' minutes') + ', on a beat; Stop goes back to where you started.' : '');
+      card.dataset.bar = spell(st.tonic, flats) + ' ' + sc.name.toLowerCase() + ', frets ' + st.start + '–' + (st.start + 4);
+      brief.textContent = PATTERNS[st.pattern] + ', ' + ['', 'quarters', 'eighths', 'triplets', 'sixteenths'][st.sub];
       const best = (E.state.settings.warmBest || {})[bpmKey()];
       roundLbl.textContent = best ? 'Best clean: ' + best + ' bpm' : '';
       paintTime();
@@ -251,7 +257,8 @@ function warmUp(body, ctx) {
     function highlight(i, rs = seq, rn = notes) {
       const n = rs[i]; if (!n) return;
       fb.mark(rn.map(x => ({ s: x.s, f: x.f, kind: x === n ? 'good' : x.deg === 0 ? 'root' : 'tone', label: degreeLabel(x.deg) })));
-      now.textContent = spell(n.p, keyPrefersFlats(st.tonic, scaleOf(st.scale).steps[2] === 3));
+      const flats = keyPrefersFlats(st.tonic, scaleOf(st.scale).steps[2] === 3), after = rs[(i + 1) % rs.length];
+      now.textContent = spell(n.p, flats); next.textContent = 'next ' + spell(after.p, flats);
     }
     let countTimers = [], loops = [], posDir = 1;
     // The timed speed-up: rampAt is the audio time of the next step up, taken on the first beat at or after
@@ -393,18 +400,21 @@ tool('explorer', {
       const EXT = { 13: '♭9', 14: '9', 15: '♯9', 17: '11', 18: '♯11', 20: '♭13', 21: '13' };
       const formula = iv.map(x => x >= 12 ? EXT[x] || degreeLabel(x) : degreeLabel(x)).join(' ');
       const steps = st.mode === 'scale' ? iv.map((x, i) => (i + 1 < iv.length ? iv[i + 1] : 12) - x).map(d => d === 1 ? 'H' : d === 2 ? 'W' : d === 3 ? 'W+H' : d === 0.5 ? '¼' : String(d)).join(' ') : '';
-      card.append(h('div', { class: 'spread' }, seg, labSeg), h('div', { class: 'formgrid' }, picker),
-        h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Root' }), keyChips(st.root, i => { st.root = i; st.focus = null; draw(); })),
-        h('h2', { text: title }),
+      const set = h('div', { class: 'stack mn-aside', 'data-name': 'Pick a scale or chord' }, h('div', { class: 'spread' }, seg, labSeg), h('div', { class: 'formgrid' }, picker),
+        h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Root' }), keyChips(st.root, i => { st.root = i; st.focus = null; draw(); })));
+      const playBtn = h('button', { class: 'btn primary', onclick: () => playIt(iv) }, '▶ Play');
+      card.append(set, pick(title, set, 'Pick a scale or chord'),
+        h('h2', { class: 'mn-gone', text: title }),
         h('div', { class: 'kv' }, h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: names.join('  ') }),
           h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: formula }),
-          steps ? h('span', { class: 'muted', text: 'Steps' }) : null, steps ? h('span', { class: 'mono', text: steps }) : null),
-        st.mode === 'scale' ? h('p', { class: 'small muted', text: scaleOf(st.scale).aka + '. ' + scaleOf(st.scale).note }) : '',
-        h('div', { class: 'row' },
-          h('button', { class: 'btn primary', onclick: () => playIt(iv) }, '▶ Play'),
-          st.mode === 'scale' && scaleOf(st.scale).steps.every(Number.isInteger) ? h('button', { class: 'btn', onclick: () => ctxOpen('scalewarm', { scale: st.scale, tonic: st.root }) }, 'Warm up with it') : null,
-          st.mode === 'scale' && D.SCALES.some(x => x.id === st.scale) ? h('button', { class: 'btn ghost', onclick: () => ctxOpen('drone', { scale: st.scale, tonic: st.root }) }, 'Improvise over a drone') : null),
+          steps ? h('span', { class: 'muted mn-gone', text: 'Steps' }) : null, steps ? h('span', { class: 'mono mn-gone', text: steps }) : null),
+        st.mode === 'scale' ? h('p', { class: 'small muted mn-aside', 'data-name': 'About this scale', text: scaleOf(st.scale).aka + '. ' + scaleOf(st.scale).note }) : '',
+        h('div', { class: 'row mn-gone' },
+          isMini() ? null : playBtn,
+          st.mode === 'scale' && scaleOf(st.scale).steps.every(Number.isInteger) ? h('button', { class: 'btn mn-act', onclick: () => ctxOpen('scalewarm', { scale: st.scale, tonic: st.root }) }, 'Warm up with it') : null,
+          st.mode === 'scale' && D.SCALES.some(x => x.id === st.scale) ? h('button', { class: 'btn ghost mn-act', onclick: () => ctxOpen('drone', { scale: st.scale, tonic: st.root }) }, 'Improvise over a drone') : null),
         fb.el);
+      if (isMini()) ctx.dock({ play: playBtn });
       mark(iv, flats);
       drawChords(flats);
     }
@@ -500,7 +510,7 @@ export function CircleWidget(opts = {}) {
     const acc = sel === 0 ? 'No sharps or flats' : (sel <= 6 && !flats ? sharpsOrder.slice(0, n) : flatsOrder.slice(0, sel <= 6 ? 6 : n)).join(' ');
     panel.append(
       h('div', { class: 'spread' }, h('h2', { text: MAJ_LABEL[sel] + ' major · ' + MIN_LABEL[sel] }), h('span', { class: 'mono small muted', text: SIG[sel] || '0 ♯/♭' })),
-      h('p', { class: 'small', text: 'Key signature: ' + acc + '. Neighbours on the circle (' + MAJ_LABEL[(sel + 11) % 12].split('/')[0] + ' and ' + MAJ_LABEL[(sel + 1) % 12].split('/')[0] + ') share all but one note: they are the IV and V keys.' }),
+      h('p', { class: 'small mn-aside', 'data-name': 'About this key', text: 'Key signature: ' + acc + '. Neighbours on the circle (' + MAJ_LABEL[(sel + 11) % 12].split('/')[0] + ' and ' + MAJ_LABEL[(sel + 1) % 12].split('/')[0] + ') share all but one note: they are the IV and V keys.' }),
       h('div', { class: 'dchords' }, dc.map(c => h('button', { class: 'dchord', onclick: () => { A.ensure(); A.fresh(); A.strum(guitarMidis(c.root, c.iv), A.now() + 0.03, 0.65, 0.025, 1.6); } }, h('span', { class: 'mono small', text: c.roman }), h('b', { text: prettySym(c.triad) })))),
       h('div', { class: 'row' },
         h('button', { class: 'btn small', onclick: () => playProg([0, 3, 4, 0]) }, '▶ I–IV–V–I'),
@@ -553,7 +563,7 @@ export function sysLine(sys) {
 tool('tuner', {
   tab: 'play', skill: null, title: 'Tuner', eyebrow: 'Tune up',
   desc: 'A chromatic and guitar tuner that listens through the mic: the note, how many cents sharp or flat, and which way to turn the peg, in ten tunings and at any A from 430 to 450 Hz, or in Bohlen-Pierce, other equal divisions, just ratios and Scala files. Reference tones below for tuning by ear.',
-  render(body) {
+  render(body, ctx) {
     const saved = Object.assign({ mode: 'guitar', a4: 440 }, E.state.settings.tuner || {});
     const opt = { mode: saved.mode === 'chromatic' ? 'chromatic' : 'guitar', a4: a4Of(saved.a4) };
     const keep = () => E.setSetting('tuner', { mode: opt.mode, a4: opt.a4 });
@@ -572,7 +582,7 @@ tool('tuner', {
     // the standard note beside a step of another system, as "D3 +24¢"
     const strStd = i => sys.std ? '' : stdText(curMidis()[i]).replace(' ', '\n');
     const stdEl = h('div', { class: 'mono tn-std', text: '' });
-    const sysSel = h('div', { class: 'tn-tuning' });
+    const sysSel = h('div', { class: 'tn-tuning mn-aside', 'data-name': 'Tuning system' });
     // the listening tuner
     const tcard = h('div', { class: 'card tuner' });
     const dial = TunerDial(); dial.set(null);
@@ -582,14 +592,14 @@ tool('tuner', {
     const modeSeg = h('div', { class: 'seg tn-mode' });
     const strRow = h('div', { class: 'tn-strings' });
     const a4Lbl = h('b', { class: 'mono', text: '' });
-    const tunSel = h('div', { class: 'tn-tuning' });
+    const tunSel = h('div', { class: 'tn-tuning mn-aside', 'data-name': 'Tuning' });
     const idle = () => { dial.set(null); noteEl.textContent = '—'; centsEl.textContent = ''; stdEl.textContent = ''; heardSi = -1; tcard.classList.remove('intune', 'live'); paintStrings(); };
     function paintMode() {
       modeSeg.innerHTML = '';
       [['guitar', 'Guitar'], ['chromatic', 'Chromatic']].forEach(([id, t]) => modeSeg.append(h('button', { type: 'button', 'aria-pressed': String(opt.mode === id), onclick: () => { opt.mode = id; keep(); paintMode(); idle(); } }, t)));
       strRow.hidden = tunSel.hidden = opt.mode !== 'guitar';
       if (opt.mode === 'chromatic') adviceEl.textContent = 'Any note, on any instrument: the nearest note and how far off it is.';
-      else adviceEl.textContent = pinned >= 0 ? 'Tuning string ' + (6 - pinned) + '. Tap Auto to let the tuner pick.' : 'Play one string at a time and let it ring. Tap a string to tune only that one.';
+      else adviceEl.textContent = pinned >= 0 ? 'Tuning string ' + (6 - pinned) + '. Tap Auto to let the tuner pick.' : isMini() ? 'Play one string and let it ring.' : 'Play one string at a time and let it ring. Tap a string to tune only that one.';
     }
     function paintStrings() {
       strRow.innerHTML = '';
@@ -642,11 +652,11 @@ tool('tuner', {
       onOff: () => { keepAwake(false, 'tuner'); if (pitchOff) pitchOff(); pitchOff = null; clearTimeout(quiet); steady.reset(); idle(); paintMode(); } });
     tcard.append(h('div', { class: 'spread' }, modeSeg, mic.el), sysSel,
       h('div', { class: 'tn-dialwrap' }, dial.el, h('div', { class: 'tn-read' }, noteEl, centsEl)), stdEl, adviceEl, strRow, tunSel,
-      h('div', { class: 'row tn-a4' }, h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Lower A by 1 Hz', onclick: () => stepA4(-1) }, '−'), a4Lbl,
+      h('div', { class: 'row tn-a4 mn-aside', 'data-name': 'A above middle C' }, h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Lower A by 1 Hz', onclick: () => stepA4(-1) }, '−'), a4Lbl,
         h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Raise A by 1 Hz', onclick: () => stepA4(1) }, '+'),
         h('button', { class: 'btn small ghost', type: 'button', onclick: () => stepA4(440 - opt.a4) }, '440')));
     body.append(tcard);
-    const card = h('div', { class: 'card' }); body.append(card);
+    const card = h('div', { class: 'card mn-aside' }); body.append(card);
     function stopTone() { if (stopFn) stopFn(); stopFn = null; playing = -1; clearTimeout(cycle); cycle = null; }
     const toneOf = m => at440(m, opt.a4);
     function drawSys() {
@@ -707,6 +717,7 @@ tool('tuner', {
         h('p', { class: 'small muted', text: name + '. Tones use A = ' + opt.a4 + ' Hz, without a capo. Tap a string to hold its note; tap again to stop.' }));
     }
     paintA4(); drawSys(); drawTuning(); paintStrings(); paintMode(); draw();
+    if (isMini() && ctx.dock) ctx.dock({ mic }); // on the stand it has no dock
     return () => { stopTone(); clearTimeout(quiet); keepAwake(false, 'tuner'); mic.cleanup(); };
   }
 });
@@ -763,20 +774,28 @@ tool('away', {
   render(body, ctx) {
     let drill = (ctx.params || {}).drill || 'fingers';
     let loop = null, drone = null, cleanupExtra = null;
-    const seg = h('div', { class: 'seg big wrap' });
+    const seg = h('div', { class: 'seg big wrap mn-aside', 'data-name': 'Pick a drill' });
     const holder = h('div', { class: 'section' });
-    body.append(seg, holder);
+    const line = h('div', { class: 'mn-only' });
+    body.append(seg, line, holder);
     function stopAll() { if (loop) loop.stop(); loop = null; if (drone) drone.stop(); drone = null; if (cleanupExtra) cleanupExtra(); cleanupExtra = null; ctx.setActive(false); }
     function drawSeg() {
       seg.innerHTML = '';
-      Object.entries(DRILLS).forEach(([k, t]) => seg.append(h('button', { 'aria-pressed': k === drill ? 'true' : 'false', onclick: () => { drill = k; drawSeg(); show(); } }, t.split(' (')[0].split(':')[0])));
+      line.replaceChildren(pick(DRILLS[drill].split(' (')[0].split(':')[0], seg, 'Pick a drill'));
+      Object.entries(DRILLS).forEach(([k, t]) => seg.append(h('button', { 'aria-pressed': k === drill ? 'true' : 'false', onclick: () => { drill = k; closeLayers(); drawSeg(); show(); } }, t.split(' (')[0].split(':')[0])));
     }
     // a metronome row shared by the timed drills
-    function clickRow(state, onStart, onStop) {
+    function clickRow(state, onStart, onStop, extra) {
       const lbl = h('b', { class: 'mono', text: state.bpm + ' bpm' });
       const btn = h('button', { class: 'btn primary' }, '▶ Start');
       const set = v => { state.bpm = Math.max(30, Math.min(220, v)); lbl.textContent = state.bpm + ' bpm'; }; // the click reads it on every beat
+      const more = [].concat(extra || []);
       btn.onclick = () => { if (loop) { stopAll(); btn.textContent = '▶ Start'; onStop && onStop(); } else { onStart(); btn.textContent = '■ Stop'; } };
+      if (isMini()) { // Start, the tempo and Reveal in the dock
+        const n = h('b', { text: state.bpm });
+        ctx.dock({ play: btn, extra: more, tempo: { label: n, nudge: d => { set(state.bpm + d); n.textContent = state.bpm; } } });
+        return '';
+      }
       return h('div', { class: 'row' }, btn, h('button', { class: 'btn small', onclick: () => set(state.bpm - 4) }, '−4'), lbl, h('button', { class: 'btn small', onclick: () => set(state.bpm + 4) }, '+4'));
     }
     function show() {
@@ -786,15 +805,15 @@ tool('away', {
         const st = { bpm: 60, pat: '1234' };
         const big = h('div', { class: 'big-number mono finger', text: '—' });
         const sel = selectEl('fing-pat', 'Pattern', Object.keys(FINGER_PATTERNS).map(k => ({ value: k, text: k === 'pairs' ? '1+3 / 2+4 pairs' : k.split('').join('-') })), st.pat, v => { st.pat = v; });
-        card.append(h('h2', { text: 'Finger independence' }),
-          h('p', { text: 'Rest your fretting-hand fingertips on a table, curved as if on the neck. On each click, lift only the finger shown and tap it down firmly. The other fingers stay touching the table.' }),
+        card.append(h('h2', { class: 'mn-gone', text: 'Finger independence' }),
+          h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Rest your fretting-hand fingertips on a table, curved as if on the neck. On each click, lift only the finger shown and tap it down firmly. The other fingers stay touching the table.' }),
           h('div', { class: 'formgrid' }, sel), big,
           clickRow(st, () => {
             A.ensure();
             loop = A.Loop({ steps: 4, stepDur: () => 60 / st.bpm, onStep: (i, t) => A.hit(i === 0 ? 'clickHi' : 'click', t, 0.9), onVisual: i => { big.textContent = String(FINGER_PATTERNS[st.pat][i]); } });
             loop.start(); ctx.setActive(true);
           }, () => { big.textContent = '—'; }),
-          h('ul', { class: 'list small' }, h('li', { text: 'Two minutes per hand, then swap. Index = 1, little finger = 4.' }), h('li', { text: 'Go up 4 bpm only when no other finger lifts.' }), h('li', { text: 'Picking hand: tap thumb–index–middle–ring (p-i-m-a) the same way.' })));
+          h('ul', { class: 'list small mn-aside', 'data-name': 'Tips' }, h('li', { text: 'Two minutes per hand, then swap. Index = 1, little finger = 4.' }), h('li', { text: 'Go up 4 bpm only when no other finger lifts.' }), h('li', { text: 'Picking hand: tap thumb–index–middle–ring (p-i-m-a) the same way.' })));
       } else if (drill === 'konnakol') {
         const st = { bpm: 70, group: 3 };
         const syl = h('div', { class: 'syllables' });
@@ -807,7 +826,7 @@ tool('away', {
         }
         drawSyl(-1);
         card.append(h('h2', { text: 'Konnakol: say and clap' }),
-          h('p', { text: 'Clap on every click (the beat). Speak four syllables per beat, and accent the first syllable of each group. With groups of 3, 5 or 7 the accents drift across the beats and land back on beat 1 at the end of the cycle.' }),
+          h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Clap on every click (the beat). Speak four syllables per beat, and accent the first syllable of each group. With groups of 3, 5 or 7 the accents drift across the beats and land back on beat 1 at the end of the cycle.' }),
           h('div', { class: 'formgrid' }, sel), syl,
           clickRow(st, () => {
             A.ensure();
@@ -817,7 +836,7 @@ tool('away', {
               onVisual: i => drawSyl(i) });
             loop.start(); ctx.setActive(true);
           }, () => drawSyl(-1)),
-          h('p', { class: 'small muted', text: 'Carnatic drummers learn every rhythm by voice first. Once you can say it, playing it on the guitar is easy.' }));
+          h('p', { class: 'small muted mn-aside', 'data-name': 'Why', text: 'Carnatic drummers learn every rhythm by voice first. Once you can say it, playing it on the guitar is easy.' }));
       } else if (drill === 'visualise') {
         // you choose the scale, key and position (the last choice is kept); a session block brings its own
         const p = ctx.params || {}, saved = E.state.settings.visualise || {};
@@ -831,13 +850,13 @@ tool('away', {
         const persist = () => E.setSetting('visualise', { scale: st.scale, tonic: st.tonic, click: st.click });
         const prompt = h('div', { class: 'prompt' });
         // time seen in your head on this scale and key, while the timer runs
-        const timeLbl = h('p', { class: 'small muted scaletime-line' });
+        const timeLbl = h('p', { class: 'small muted scaletime-line mn-aside', 'data-name': 'Time on this scale' });
         const keyName = () => spell(st.tonic, keyPrefersFlats(st.tonic, scaleOf(st.scale).steps[2] === 3));
         const paintTime = () => { timeLbl.textContent = scaleTimeText('v', st.scale, st.tonic, keyName()); };
         const clock = scaleClock('v', () => ({ scale: st.scale, tonic: st.tonic }), paintTime);
         const fb = Fretboard({});
         const fbWrap = h('div', { hidden: true }, fb.el);
-        const setup = h('div', { class: 'stack' });
+        const setup = h('div', { class: 'stack mn-aside', 'data-name': 'What to picture' });
         const draw = () => {
           const sc = scaleOf(st.scale), ps = rootPositions(st.tonic);
           if (st.start === null || !ps.includes(st.start)) { const f = ((st.tonic - E.STRINGS[0].midi) % 12 + 12) % 12; st.start = ps.includes(Math.max(0, f - 1)) ? Math.max(0, f - 1) : ps[0]; }
@@ -859,21 +878,22 @@ tool('away', {
           draw();
         };
         draw();
-        card.append(h('h2', { text: 'See the neck in your head' }), prompt, timeLbl, setup,
-          h('p', { text: 'Close your eyes. Picture the neck and "play" this scale in position, one note per click, up and down. Say each note name or degree under your breath. Then reveal it and check where you went wrong. The time counts while the click runs (turn the sound off to work in silence).' }),
+        const revealBtn = h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; } }, 'Reveal / hide');
+        card.append(h('h2', { class: 'mn-gone', text: 'See the neck in your head' }), prompt, pick('Pick another', setup, 'What to picture'), timeLbl, setup,
+          h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Close your eyes. Picture the neck and "play" this scale in position, one note per click, up and down. Say each note name or degree under your breath. Then reveal it and check where you went wrong. The time counts while the click runs (turn the sound off to work in silence).' }),
           clickRow(st, () => {
             A.ensure();
             loop = A.Loop({ steps: 4, stepDur: () => 60 / st.bpm, onStep: (i, t) => { if (st.click) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.8); } });
             loop.start(); ctx.setActive(true);
             clock.start(); cleanupExtra = () => clock.stop(); // stopAll clears this, so it is set again on every start
-          }),
+          }, null, revealBtn),
           h('div', { class: 'row' },
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.click ? true : null, onchange: e => { st.click = e.target.checked; persist(); } }), 'Click sound'),
-            h('button', { class: 'btn small ghost', onclick: () => statsPage({ section: 'scales' }) }, 'Time on every scale →')),
-          h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; } }, 'Reveal / hide'),
-            h('button', { class: 'btn ghost', onclick: surprise }, 'Surprise me')),
+            h('button', { class: 'btn small ghost mn-act', onclick: () => statsPage({ section: 'scales' }) }, 'Time on every scale →')),
+          h('div', { class: 'row' }, isMini() ? null : revealBtn,
+            h('button', { class: 'btn ghost mn-act', onclick: surprise }, 'Surprise me')),
           fbWrap,
-          h('p', { class: 'small muted', text: 'Mental practice works: players who rehearse in their heads keep much of their progress. Do the same with a piece you are learning.' }));
+          h('p', { class: 'small muted mn-aside', 'data-name': 'Why', text: 'Mental practice works: players who rehearse in their heads keep much of their progress. Do the same with a piece you are learning.' }));
       } else if (drill === 'arps') {
         // an arpeggio in one position, or a progression's chords one after another, pictured on the neck
         const p = ctx.params || {}, saved = E.state.settings.visArp || {};
@@ -891,7 +911,7 @@ tool('away', {
         const prompt = h('div', { class: 'prompt' }), nextLbl = h('p', { class: 'small muted' });
         const fb = Fretboard({});
         const fbWrap = h('div', { hidden: true }, fb.el);
-        const setup = h('div', { class: 'stack' });
+        const setup = h('div', { class: 'stack mn-aside', 'data-name': 'What to picture' });
         let chords = [], at = 0;
         const flatsOf = (root, minor) => keyPrefersFlats(root, minor);
         const symOf = c => prettySym(spell(c.root, flatsOf(st.key, !!progOf(st.prog).minor)) + c.type);
@@ -941,8 +961,9 @@ tool('away', {
           draw();
         };
         draw();
-        card.append(h('h2', { text: 'See arpeggios in your head' }), prompt, nextLbl, setup,
-          h('p', { text: 'Close your eyes. Picture the neck and "play" the arpeggio in this position, one note per click, up and down from the lowest root. Say each chord tone under your breath (root, 3rd, 5th, 7th). Through the changes, the chord moves on every few bars: find its nearest note without moving your hand. Then reveal it and check.' }),
+        const revealBtn = h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; answer.hidden = fbWrap.hidden; } }, 'Reveal / hide');
+        card.append(h('h2', { class: 'mn-gone', text: 'See arpeggios in your head' }), prompt, nextLbl, pick('Pick another', setup, 'What to picture'), setup,
+          h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Close your eyes. Picture the neck and "play" the arpeggio in this position, one note per click, up and down from the lowest root. Say each chord tone under your breath (root, 3rd, 5th, 7th). Through the changes, the chord moves on every few bars: find its nearest note without moving your hand. Then reveal it and check.' }),
           clickRow(st, () => {
             A.ensure();
             const per = () => st.bars * 4;
@@ -956,13 +977,13 @@ tool('away', {
                 beat++;
               }; })() });
             loop.start(); ctx.setActive(true);
-          }),
+          }, null, revealBtn),
           h('div', { class: 'row' },
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.click ? true : null, onchange: e => { st.click = e.target.checked; persist(); } }), 'Click sound')),
-          h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; answer.hidden = fbWrap.hidden; } }, 'Reveal / hide'),
-            h('button', { class: 'btn ghost', onclick: surprise }, 'Surprise me')),
+          h('div', { class: 'row' }, isMini() ? null : revealBtn,
+            h('button', { class: 'btn ghost mn-act', onclick: surprise }, 'Surprise me')),
           answer, fbWrap,
-          h('p', { class: 'small muted', text: 'Spell each chord before you picture it: knowing that G7 is G B D F makes finding it on the neck much faster.' }));
+          h('p', { class: 'small muted mn-aside', 'data-name': 'Spell it first', text: 'Spell each chord before you picture it: knowing that G7 is G B D F makes finding it on the neck much faster.' }));
       } else {
         // sing the degrees over a drone
         const pool = D.DEGREES.filter(x => x.tier <= 3);

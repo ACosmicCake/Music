@@ -24,7 +24,7 @@ export function statsPage(opts = {}) {
   teardown(); ui.runner = { id: 'stats', opts: {} }; remember('#stats', () => statsPage(opts)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
   view.append(h('div', { class: 'hero' },
-    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small', onclick: () => back(() => go(ui.tab || 'today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'Statistics' })),
+    h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => back(() => go(ui.tab || 'today')) }, '← Back'), h('span', { class: 'eyebrow', text: 'Statistics' })),
     h('h1', { text: 'Your practice in numbers' }),
     h('p', { class: 'lede', text: 'Where your time went, how your accuracy is moving, and what comes up for review tomorrow. Every device you practise on is counted.' })));
   const body = h('div', { class: 'stack', style: { gap: '18px' } });

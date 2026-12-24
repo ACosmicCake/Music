@@ -6,7 +6,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, tool, toast, openTool } from '../ui/core.js';
+import { h, tool, toast, openTool, isMini } from '../ui/core.js';
 import { describe, totalOf, fmtMin, blockDef } from '../routines.js';
 import { GO_GROUPS, keyTitle, goTitle, goBlock, planRide, mineBlocks, toMine, DEFAULT_MINE } from '../commuteplan.js';
 import { startSession, autoAdvanceToggle } from '../ui/session.js';
@@ -127,14 +127,14 @@ tool('commute', {
       plan.innerHTML = '';
       const custom = h('input', { type: 'number', min: 3, max: 180, step: 1, inputmode: 'numeric', class: 'go-min mono', 'aria-label': 'Ride length in minutes', value: minutes && !RIDES.includes(minutes) ? String(minutes) : '' });
       custom.onchange = () => { const v = Math.round(+custom.value); if (v >= 3 && v <= 180) { minutes = v; rebuild(); drawPlan(); } };
-      plan.append(h('span', { class: 'eyebrow', text: 'Session, no guitar' }), h('h2', { text: 'How long is your ride?' }),
+      plan.append(h('span', { class: 'eyebrow mn-gone', text: 'Session, no guitar' }), h('h2', { text: 'How long is your ride?' }),
         h('div', { class: 'chips presets' }, RIDES.map(m => h('button', { class: 'chip', 'aria-pressed': m === minutes ? 'true' : 'false', onclick: () => { minutes = m; rebuild(); drawPlan(); } }, fmtMin(m))),
           h('label', { class: 'go-other small' }, 'or', custom, 'min')),
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Plan' }, [['smart', 'Smart plan'], ['mine', 'My own commute']].map(([k, t]) =>
           h('button', { 'aria-pressed': String(pref.mode === k), onclick: () => { if (pref.mode === k) return; pref.mode = k; save(); rebuild(); drawPlan(); } }, t))));
       if (pref.mode === 'smart') {
         const skip = new Set(pref.skip || []);
-        plan.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'What to include' }),
+        plan.append(h('div', { class: 'stack mn-aside', 'data-name': 'What to include' }, h('span', { class: 'eyebrow', text: 'What to include' }),
           h('div', { class: 'chips' }, Object.entries(GO_GROUPS).map(([g, def]) => h('button', { class: 'chip', 'aria-pressed': String(!skip.has(g)), onclick: () => {
             if (skip.has(g)) skip.delete(g);
             else if (skip.size >= Object.keys(GO_GROUPS).length - 1) { toast('Keep at least one'); return; } else skip.add(g);
@@ -142,17 +142,19 @@ tool('commute', {
           } }, def.name)))));
       }
       if (!blocks) {
-        plan.append(h('p', { class: 'small muted', text: pref.mode === 'mine'
+        plan.append(h('p', { class: 'small muted mn-aside', 'data-name': 'How the plan works', text: pref.mode === 'mine'
           ? 'Your own list of what to do on the ride, stretched or shrunk to fit its length. Pick a length, then add, remove, reorder and time each part.'
           : 'The plan picks what is due from your own progress, then swaps anything that needs the guitar: scale positions become seeing the neck in your head, call & response becomes dictation, tunes become following the form by ear.' }));
         return;
       }
       const ses = E.session();
+      const startBtn = h('button', { class: 'btn brass big', onclick: () => { E.state.settings.lastRide = minutes; startSession({ name: 'On the go', away: true, blocks }); } }, '▶ Start · ' + fmtMin(totalOf(blocks)));
+      if (isMini()) ctx.dock({ play: startBtn });
       plan.append(ribbon(blocks),
         h('ol', { class: 'blocks static smartlist' }, blocks.map(blockRow)),
         h('div', { class: 'row' }, addRow()),
         ses ? h('p', { class: 'small muted', text: 'Starting this ends the session in progress (' + ses.name + ').' }) : '',
-        h('div', { class: 'row' }, h('button', { class: 'btn brass big', onclick: () => { E.state.settings.lastRide = minutes; startSession({ name: 'On the go', away: true, blocks }); } }, '▶ Start · ' + fmtMin(totalOf(blocks))),
+        h('div', { class: 'row' }, isMini() ? null : startBtn,
           pref.mode === 'smart' ? h('button', { class: 'btn ghost', onclick: () => { rebuild(); drawPlan(); } }, 'Shuffle') : '',
           pref.mode === 'smart' ? h('button', { class: 'btn ghost', onclick: () => { pref.mine = toMine(blocks); pref.mode = 'mine'; save(); drawPlan(); toast('Saved as your own commute'); } }, 'Keep as my own')
             : h('button', { class: 'btn ghost', onclick: () => { pref.mine = DEFAULT_MINE.slice(); save(); rebuild(); drawPlan(); } }, 'Reset')),
@@ -161,7 +163,7 @@ tool('commute', {
     drawPlan();
 
     /* 2. hands-free ear training */
-    const hf = h('div', { class: 'card' });
+    const hf = h('div', { class: 'card mn-aside', 'data-name': 'Hands-free ear training' });
     function drawHf() {
       hf.innerHTML = '';
       const seg = (opts, cur, on) => h('div', { class: 'seg' }, opts.map(([k, t]) => h('button', { 'aria-pressed': String(k === cur), onclick: () => { on(k); save(); drawHf(); } }, t)));
@@ -181,7 +183,7 @@ tool('commute', {
     drawHf();
 
     /* 3. the rest of the phone-only tools */
-    const more = h('div', { class: 'card' }, h('span', { class: 'eyebrow', text: 'Also good on the go' }),
+    const more = h('div', { class: 'card mn-aside', 'data-name': 'Also good on the go' }, h('span', { class: 'eyebrow', text: 'Also good on the go' }),
       h('div', { class: 'chips' }, [['dictation', 'Melodic dictation'], ['intervals', 'Intervals'], ['degrees', 'Scale degrees'], ['sightread', 'Sight-reading'], ['rhythms', 'Tap rhythms'], ['gym', 'Rhythm gym'], ['clock', 'Internal clock'], ['fretboard', 'Fretboard notes'], ['away', 'Konnakol & visualising'], ['lesson', 'Theory lessons'], ['listening', 'Listening path']]
         .map(([id, t]) => h('button', { class: 'chip', onclick: () => openTool(id, { returnTab: 'skills', params: id === 'sightread' ? { mode: 'notes' } : id === 'away' ? { drill: 'konnakol' } : {} }) }, t))),
       h('p', { class: 'small muted', text: 'Everything works offline. Headphones help: the sounds are quiet details, and nobody else has to hear your intervals.' }));

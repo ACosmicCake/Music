@@ -29,7 +29,7 @@ const byKey = (root, k) => {
 export function Steady(root) {
   const pad = h('div', { class: 'steady-pad', 'aria-hidden': 'true' });
   const held = new Set();
-  let busy = false;
+  let busy = false, first = true; // the first drawing of a page has nowhere to stay: it starts at the top
   function run(anchor, redraw) {
     if (busy || !root.isConnected) { redraw(); return; }
     busy = true;
@@ -37,9 +37,10 @@ export function Steady(root) {
       const sc = scrollerOf(root);
       const top0 = sc.scrollTop;
       const find = () => (typeof anchor === 'string' ? byKey(root, anchor) : anchor && anchor.isConnected ? anchor : null);
-      const a0 = find(), y0 = a0 ? a0.getBoundingClientRect().top : null;
+      const a0 = first ? null : find(), y0 = a0 ? a0.getBoundingClientRect().top : null;
       const inner = new Map([...root.querySelectorAll('[data-keep]')].map(e => [e.dataset.keep, e.scrollTop]));
       pad.style.height = '';
+      first = false;
       redraw();
       root.querySelectorAll('[data-keep]').forEach(e => { const t = inner.get(e.dataset.keep); if (t) e.scrollTop = t; });
       held.forEach(el => { if (el.isConnected) el.style.minHeight = Math.max(parseFloat(el.style.minHeight) || 0, el.getBoundingClientRect().height) + 'px'; });

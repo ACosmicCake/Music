@@ -10,7 +10,7 @@ import { MicToggle } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { selectEl } from './practice.js';
 import { VAMPS, CATS, vampOf, roll, build, makeJudge, vampBars, marksFor, constraintOf } from '../constraints.js';
-import { stage } from '../ui/layout.js';
+import { stage, panes } from '../ui/layout.js';
 
 /* ======================================================
    CONSTRAINT ROLL: improvise over a vamp on the band with one limit at a time (three notes, one string, off the
@@ -61,13 +61,13 @@ tool('constraint', {
       A.note(m, A.now() + 0.01, 0.8, 1.2);
       if (band) hear({ midi: m, t: A.eventToAudioTime(ev), si, f });
     } });
+    const vampBox = h('div', { class: 'stack mn-aside', 'data-name': 'The backing' }, vampLbl);
+    keepBtn.classList.add('mn-act');
     card.append(
-      kindLbl, rules,
       h('div', { class: 'spread' },
         h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Chord' }), chordLbl, restLbl),
         h('div', { class: 'stack', style: { gap: '0', justifyItems: 'end' } }, h('span', { class: 'eyebrow', text: 'Time left' }), timeLbl)),
-      h('div', { class: 'row' }, keepBtn),
-      fb.el, vampLbl, heardLbl);
+      panes([['Rule', [kindLbl, rules, h('div', { class: 'row' }, keepBtn)]], ['Neck', fb.el]], 'constraint'), vampBox, heardLbl);
 
     /* ---------- the mic ---------- */
     let micOff = null;

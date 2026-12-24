@@ -42,9 +42,9 @@ tool('notenames', {
     pickLevel();
 
     const wrap = h('div', { class: 'stack nn-wrap' });
-    const setup = h('div', { class: 'card stack nn-setup' });
+    const setup = h('div', { class: 'card stack nn-setup mn-aside', 'data-name': 'Staff, level and answers' });
     const quiz = h('div', { class: 'card nn-quiz' });
-    const tipsBox = h('details', { class: 'card nn-tips' });
+    const tipsBox = h('details', { class: 'card nn-tips mn-aside' });
     wrap.append(setup, quiz, tipsBox);
     body.append(wrap);
 

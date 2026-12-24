@@ -268,7 +268,8 @@ const line = h('div', { class: 'sessline', hidden: true },
     h('button', { class: 'gear sl-x', type: 'button', 'aria-label': 'Finish for now', title: 'Finish for now: pick the session up later', onclick: () => finishEarly() }, '✕'),
     what, clock,
     h('button', { class: 'gear sl-stand', type: 'button', 'aria-label': 'The stand: tuner, click, drone, Name it, recorder', title: 'The stand', onclick: () => document.getElementById('stand-btn').click() },
-      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M4 4h16l-2 9H6z' }), svg('path', { d: 'M12 13v8M8 21h8' })))),
+      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M4 4h16l-2 9H6z' }), svg('path', { d: 'M12 13v8M8 21h8' }))),
+    h('button', { class: 'gear sl-more', type: 'button', 'aria-label': 'More', onclick: () => hooks.miniMenu() }, '•••')),
   ribbon);
 document.querySelector('.topbar').prepend(line);
 

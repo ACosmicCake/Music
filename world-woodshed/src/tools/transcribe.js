@@ -10,7 +10,8 @@ import TN from '../mytunes.js';
 import { keepAwake, isNative } from '../native.js';
 import { setSongSource } from '../ui/nameit.js';
 import { toggleStand } from '../ui/stand.js';
-import { hooks } from '../ui/core.js';
+import { hooks, isMini } from '../ui/core.js';
+import { parts } from '../ui/lines.js';
 import { isLaptop } from '../ui/recorder.js';
 import FS from '../fetchsong.js';
 import * as Sp from '../spotifyauth.js';
@@ -1131,7 +1132,7 @@ export default function transcribe(UI) {
 
         /* Player card: the waveform, its zoom and the loop markers */
         const player = playerEl = h('div', { class: 'card tr-ui tr-player' });
-        titleH = h('h2', { class: 'tr-title', text: st.title || 'Untitled' });
+        titleH = h('h2', { class: 'tr-title', 'data-bar': st.title || 'Untitled', text: st.title || 'Untitled' });
         if (P.videoUrl) {
           vid = h('video', { class: 'tr-video', muted: true, playsinline: true, preload: 'auto' });
           vid.muted = true;
@@ -1180,12 +1181,12 @@ export default function transcribe(UI) {
         statusBar = bar(0, 'brass'); statusBar.hidden = true;
         repsLbl = h('span', { class: 'small muted mono', text: '' });
         timesEl = h('div', { class: 'spread tr-times' }, timeLbl, loopLbl);
-        const songsBtn = h('button', { class: 'btn small ghost tr-songs-btn', 'aria-label': 'Your songs: switch or load another', title: 'Your songs (O)', onclick: showSongs }, '☰', h('span', { class: 'tr-songs-l', text: ' Songs' }));
+        const songsBtn = h('button', { class: 'btn small ghost tr-songs-btn mn-act', 'aria-label': 'Your songs: switch or load another', title: 'Your songs (O)', onclick: showSongs }, '☰', h('span', { class: 'tr-songs-l', text: ' Songs' }));
         player.append(h('div', { class: 'tr-head' }, titleH, songsBtn, nameItBtn, fsExit), ...(vid ? [vid] : []), h('div', { class: 'wave-wrap' }, canvas), ovCanvas, timesEl, wsBar, zoomRow,
           h('div', { class: 'row tr-looprow' }, toA(), setA(), setB(), back(), fwd(), clearL()),
           h('div', { class: 'row tr-nudges' }, nudge('a', -0.05), nudge('a', 0.05), nudge('b', -0.05), nudge('b', 0.05)),
           wsJump, wsHide, statusEl, statusBar, repsLbl,
-          h('p', { class: 'small muted tr-help', text: 'Tap the waveform to jump, drag across it to make a loop, drag the A or B line to adjust. Pinch (or Ctrl + scroll) to zoom; the strip under it shows the whole song, drag it to move around. Full screen keeps the waveform and its buttons at the top with every panel under them; 👁 Hide panels there hides the ones you choose, such as the note at the playhead when you want to find it by ear. ⏮ To A goes back to the loop\'s start. On a keyboard, press ? for every shortcut (space play, R back to A, [ and ] set A and B, L loop, arrows ±2 s). With "Snap loops to beats" on, loops snap to the nearest beat; hold Shift for whole bars.' }));
+          h('p', { class: 'small muted tr-help mn-aside', 'data-name': 'How to use it', text: 'Tap the waveform to jump, drag across it to make a loop, drag the A or B line to adjust. Pinch (or Ctrl + scroll) to zoom; the strip under it shows the whole song, drag it to move around. Full screen keeps the waveform and its buttons at the top with every panel under them; 👁 Hide panels there hides the ones you choose, such as the note at the playhead when you want to find it by ear. ⏮ To A goes back to the loop\'s start. On a keyboard, press ? for every shortcut (space play, R back to A, [ and ] set A and B, L loop, arrows ±2 s). With "Snap loops to beats" on, loops snap to the nearest beat; hold Shift for whole bars.' }));
         root.append(player);
 
         /* The deck: play, loop and speed, always in reach at the bottom of the screen */
@@ -1359,7 +1360,7 @@ export default function transcribe(UI) {
 
         /* Song details card (last: set once, rarely changed) */
         const titleIn = h('input', { type: 'text', id: 'tr-title', value: st.title || '', 'aria-label': 'Song title' });
-        titleIn.addEventListener('input', () => { st.title = titleIn.value.trim() || 'Untitled'; titleH.textContent = st.title; persist(); msSetup(); });
+        titleIn.addEventListener('input', () => { st.title = titleIn.value.trim() || 'Untitled'; titleH.textContent = titleH.dataset.bar = st.title; persist(); msSetup(); });
         const linkIn = h('input', { type: 'text', id: 'tr-link', value: st.link || '', placeholder: 'YouTube or other reference link', 'aria-label': 'Reference link' });
         const linkA = h('a', { target: '_blank', rel: 'noopener', class: 'small' }, 'Open link ↗');
         const syncLink = () => { const v = webLink(linkIn.value.trim()); linkA.hidden = !v; if (v) linkA.href = v; };
@@ -1371,6 +1372,8 @@ export default function transcribe(UI) {
           h('div', { class: 'spread' }, h('span', { class: 'small muted mono', text: st.fileName + ' · ' + fmt(P.dur) + (P.buffer.numberOfChannels > 1 ? ' · stereo' : ' · mono') }), savedLbl),
           h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => pickFile(false) }, 'Replace audio file'))));
 
+        // a small phone: the panels under the waveform are a list, each opening over it with the deck still in reach (mini.css)
+        if (isMini()) player.after(...parts(panes().map(c => [c.dataset.pane, c])));
         buildJump();
         setupCanvas();
         refreshTransport();

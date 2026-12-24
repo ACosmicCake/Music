@@ -1,7 +1,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, upTab, ROUTES } from '../ui/core.js';
+import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, upTab, ROUTES, isMini } from '../ui/core.js';
 import { parseChord, prettySym, degreeLabel, spell, keyPrefersFlats } from '../theory.js';
 import { RhythmGrid, playRhythmStep, stepDurFn } from './rhythm.js';
 import { CircleWidget } from './practice.js';
@@ -16,6 +16,7 @@ import { cols } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
 import { shortOf } from '../shortdesc.js';
 import { movedNote } from '../ui/moved.js';
+import { line, lines, parts } from '../ui/lines.js';
 
 /* ======================================================
    LEARN: styles library, theory course, reference tools
@@ -35,6 +36,14 @@ PAGES.world = function () {
   view.append(h('h1', { text: 'World' }), movedNote('world'));
   // this week's style, with its next record
   const rw = E.regionOfWeek(), rec = nextRecording(rw), n = (rw.essential || []).length, hd = heardCount(rw);
+  if (isMini()) { // one line each (src/ui/mini.js); the magnifier in the bar finds a style by its players and instruments
+    const fav = Cur.prefs().players || [];
+    view.append(lines(line('This week', rw.name, () => stylePage(rw)), line('Next to hear', rec ? rec.work : '', () => openTool('listening', { params: { region: rw.id }, returnTab: 'world' }))),
+      Folds(AREAS.map(a => { const rs = D.REGIONS.filter(r => r.area === a); return Fold('world:' + a, a, rs.length + ' styles', () => lines(rs.map(r => line(r.name, '', () => { openFold('world:' + a); stylePage(r); })))); })
+        .concat(Fold('world:players', 'Players', String(PLAYERS.length), () => lines(PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(pl => line((fav.includes(pl.id) ? '★ ' : '') + pl.name, '', () => { openFold('world:players'); openTool('drill', { params: { player: pl.id }, returnTab: 'world' }); })))))),
+      lines(line(TOOLS.atlasquiz.title, '', () => openTool('atlasquiz', { returnTab: 'world' }))));
+    return;
+  }
   const week = h('section', { class: 'card area-' + slug(rw.area) }, h('span', { class: 'eyebrow', text: 'This week' }), h('h2', { text: rw.name }),
     h('p', { class: 'small', text: rec ? 'Next to hear: ' + rec.work + ', ' + rec.artist + ' (' + rec.year + ').' : rw.summary }),
     n ? h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'small muted', text: hd + ' of ' + n + ' heard' }), bar(100 * hd / n, 'brass')) : null,
@@ -96,7 +105,7 @@ ROUTES.guide = ([id]) => { const t = (D.TECHNIQUES || []).find(x => x.id === id)
 export function stylePage(r, part) {
   teardown(); ui.runner = { id: 'style', opts: {} }; ui.tab = 'world'; remember('#style/' + r.id, () => stylePage(r)); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
-  whenLoaded(loadEssays, ui, view, toast, () => { drawStylePage(r); const el = part && view.querySelector('#st-' + part); if (el) el.scrollIntoView({ block: 'start' }); });
+  whenLoaded(loadEssays, ui, view, toast, () => { drawStylePage(r); const el = part && view.querySelector('#st-' + part); if (el && isMini()) hooks.openCard(el, el.dataset.name); else if (el) el.scrollIntoView({ block: 'start' }); });
 }
 function drawStylePage(r) {
   const rw = E.regionOfWeek();
@@ -112,9 +121,9 @@ function drawStylePage(r) {
     h('p', { class: 'lede', text: r.summary }),
     h('div', { class: 'row' },
       h('button', { class: 'btn brass small', onclick: () => openTool('listening', { params: { region: r.id }, returnTab: 'world' }) }, '▶ Listening session'),
-      h('button', { class: 'btn small', onclick: () => openTool('atlasquiz', { params: { region: r.id }, returnTab: 'world' }) }, 'Quiz me'),
+      h('button', { class: 'btn small mn-act', onclick: () => openTool('atlasquiz', { params: { region: r.id }, returnTab: 'world' }) }, 'Quiz me'),
       addBtn(thing('style', r.id)),
-      rw.id === r.id ? h('span', { class: 'pill', text: 'Style of the week' }) : h('button', { class: 'btn small ghost', onclick: () => { E.setRegionWeek(r.id); toast(r.name + ' is your style of the week'); stylePage(r); } }, 'Make it my style of the week')),
+      rw.id === r.id ? h('span', { class: 'pill', text: 'Style of the week' }) : h('button', { class: 'btn small ghost mn-act', onclick: () => { E.setRegionWeek(r.id); toast(r.name + ' is your style of the week'); stylePage(r); } }, 'Make it my style of the week')),
     h('div', { class: 'heromet' },
       h('div', {}, h('b', { class: 'mono', text: heardCount(r) + '/' + n }), h('span', { text: 'recordings heard' })),
       h('div', {}, h('b', { class: 'mono', text: score + '%' }), h('span', { text: 'rhythms, scales & quiz' }))));
@@ -183,7 +192,7 @@ function drawStylePage(r) {
     h('div', {}, h('b', { text: x.title }), h('span', { class: 'small muted', text: ' · ' + x.by }), x.note ? h('p', { class: 'small', text: x.note }) : null)))));
 
   const nav = h('nav', { class: 'secnav', 'aria-label': 'Sections' }, sections.map(([id, title]) => h('button', { class: 'chip', onclick: () => document.getElementById('st-' + id).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, title)));
-  view.append(nav, ...sections.map(x => x[2]));
+  if (isMini()) view.append(...parts(sections.map(([, title, el]) => [title, el]))); else view.append(nav, ...sections.map(x => x[2]));
 }
 function recordRow(r, e, i, redraw) {
   const key = heardKey(r, e), on = E.heard(key);
@@ -203,7 +212,7 @@ tool('listening', {
   desc: 'One recording at a time from a style\'s listening path, with what to listen for.',
   render(body, ctx) {
     let r = D.REGIONS.find(x => x.id === (ctx.params || {}).region) || E.regionOfWeek();
-    const card = h('div', { class: 'card' }), rest = h('div', { class: 'card' });
+    const card = h('div', { class: 'card' }), rest = h('div', { class: 'card mn-aside', 'data-name': 'The full path' });
     body.append(card, rest);
     function draw() {
       card.innerHTML = ''; rest.innerHTML = '';
@@ -241,7 +250,7 @@ export function theoryIndex() {
   view.append(h('div', { class: 'card' },
     h('div', { class: 'spread' }, h('h2', { text: 'Theory course' }), h('span', { class: 'mono small muted', text: done + ' of ' + D.LESSONS.length + ' done' })),
     bar(100 * done / D.LESSONS.length, 'brass'),
-    h('p', { class: 'small muted', text: 'Short lessons with examples you can hear and see on the neck, practice links into the trainers, and three check questions each.' }),
+    h('p', { class: 'small muted mn-gone', text: 'Short lessons with examples you can hear and see on the neck, practice links into the trainers, and three check questions each.' }),
     nxt ? h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => lessonPage(nxt) }, (done ? 'Continue: ' : 'Start: ') + nxt.title)) : h('b', { text: 'Course complete. Revisit any lesson below.' })));
   view.append(Folds(LEVELS.map(lv => {
     const ls = D.LESSONS.filter(l => l.level === lv);
@@ -278,7 +287,7 @@ tool('lesson', {
 function renderLesson(root, l, opts = {}) { return drawWhenLoaded(loadLessons, root, () => drawLesson(root, l, opts)); }
 function drawLesson(root, l, opts) {
   const loops = [];
-  const article = h('article', { class: 'card lesson' }, h('h1', { text: l.title }), h('p', { class: 'lede', text: l.summary }));
+  const article = h('article', { class: 'card lesson', 'data-bar': l.title }, h('h1', { class: 'mn-gone', text: l.title }), h('p', { class: 'lede', text: l.summary }));
   root.append(article);
   l.body.forEach(b => {
     if (b.p) article.append(h('p', { text: b.p }));

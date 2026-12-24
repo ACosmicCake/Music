@@ -30,6 +30,7 @@ function paint() {
   document.body.classList.toggle('docked', !el.hidden);
   setFloor();
   if (on && !wasOn) showFocus();
+  if (on) document.body.classList.add('has-played'); // the mini layout shows Clean and Not clean from the first Start
   if (on !== wasOn) keepAwake(on, 'dock'); // your hands are on the guitar: the screen stays on while it plays
   wasOn = on;
 }
@@ -48,6 +49,8 @@ export const tempoText = (el, n, unit = 'bpm') => el.replaceChildren(String(n), 
 /* ---------- options ---------- */
 const dots = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [5, 12, 19].map(x => s('circle', { cx: x, cy: 12, r: 1.6, class: 'fill' })));
 let optBtn = null;
+/* the options card of the tool on show, while it isn't on the page (the mini layout opens it from its own menu) */
+export const optionsCard = () => (now && now.options && !WIDE.matches ? now.options : null);
 const homes = new WeakMap(); // where on the page each options card belongs
 export function closeOptions(focus) {
   if (!opt) return;
@@ -136,6 +139,7 @@ export function clearDock() {
   closeOptions();
   if (watch) watch.disconnect();
   watch = null; now = null; optBtn = null;
+  document.body.classList.remove('has-played');
   main.replaceChildren();
   paint();
 }
@@ -151,12 +155,13 @@ const shown = x => x && x.getClientRects().length && getComputedStyle(x).visibil
 // the tabs, when they are at the bottom (on a laptop they are a menu at the left, skills.css)
 const tabBar = () => { const t = document.querySelector('.tabs'); return shown(t) && t.getBoundingClientRect().top > 60 ? t : null; };
 export function floor() {
+  if (document.documentElement.classList.contains('mini-side')) return 0; // both stand at the right of a small phone on its side
   const top = [tabBar(), el].filter(shown).reduce((t, x) => Math.min(t, x.getBoundingClientRect().top), window.innerHeight);
   return Math.max(0, Math.round(window.innerHeight - top));
 }
 export function setFloor() {
   // the dock stands on the tabs when they show
-  const tabs = tabBar();
+  const tabs = document.documentElement.classList.contains('mini-side') ? null : tabBar();
   el.style.bottom = (tabs ? Math.round(tabs.getBoundingClientRect().height) : 0) + 'px';
   el.classList.toggle('at-edge', !tabs);
   const f = floor() + 'px';

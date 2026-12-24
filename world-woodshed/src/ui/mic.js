@@ -34,9 +34,9 @@ export function MicToggle(opts = {}) {
     if (mine !== asked) { letGo(); return; }
     if (!ok) {
       note.textContent = Mic.state === 'denied' ? 'The microphone is blocked. Allow it for this site in your browser settings, then try again.' : 'This browser can’t use a microphone here.';
-      paint(); return;
+      wrap.classList.add('blocked'); paint(); return;
     }
-    active = true; Mic.setWanted(true);
+    active = true; Mic.setWanted(true); wrap.classList.remove('blocked');
     offLevel = Mic.on('level', ev => { fill.style.width = levelPct(ev.rms) + '%'; });
     note.textContent = opts.hint || '';
     paint();

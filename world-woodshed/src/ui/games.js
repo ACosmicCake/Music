@@ -2,7 +2,7 @@
    The scores are personal: kept in state.games (src/games.js) and synced to your other devices with the rest
    of your progress, never sent anywhere else. */
 import E from '../engine.js';
-import { h, hooks } from './core.js';
+import { h, hooks, isMini } from './core.js';
 
 export const GAMES = {
   tower: { title: 'The Tower', tool: 'tower' },
@@ -49,7 +49,7 @@ export function endCard({ title, score, rank, lines = [], again, extra }) {
    until you have a score in that game (game: its id), then folded under one line so Play is near the top. */
 export function HowTo({ game, goal, steps = [], scoring = [], ends, note }) {
   const sec = (title, items) => (items.length ? [h('h4', { text: title }), h('ul', { class: 'game-how-list' }, items.map(t => h('li', { text: t })))] : []);
-  const rules = h('details', { class: 'game-rules', open: game && E.gameScores(game).length ? null : true },
+  const rules = h('details', { class: 'game-rules', open: isMini() || (game && E.gameScores(game).length) ? null : true },
     h('summary', { text: 'How to play and how it scores' }),
     sec('How to play', steps), sec('Scoring', scoring),
     ends ? h('p', { class: 'small game-ends' }, h('b', { text: 'The run ends ' }), ends) : '',

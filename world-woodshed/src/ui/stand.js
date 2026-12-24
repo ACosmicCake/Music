@@ -4,7 +4,7 @@
    drawn here (TOOLS.tuner, TOOLS.recorder); Name it is src/ui/nameit.js; the click and drone are src/ui/keep.js.
    Opened from the top bar: the tuning fork (Tuner) and the stand (the part used last), and from Transcribe (K).
    What is still playing or recording shows in a small bar above the tabs (npBar) while its controls are out of sight. */
-import { h, ui, openTool, TOOLS, hooks, gearIcon } from './core.js';
+import { h, ui, openTool, TOOLS, hooks, gearIcon, isMini } from './core.js';
 import { Click, Drone, ClickCard, DroneCard, onKeep, stopKeep, keepLabel } from './keep.js';
 import { NameItPane } from './nameit.js';
 import { Take } from './recorder.js';
@@ -63,7 +63,8 @@ function place() {
   document.body.classList.toggle('stand-docked', side);
   document.body.classList.toggle('stand-open', !!panel);
   const y = floor();
-  if (panel) {
+  if (panel && isMini()) { panel.classList.remove('side'); panel.style.top = panel.style.bottom = ''; } // a small phone: the whole screen (mini.css)
+  else if (panel) {
     panel.classList.toggle('side', side);
     panel.style.bottom = side ? '0' : y + 'px';
     const top = document.querySelector('.topbar');
