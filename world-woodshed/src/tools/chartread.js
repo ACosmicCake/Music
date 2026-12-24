@@ -127,13 +127,19 @@ tool('chartread', {
             h('button', { class: 'btn brass', onclick: () => { stop(); st.seed = (Math.random() * 1e9) | 0; persist(); build(); drawAll(); } }, '↻ New chart')),
           h('p', { class: 'small muted', text: (STYLES.find(s => s.id === st.style) || STYLES[0]).about }));
       } else if (st.src === 'own') {
-        const ta = h('textarea', { class: 'cr-own', rows: 5, spellcheck: 'false', autocapitalize: 'off', 'aria-label': 'Your chord chart', value: st.own });
-        ta.value = st.own;
+        // what you type is kept as you type it, read or not
+        const ta = h('textarea', { class: 'cr-own', rows: 5, spellcheck: 'false', autocapitalize: 'off', 'aria-label': 'Your chord chart', oninput: () => { mine = null; exBtn.textContent = 'Example'; st.draft = ta.value.slice(0, 4000); persist(); } });
+        let mine = null; // your own text while the example stands in its place
+        const exBtn = h('button', { class: 'btn ghost', onclick: () => {
+          if (mine !== null) { ta.value = mine; mine = null; } else { mine = ta.value; ta.value = OWN_EXAMPLE; }
+          exBtn.textContent = mine === null ? 'Example' : 'Back to mine';
+        } }, 'Example');
+        ta.value = st.draft ?? st.own;
         setupCard.append(ta,
           h('p', { class: 'small muted', text: 'Bars split by | or new lines, one to four chords a bar (two or four share it evenly, three are 2 + 1 + 1 beats). % repeats the bar before. |: and :| are repeat signs, 1. and 2. start the endings, [A] names a section, and > before a chord pushes it an eighth early. Any chord the lookup reads works, slash chords too.' }),
           errors.length ? h('ul', { class: 'small bad-text' }, errors.slice(0, 6).map(e => h('li', { text: e }))) : '',
-          h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { st.own = ta.value.slice(0, 4000); stop(); persist(); build(); drawAll(); } }, 'Read this chart'),
-            h('button', { class: 'btn ghost', onclick: () => { ta.value = OWN_EXAMPLE; } }, 'Example')));
+          h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { st.own = ta.value.slice(0, 4000); st.draft = null; stop(); persist(); build(); drawAll(); } }, 'Read this chart'),
+            exBtn));
       } else {
         const list = tuneList();
         const groups = [...new Set(list.map(t => t.group || 'Tunes'))];

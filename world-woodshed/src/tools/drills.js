@@ -184,7 +184,8 @@ tool('drill', {
       stopAll(); holder.innerHTML = '';
       const vars = d.variations || [];
       const saved = E.state.settings.drillBpm || {};
-      let bpm = saved[d.id] || d.tempo[0], vi = 0, rotateEvery = E.state.settings.drillRotate ?? 2;
+      let bpm = saved[d.id] || d.tempo[0], vi = (E.state.settings.drillVar || {})[d.id] || 0, // where you left it
+         rotateEvery = E.state.settings.drillRotate ?? 2;
       const sig = { clean: 0, notClean: 0 };
       const report = () => { if (hooks.signal) hooks.signal('drill:' + d.id, sig); };
       const card = h('div', { class: 'card' });
@@ -202,11 +203,11 @@ tool('drill', {
       const grid = back.rhythm ? RhythmGrid(back.rhythm) : null;
       back.onStepVisual = i => { if (grid) grid.setNow(i); const c = back.chordAt(i); if (c) chordLbl.textContent = prettySym(c.sym); };
       function setTempo(v) { bpm = Math.max(30, Math.min(400, Math.round(v))); bpmLbl.textContent = bpm; const o = Object.assign({}, E.state.settings.drillBpm || {}); o[d.id] = bpm; E.setSetting('drillBpm', o); }
-      function setVar(i) { if (!vars.length) return; vi = ((i % vars.length) + vars.length) % vars.length; drawVar(); }
+      function setVar(i) { if (!vars.length) return; vi = ((i % vars.length) + vars.length) % vars.length; E.setSetting('drillVar', Object.assign({}, E.state.settings.drillVar || {}, { [d.id]: vi })); drawVar(); }
       function drawVar() {
         varBox.innerHTML = '';
         if (!vars.length) { if (grid) gridHome.append(grid.el); return; }
-        const v = vars[vi], notes = h('div', { class: 'stack' });
+        const v = vars[vi] || vars[vi = 0], notes = h('div', { class: 'stack' });
         varBox.append(h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow' }, h('span', { class: 'tv-word', text: 'Variation ' }), (vi + 1) + ' of ' + vars.length), h('b', { text: v.name })),
           h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => setVar(vi - 1) }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => setVar(vi + 1) }, '›'))));
         const how = h('p', { class: 'small', text: v.how }); // under what you play from
@@ -261,7 +262,7 @@ tool('drill', {
         h('div', { class: 'spread mn-aside', 'data-name': 'Backing' }, h('p', { class: 'small muted', text: 'Backing: ' + backingName + ' · goal ' + d.tempo[1] + ' ' + unit }), roundLbl),
         back.bars ? chordLbl : '', gridHome,
         h('div', { class: 'row clean-row' },
-          h('button', { class: 'btn brass', onclick: () => { sig.clean++; report(); const best = Object.assign({}, E.state.settings.drillBest || {}); best[d.id] = Math.max(best[d.id] || 0, bpm); E.setSetting('drillBest', best); setTempo(Math.min(d.tempo[1] + 20, bpm + 4)); setVar(vi + 1); toast('Clean. Up to ' + bpm); } }, 'Clean ✓ +4'),
+          h('button', { class: 'btn brass', onclick: () => { sig.clean++; report(); const best = Object.assign({}, E.state.settings.drillBest || {}); best[d.id] = Math.max(best[d.id] || 0, bpm); E.setSetting('drillBest', best); const was = bpm; setTempo(Math.max(bpm, Math.min(d.tempo[1] + 20, bpm + 4))); setVar(vi + 1); toast(bpm > was ? 'Clean. Up to ' + bpm : 'Clean at ' + bpm + ', well past the goal.'); } }, 'Clean ✓ +4'),
           h('button', { class: 'btn', onclick: () => { sig.notClean++; report(); setTempo(Math.max(30, bpm - 6)); toast('Back to ' + bpm + '. Rebuild it clean.'); } }, 'Not clean')),
         h('div', { class: 'row mn-aside', 'data-name': 'Change variation' }, h('span', { class: 'small muted', text: 'Change variation every' }),
           (() => { const s2 = h('select', { 'aria-label': 'Rounds per variation' }); [[0, 'never (stay)'], [1, 'round'], [2, '2 rounds'], [4, '4 rounds']].forEach(([v, t]) => s2.append(h('option', { value: String(v), selected: v === rotateEvery ? true : null, text: t }))); s2.onchange = () => { rotateEvery = +s2.value; E.setSetting('drillRotate', rotateEvery); }; return s2; })()),

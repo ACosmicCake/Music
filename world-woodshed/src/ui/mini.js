@@ -8,7 +8,7 @@
 import { h, ui, view, hooks, TOOLS, isMini, back, go, TABS } from './core.js';
 import { openStand } from './stand.js';
 import { optionsCard } from './dock.js';
-import { pageMenu } from './lines.js';
+import { pageMenu, foldName } from './lines.js';
 import './mini.css';
 
 const ICONS = {
@@ -66,7 +66,8 @@ export const closeLayers = () => { while (layers.length) layers[layers.length - 
 /* A card of the tool, opened over it: it is the same element, moved here and put back, so what you set works at once */
 export const nameOf = el => {
   if (el.dataset.name) return el.dataset.name;
-  const t = el.matches('details') ? el.querySelector(':scope > summary') : el.querySelector('h2, h3, h4, .eyebrow');
+  if (el.matches('details')) return foldName(el);
+  const t = el.querySelector('h2, h3, h4, .eyebrow');
   return t ? t.textContent.trim() : '';
 };
 export function openCard(el, name) {

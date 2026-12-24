@@ -126,6 +126,7 @@ function scalePage(body, p, ctx) {
   const practise = h('div');
   // the neck first, then what is said about the scale
   const about = h('div', { class: 'stack' }), page = stage({ play: [card, chordsCard], read: about, side: practise, label: 'About this scale' });
+  const read = page.querySelector('.st-read'); // kept, as the mini layout moves it off the page while it is open
   body.append(page);
   const fb = Fretboard({ label: sc.name + ' on the neck', onTap: (si, f) => { A.ensure(); A.fresh(); sound(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2); } });
   const all = cards();
@@ -143,7 +144,7 @@ function scalePage(body, p, ctx) {
       also.length ? h('p', { class: 'small muted', text: 'Also known as: ' + [...new Set(also)].join(' · ') }) : null,
       sc.note ? h('p', { class: 'small', text: sc.note }) : null
     ].filter(Boolean));
-    page.querySelector('.st-read').hidden = !about.children.length;
+    read.hidden = !about.children.length;
     card.append(...[
       sc.micro ? h('p', { class: 'small sc-microhint', text: '◆ Diamonds sit between the frets: microtones, off the twelve notes. With an extra fret there (a custom fret job) you can play them as written; on a standard neck, bend up from the fret below or slide into them.' }) : null,
       h('div', { class: 'row' },

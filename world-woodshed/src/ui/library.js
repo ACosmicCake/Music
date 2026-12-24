@@ -618,7 +618,10 @@ tool('piece', {
     const id = ctx.params.entry, e = id && L.getEntry(id);
     ctx.setActive(true); // you are playing, not tapping: the time counts while the piece is open
     if (!e) {
-      body.append(h('div', { class: 'card' }, h('p', { text: id ? 'This song was deleted.' : 'No song to practise yet: mark one as Learning and it comes up here.' }), h('button', { class: 'btn small', onclick: () => go('library') }, 'Open Songs')));
+      // opened on its own rather than by the plan: pick one of the songs you are learning, then those you know
+      const mine = ctx.block ? [] : ['learning', 'learned'].flatMap(s => L.listEntries().filter(x => x.status === s)).slice(0, 8);
+      body.append(h('div', { class: 'card stack' }, h('p', { text: id ? 'This song was deleted.' : mine.length ? 'Which song?' : 'No song to practise yet: mark one as Learning and it comes up here.' }),
+        mine.map(x => h('button', { class: 'btn', onclick: () => openTool('piece', { params: { entry: x.id }, returnTab: 'library' }) }, x.title)), h('button', { class: 'btn small', onclick: () => go('library') }, 'Open Songs')));
       return leave;
     }
     const card = h('section', { class: 'card stack' }, h('h2', { text: e.title }), e.by ? h('p', { class: 'muted', text: e.by }) : '');

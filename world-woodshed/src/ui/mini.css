@@ -253,7 +253,7 @@ html.mini .cr-nowcell > .cr-box { grid-column: 2; grid-row: 1 / span 2; width: 5
 html.mini .cr-now + * { margin-top: 0; }
 html.mini .orb { width: 90px; height: 90px; }
 html.mini .kc-click .spread { flex-wrap: nowrap; }
-html.mini .kc-dots { flex-wrap: nowrap; gap: 4px; }
+html.mini .kc-dots { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 48px; }
 html.mini .kc-dots span { width: 9px; height: 9px; }
 html.mini .kc-click .seg button { min-width: 30px; padding: 3px 4px; }
 html.mini .kc-click .eyebrow { font-size: 0.7rem; }
@@ -379,7 +379,25 @@ html.mini-side .dk-done { flex-direction: column; height: 100%; }
 html.mini-side body:has(.dock:not([hidden])) .mn-layer.mn-card { bottom: 0; right: calc(78px + env(safe-area-inset-right, 0px)); }
 html.mini-side body.mn-sing .remind-line:not(.posture) { left: 48px; right: 86px; top: 0; height: 30px; border-bottom: 1px solid var(--line); }
 /* a neck as wide as the space between, all twelve frets */
-html.mini-side .fretboard, html.mini-side :is(.id-neck, .wi-neck) .fretboard, html.mini-side .cr-slots ~ .fretwrap .fretboard { min-width: min(572px, (var(--room) - 40px) * 2.8); }
+/* --above: what stands over the neck on that page, so the whole neck stays on the screen under it */
+html.mini-side .fretboard, html.mini-side :is(.id-neck, .wi-neck) .fretboard, html.mini-side .cr-slots ~ .fretwrap .fretboard { min-width: min(572px, (var(--room) - var(--above, 40px)) * 2.8); }
+html.mini-side .card:has(> .arp-strip) { --above: 90px; gap: 6px; }
+html.mini-side .arp-strip .chip { min-height: 30px; padding-block: 2px; }
+html.mini-side .card:has(> .cr-slots) { --above: 54px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+html.mini-side .card:has(> .cr-slots) > :not(.prompt, .cr-slots) { grid-column: 1 / -1; }
+html.mini-side .cr-sub { display: none; }
+html.mini-side .fn-card { --above: 58px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+html.mini-side .fn-card > :not(.prompt, .fn-sub, .microw) { grid-column: 1 / -1; }
+html.mini-side .fn-card > .microw { grid-column: 2; grid-row: 1 / span 2; }
+html.mini-side .card:has(> .mn-only .mn-pick):has(> .fretwrap) { --above: 82px; }
+html.mini-side .card:has(> .mn-pick):has(> .kv) { --above: 82px; }
+html.mini-side .mn-pick ~ .kv > :nth-child(n + 3) { display: none; }
+html.mini-side .wi-nav button { min-height: 30px; padding-block: 2px; }
+html.mini-side .wi-neck { --above: 82px; }
+html.mini-side .wi-result:has(+ .wi-neck) > p.muted { display: none; }
+/* the seven letters on one line under the staff */
+html.mini-side .sr-letters { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+html.mini-side .sr-staff.sr-card .ww-staff { max-height: 96px; }
 html.mini-side .sess-row > .sl-what, html.mini-side .sl-ribbon { display: none; }
 html.mini-side .sessline { height: 100%; padding: 0; }
 html.mini-side .sess-row { justify-content: space-between; }
@@ -398,6 +416,18 @@ html.mini-side .tw-card > .row { flex-wrap: nowrap; }
 html.mini-side .ud-card .tappad { min-height: 60px; }
 html.mini-side .td-pad { min-height: 84px; }
 html.mini-side :is(.td-wrap, .tr-wrap) { display: none; }
+/* Parrot and Opening Night: the pad and the mic side by side, so the dots and the staff have the height */
+html.mini-side .ud-card > div:has(> .tappad + .microw), html.mini-side .ud-card > div > div:has(> .tappad + .microw) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+html.mini-side .ud-card:has(.pr-wrap) { grid-template-rows: auto minmax(0, 1fr); }
+html.mini-side .ud-card:has(.on-crowd) .on-staff.now { min-height: auto; }
+html.mini-side .ud-card:has(.on-crowd) :is(.on-staff.next, .on-status) { display: none; }
+html.mini-side .ud-card:has(.on-crowd) .on-staff .ww-staff { max-height: 78px; width: 100%; }
+html.mini-side .ud-card:has(.on-crowd) .tappad { min-height: 48px; }
+html.mini-side .ud-card .micbtn { width: 48px; padding: 0; justify-content: center; }
+html.mini-side .ud-card .micbtn > span:not(.micmeter) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.mini-side .ud-card:has(.on-crowd) > .microw { grid-column: 2; }
+html.mini-side .ud-card:has(.on-crowd) > .microw ~ div { grid-column: 1; grid-row: 4; }
+html.mini-side .ud-card:has(.on-crowd) > .microw { grid-row: 4; align-self: center; }
 html.mini-side .tuner > .spread:has(.tn-mode), html.mini-side .tn-mode { display: none; }
 html.mini-side .techvar .fretboard { min-width: min(572px, (var(--room) - 92px) * 2.8); }
 html.mini-side .card.ff-card:has(> .tw-hud) { height: auto; }

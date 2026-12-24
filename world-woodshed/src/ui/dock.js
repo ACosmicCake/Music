@@ -172,6 +172,8 @@ export function setFloor() {
 export function bootDock() {
   document.body.append(el);
   hooks.dock = dock; hooks.clearDock = clearDock;
+  // Escape while the tool plays presses its Stop (core.js)
+  hooks.stopPlaying = () => { if (!isPlaying() || now.live || now.play.disabled) return false; now.play.click(); return true; };
   hooks.onScreen.push(() => setFloor());
   window.addEventListener('resize', setFloor);
   if (window.ResizeObserver) { const ro = new ResizeObserver(setFloor); ro.observe(el); ro.observe(document.querySelector('.tabs')); }

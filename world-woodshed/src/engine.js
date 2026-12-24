@@ -774,7 +774,7 @@ function techResult(id, clean) {
   const ex = D.EXERCISES.find(e => e.id === id), t = techState(id);
   if (clean) {
     t.best = Math.max(t.best, t.bpm);
-    t.bpm = Math.min(ex.target + 40, t.bpm + 4);
+    t.bpm = Math.max(t.bpm, Math.min(ex.target + 40, t.bpm + 4)); // never slower for a clean one set higher by hand
     t.sloppy = 0;
   } else {
     t.sloppy = (t.sloppy || 0) + 1;

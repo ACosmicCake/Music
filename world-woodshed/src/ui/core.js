@@ -13,7 +13,7 @@ import { addBtn, toolThing, turnsUpStrip } from './things.js';
 
 export const PAGES = {};
 // filled in by other modules (session.js) to avoid import cycles
-export const hooks = { dock: null, clearDock: null, closeStand: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onMini: null, onScreen: [] };
+export const hooks = { dock: null, clearDock: null, closeStand: null, onSessionTick: null, afterNav: null, signal: null, openLesson: null, trainTools: null, onMini: null, stopPlaying: null, onScreen: [] };
 
 export const view = document.getElementById('view');
 const tabsEl = document.getElementById('tabs');
@@ -54,9 +54,14 @@ export const choice = arr => arr[Math.floor(Math.random() * arr.length)];
 export const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const pc = m => ((Math.round(m) % 12) + 12) % 12;
 export const noteName = m => D.NOTE_NAMES[pc(m)];
-export function toast(msg) {
-  const t = h('div', { class: 'toast', role: 'status', text: msg });
-  document.body.append(t); setTimeout(() => t.remove(), 2200);
+/* A short message over the page, one at a time (the next takes its place), up long enough to read.
+   act: [label, fn], a button in it such as Undo, which keeps it up for 7 s */
+let toastNow = null;
+export function toast(msg, act) {
+  if (toastNow) toastNow.remove();
+  const t = toastNow = h('div', { class: 'toast' + (act ? ' has-act' : ''), role: 'status' }, h('span', { text: msg }), act ? h('button', { type: 'button', onclick: () => { t.remove(); act[1](); } }, act[0]) : null);
+  document.body.append(t);
+  setTimeout(() => t.remove(), act ? 7000 : Math.min(7000, Math.max(2200, 900 + String(msg).length * 55)));
 }
 /* ---------- when something breaks ----------
    A failure while drawing a page or a tool should never leave a blank screen with no way out: it is logged,
@@ -288,6 +293,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || !ui.runner) return;
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (document.querySelector('[role="dialog"]')) return;
+  if (hooks.stopPlaying && hooks.stopPlaying()) return; // what plays stops first; Escape again leaves
   const bk = view.querySelector('.rh-back');
   if (bk) bk.click(); else back();
 });

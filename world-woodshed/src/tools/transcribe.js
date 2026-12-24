@@ -1226,7 +1226,7 @@ export default function transcribe(UI) {
           if (document.activeElement !== speedIn) speedIn.value = pc;
           speedLbl.textContent = pc + '%'; semisLbl.textContent = st; deckSemis.textContent = st;
           deckSpeed.textContent = pc + '%' + (P.semis ? ' · ' + (P.semis > 0 ? '+' : '') + P.semis : '');
-          root.querySelectorAll('[data-speed]').forEach(c => c.setAttribute('aria-pressed', String(+c.dataset.speed === pc)));
+          [...presets.children, ...deckPresets.children].forEach(c => c.setAttribute('aria-pressed', String(+c.dataset.speed === pc)));
         };
         const semi = d => h('button', { class: 'btn small', 'aria-label': d > 0 ? 'Transpose up a semitone' : 'Transpose down a semitone', onclick: () => setSemis(P.semis + d) }, d > 0 ? '+1' : '−1');
         const trainer = P.trainer;

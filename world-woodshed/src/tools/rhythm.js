@@ -2,7 +2,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
-import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast, isMini } from '../ui/core.js';
+import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast, isMini, covered } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import Mic from '../listen.js';
@@ -153,11 +153,12 @@ export function describeOffset(meanMs) {
 /* Tap input. With opts.mic, the player can switch to playing on the guitar: each attack the mic
    hears counts as a tap, already corrected for latency (ev.micTime, audio clock). */
 export function TapPad(onTap, label = 'Tap here (or space bar)', opts = {}) {
-  const pad = h('button', { class: 'tappad', type: 'button' }, isMini() ? label.replace(' (or space bar)', '') : label);
+  if (isMini()) label = label.replace(' (or space bar)', '');
+  const pad = h('button', { class: 'tappad', type: 'button' }, label);
   const flash = () => { pad.classList.add('flash'); setTimeout(() => pad.classList.remove('flash'), 80); };
   const fire = ev => { ev.preventDefault(); onTap(ev); flash(); };
   pad.addEventListener('pointerdown', fire);
-  const key = ev => { if (ev.code === 'Space' && !ev.repeat && !(ev.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName))) fire(ev); };
+  const key = ev => { if (ev.code === 'Space' && !ev.repeat && !covered() && !(ev.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName))) fire(ev); };
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   document.addEventListener('keydown', key);
   let micOff = null, micT = null;

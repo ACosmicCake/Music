@@ -728,19 +728,20 @@ tool('free', {
   desc: 'A timer, your notes and an optional click for anything that isn\'t in the app: pieces, songs, études.',
   render(body, ctx) {
     const p = ctx.params || {};
-    let bpm = p.bpm || 80, loop = null;
+    const kept = E.state.settings.freeBpm || {}, item = String(p.title || '').slice(0, 80) + '|' + (p.bpm || ''); // each item's own tempo, until its tempo in the routine is changed
+    let bpm = kept[item] || p.bpm || 80, loop = null;
     const t0 = Date.now();
     const card = h('div', { class: 'card' }); body.append(card);
     if (p.title && p.title !== 'Free practice') card.append(h('h2', { text: p.title }));
     if (p.notes) card.append(h('p', { class: 'notes', text: p.notes }));
     const clock = h('div', { class: 'big-number mono', role: 'timer', 'aria-label': 'Time practised', text: '0:00' });
-    const bpmLbl = h('b', { class: 'mono', text: bpm + ' bpm' });
-    const btn = h('button', { class: 'btn' }, '▶ Click');
-    const range = h('input', { type: 'range', min: 30, max: 240, value: bpm, 'aria-label': 'Tempo' });
-    range.oninput = () => { bpm = +range.value; bpmLbl.textContent = bpm + ' bpm'; }; // the click reads it on every beat
-    function start() { A.ensure(); loop = A.Loop({ steps: 4, stepDur: () => 60 / bpm, onStep: (i, t) => A.hit(i === 0 ? 'clickHi' : 'click', t, 0.9) }); loop.start(); btn.textContent = '■ Stop click'; ctx.setActive(true); }
+    const bpmLbl = h('b', { text: bpm });
+    const btn = h('button', { class: 'btn primary' }, '▶ Click');
+    const nudge = d => { bpm = Math.max(30, Math.min(260, bpm + d)); bpmLbl.textContent = bpm; E.setSetting('freeBpm', Object.assign({}, E.state.settings.freeBpm || {}, { [item]: bpm })); }; // the click reads it on every beat
+    function start() { A.ensure(); loop = A.Loop({ steps: 4, stepDur: () => 60 / bpm, onStep: (i, t) => A.hit(i === 0 ? 'clickHi' : 'click', t, 0.9) }); loop.start(); btn.textContent = '■ Stop'; ctx.setActive(true); }
     btn.onclick = () => { if (loop) { loop.stop(); loop = null; btn.textContent = '▶ Click'; } else start(); };
-    card.append(h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Time on this' }), clock), h('div', { class: 'row' }, btn, bpmLbl)), range,
+    ctx.dock({ play: btn, tempo: { label: bpmLbl, nudge } });
+    card.append(h('div', { class: 'spread' }, h('div', { class: 'stack', style: { gap: '0' } }, h('span', { class: 'eyebrow', text: 'Time on this' }), clock)),
       h('p', { class: 'small muted', text: 'Pick a small goal for this block: two clean bars, one passage at a new tempo, a song from memory. Record yourself once at the end.' }));
     ctx.setActive(true);
     const tm = setInterval(() => { const sec = Math.floor((Date.now() - t0) / 1000); clock.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }, 1000);
@@ -772,7 +773,8 @@ tool('away', {
   tab: 'skills', skill: null, title: 'No-guitar drills', eyebrow: 'Practice away from the instrument',
   desc: 'Finger independence on a tabletop, konnakol, seeing scales and arpeggios on the neck in your head and singing scale degrees. All you need is the phone.',
   render(body, ctx) {
-    let drill = (ctx.params || {}).drill || 'fingers';
+    const asked = (ctx.params || {}).drill, last = E.state.settings.awayDrill;
+    let drill = DRILLS[asked] ? asked : DRILLS[last] ? last : 'fingers'; // the one you did last
     let loop = null, drone = null, cleanupExtra = null;
     const seg = h('div', { class: 'seg big wrap mn-aside', 'data-name': 'Pick a drill' });
     const holder = h('div', { class: 'section' });
@@ -782,27 +784,23 @@ tool('away', {
     function drawSeg() {
       seg.innerHTML = '';
       line.replaceChildren(pick(DRILLS[drill].split(' (')[0].split(':')[0], seg, 'Pick a drill'));
-      Object.entries(DRILLS).forEach(([k, t]) => seg.append(h('button', { 'aria-pressed': k === drill ? 'true' : 'false', onclick: () => { drill = k; closeLayers(); drawSeg(); show(); } }, t.split(' (')[0].split(':')[0])));
+      Object.entries(DRILLS).forEach(([k, t]) => seg.append(h('button', { 'aria-pressed': k === drill ? 'true' : 'false', onclick: () => { drill = k; E.setSetting('awayDrill', k); closeLayers(); drawSeg(); show(); } }, t.split(' (')[0].split(':')[0])));
     }
-    // a metronome row shared by the timed drills
+    // Start, the tempo and Reveal, in the dock; each drill comes back at the tempo it was left at
+    const tempos = () => E.state.settings.awayBpm || {};
     function clickRow(state, onStart, onStop, extra) {
-      const lbl = h('b', { class: 'mono', text: state.bpm + ' bpm' });
+      const lbl = h('b', { text: state.bpm });
       const btn = h('button', { class: 'btn primary' }, '▶ Start');
-      const set = v => { state.bpm = Math.max(30, Math.min(220, v)); lbl.textContent = state.bpm + ' bpm'; }; // the click reads it on every beat
-      const more = [].concat(extra || []);
+      const nudge = d => { state.bpm = Math.max(30, Math.min(220, state.bpm + d)); lbl.textContent = state.bpm; E.setSetting('awayBpm', Object.assign({}, tempos(), { [drill]: state.bpm })); }; // the click reads it on every beat
       btn.onclick = () => { if (loop) { stopAll(); btn.textContent = '▶ Start'; onStop && onStop(); } else { onStart(); btn.textContent = '■ Stop'; } };
-      if (isMini()) { // Start, the tempo and Reveal in the dock
-        const n = h('b', { text: state.bpm });
-        ctx.dock({ play: btn, extra: more, tempo: { label: n, nudge: d => { set(state.bpm + d); n.textContent = state.bpm; } } });
-        return '';
-      }
-      return h('div', { class: 'row' }, btn, h('button', { class: 'btn small', onclick: () => set(state.bpm - 4) }, '−4'), lbl, h('button', { class: 'btn small', onclick: () => set(state.bpm + 4) }, '+4'));
+      ctx.dock({ play: btn, extra: [].concat(extra || []), tempo: { label: lbl, nudge } });
+      return '';
     }
     function show() {
       stopAll(); holder.innerHTML = '';
       const card = h('div', { class: 'card' }); holder.append(card);
       if (drill === 'fingers') {
-        const st = { bpm: 60, pat: '1234' };
+        const st = { bpm: tempos().fingers || 60, pat: '1234' };
         const big = h('div', { class: 'big-number mono finger', text: '—' });
         const sel = selectEl('fing-pat', 'Pattern', Object.keys(FINGER_PATTERNS).map(k => ({ value: k, text: k === 'pairs' ? '1+3 / 2+4 pairs' : k.split('').join('-') })), st.pat, v => { st.pat = v; });
         card.append(h('h2', { class: 'mn-gone', text: 'Finger independence' }),
@@ -815,7 +813,7 @@ tool('away', {
           }, () => { big.textContent = '—'; }),
           h('ul', { class: 'list small mn-aside', 'data-name': 'Tips' }, h('li', { text: 'Two minutes per hand, then swap. Index = 1, little finger = 4.' }), h('li', { text: 'Go up 4 bpm only when no other finger lifts.' }), h('li', { text: 'Picking hand: tap thumb–index–middle–ring (p-i-m-a) the same way.' })));
       } else if (drill === 'konnakol') {
-        const st = { bpm: 70, group: 3 };
+        const st = { bpm: tempos().konnakol || 70, group: 3 };
         const syl = h('div', { class: 'syllables' });
         const sel = selectEl('kon-grp', 'Group', [[4, 'Fours: ta ka di mi'], [3, 'Threes: ta ki ta'], [5, 'Fives: ta di ki na tom'], [7, 'Sevens: ta ki ta ta ka di mi']].map(([v, t]) => ({ value: String(v), text: t })), String(st.group), v => { st.group = +v; drawSyl(-1); });
         function drawSyl(on) {
@@ -825,7 +823,7 @@ tool('away', {
           for (let i = 0; i < total; i++) syl.append(h('span', { class: 'syl' + (i % st.group === 0 ? ' acc' : '') + (i % 4 === 0 ? ' beat' : '') + (i === on ? ' on' : ''), text: g[i % st.group] }));
         }
         drawSyl(-1);
-        card.append(h('h2', { text: 'Konnakol: say and clap' }),
+        card.append(h('h2', { class: 'mn-gone', text: 'Konnakol: say and clap' }),
           h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Clap on every click (the beat). Speak four syllables per beat, and accent the first syllable of each group. With groups of 3, 5 or 7 the accents drift across the beats and land back on beat 1 at the end of the cycle.' }),
           h('div', { class: 'formgrid' }, sel), syl,
           clickRow(st, () => {
@@ -845,7 +843,7 @@ tool('away', {
         const st = {
           scale: known(p.scale) ? p.scale : known(saved.scale) ? saved.scale : 'major',
           tonic: Number.isInteger(p.tonic) ? p.tonic : Number.isInteger(saved.tonic) ? saved.tonic : 7,
-          start: null, bpm: 60, click: saved.click !== false
+          start: null, bpm: tempos()[drill] || 60, click: saved.click !== false
         };
         const persist = () => E.setSetting('visualise', { scale: st.scale, tonic: st.tonic, click: st.click });
         const prompt = h('div', { class: 'prompt' });
@@ -890,7 +888,7 @@ tool('away', {
           h('div', { class: 'row' },
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.click ? true : null, onchange: e => { st.click = e.target.checked; persist(); } }), 'Click sound'),
             h('button', { class: 'btn small ghost mn-act', onclick: () => statsPage({ section: 'scales' }) }, 'Time on every scale →')),
-          h('div', { class: 'row' }, isMini() ? null : revealBtn,
+          h('div', { class: 'row' },
             h('button', { class: 'btn ghost mn-act', onclick: surprise }, 'Surprise me')),
           fbWrap,
           h('p', { class: 'small muted mn-aside', 'data-name': 'Why', text: 'Mental practice works: players who rehearse in their heads keep much of their progress. Do the same with a piece you are learning.' }));
@@ -905,7 +903,7 @@ tool('away', {
           chord: known(p.chord) ? p.chord : known(saved.chord) ? saved.chord : 'maj7',
           root: Number.isInteger(p.root) ? p.root : Number.isInteger(saved.root) ? saved.root : 7,
           prog: progOf(saved.prog || 'iiVI').id, key: Number.isInteger(saved.key) ? saved.key : 0, bars: saved.bars || 2,
-          start: null, bpm: 60, click: saved.click !== false
+          start: null, bpm: tempos()[drill] || 60, click: saved.click !== false
         };
         const persist = () => E.setSetting('visArp', { mode: st.mode, chord: st.chord, root: st.root, prog: st.prog, key: st.key, bars: st.bars, click: st.click });
         const prompt = h('div', { class: 'prompt' }), nextLbl = h('p', { class: 'small muted' });
@@ -980,7 +978,7 @@ tool('away', {
           }, null, revealBtn),
           h('div', { class: 'row' },
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.click ? true : null, onchange: e => { st.click = e.target.checked; persist(); } }), 'Click sound')),
-          h('div', { class: 'row' }, isMini() ? null : revealBtn,
+          h('div', { class: 'row' },
             h('button', { class: 'btn ghost mn-act', onclick: surprise }, 'Surprise me')),
           answer, fbWrap,
           h('p', { class: 'small muted mn-aside', 'data-name': 'Spell it first', text: 'Spell each chord before you picture it: knowing that G7 is G B D F makes finding it on the neck much faster.' }));
@@ -1008,12 +1006,11 @@ tool('away', {
         const droneBtn = h('button', { class: 'btn' }, 'Start drone');
         droneBtn.onclick = () => { A.ensure(); if (drone) { drone.stop(); drone = null; droneBtn.textContent = 'Start drone'; ctx.setActive(false); } else { drone = A.Drone(tonic); drone.start(); droneBtn.textContent = 'Stop drone'; ctx.setActive(true); } };
         next();
-        card.append(h('h2', { text: 'Sing the degrees' }),
-          h('p', { text: 'A drone holds the tonic (Sa, Do, 1). Sing the degree shown, hold it against the drone, then tap Check to hear the right note. Sing quietly; humming is fine.' }),
+        ctx.dock({ play: h('button', { class: 'btn primary', onclick: () => { A.ensure(); A.fresh(); A.note(tonic + 12 + cur.semi, A.now() + 0.02, 0.8, 1.6); } }, '▶ Check'),
+          extra: [h('button', { class: 'btn brass', onclick: next }, 'Next →')] });
+        card.append(h('h2', { class: 'mn-gone', text: 'Sing the degrees' }),
+          h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'A drone holds the tonic (Sa, Do, 1). Sing the degree shown, hold it against the drone, then tap Check to hear the right note. Sing quietly; humming is fine.' }),
           droneBtn, prompt, sub, mic.el, sungEl,
-          h('div', { class: 'row' },
-            h('button', { class: 'btn primary', onclick: () => { A.ensure(); A.fresh(); A.note(tonic + 12 + cur.semi, A.now() + 0.02, 0.8, 1.6); } }, '▶ Check'),
-            h('button', { class: 'btn brass', onclick: next }, 'Next degree →')),
           h('p', { class: 'small muted', text: 'Singing builds the same inner ear that lets you play what you hear.' }));
       }
     }
