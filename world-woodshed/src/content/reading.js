@@ -437,6 +437,7 @@ function tryMelody(L, key, rng, o) {
   const lo = dia[0], hi = dia[dia.length - 1];
   const seq = [start], spells = [null];
   const leapP = L.leaps || 0.3;
+  const lean = m => (L.hot && L.hot.includes(m % 12) ? L.hotW : 1); // a key drill's sharps or flats come up more
   const idxOf = m => dia.indexOf(m);
   let forced = null;
   for (let i = 1; i < n; i++) {
@@ -463,6 +464,7 @@ function tryMelody(L, key, rng, o) {
       });
       const ok = opts.filter(([m]) => Math.abs(m - prev) <= L.maxLeap && m !== prev);
       if (!ok.length) return null;
+      ok.forEach(x => { x[1] *= lean(x[0]); });
       seq.push(pickW(ok, x => x[1] / (1 + Math.abs(x[0] - prev) / 5), rng)[0]); spells.push(null);
       continue;
     }
@@ -499,6 +501,7 @@ function tryMelody(L, key, rng, o) {
       const nm = (m - mid) / Math.max(4, (hi - lo) / 2);
       w *= Math.exp(-nm * nm * 0.8);
       if (d === 0 && prev2 === prev) w = 0;
+      if (d !== 0) w *= lean(m);
       if (phraseEnd[i]) w *= restful.includes(m % 12) ? 2.5 : 0.5;
       cand.push([m, w]);
     });
