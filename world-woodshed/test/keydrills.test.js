@@ -27,8 +27,17 @@ describe('key signature drills', () => {
   });
   it('asks for the notes the signature changes more often, and names them by it', () => {
     const cards = keyCards('Eb', 'first'), n = m => cards.filter(x => x === m).length;
-    expect(n(63)).toBe(3); expect(n(65)).toBe(1); // E♭ against F
+    expect(n(63)).toBe(4); expect(n(65)).toBe(1); // E♭ against F
+    ALL.forEach(key => PLACES.forEach(P => { const hot = changedPcs(key), cs = keyCards(key, P.id); if (hot.length) expect(cs.filter(m => hot.includes(m % 12)).length / cs.length, key + ' ' + P.id).toBeGreaterThanOrEqual(0.5); }));
     ALL.forEach(key => keyCards(key, 'p5').forEach(m => { const c = noteCard(keyLevel(key, { place: 'p5' }), m); expect(c.key).toBe(key); expect(c.alter !== 0).toBe(changedLetters(key).includes(c.letter)); }));
+  });
+  it('writes melodies that go to the notes the signature changes', () => {
+    // the share a melody would have without leaning to them: 12%, 28%, 43% and 56% for one to four
+    [[1, 0.22], [2, 0.42], [3, 0.55], [4, 0.65], [5, 0.72], [6, 0.8]].forEach(([n, least]) => {
+      let hits = 0, all = 0;
+      ALL.filter(k => Math.abs(KEYS[k].fifths) === n).forEach(key => { for (let i = 0; i < 60; i++) genMelody(keyLevel(key), { bars: 8 }).bars.flat().forEach(x => { if (x.midi == null) return; all++; if (changedPcs(key).includes(x.midi % 12)) hits++; }); });
+      expect(hits / all, n + ' changed').toBeGreaterThan(least);
+    });
   });
   it('spells a minor key\'s raised 7th on its own letter', () => {
     expect(spell(65, 'F#m').name).toBe('E♯'); expect(spell(60, 'C#m').name).toBe('B♯'); expect(spell(60, 'C#m').octave).toBe(3);

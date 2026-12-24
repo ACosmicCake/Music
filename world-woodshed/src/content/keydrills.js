@@ -31,6 +31,9 @@ export const RHYTHMS = [
   { id: 'eighths', name: 'With eighths', from: 10 },
   { id: 'level', name: 'As on my level' }
 ];
+/* How much more often a melody goes to a note the signature changes (Pan's request: more of them to drill), by how
+   many it changes: with one or two they would hardly come up, with six almost every note is one already */
+const LEAN = [1, 8, 6, 4, 3, 2, 1];
 /* The level a key is drilled at, in the shape the Notes and Melody modes read: the key's own notes in the place
    picked, that key alone. A minor key's 7th is raised on the way home where that needs no double sharp. */
 export function keyLevel(key, { place = 'first', rhythm = 'long', level = 1 } = {}) {
@@ -42,14 +45,17 @@ export function keyLevel(key, { place = 'first', rhythm = 'long', level = 1 } = 
   for (let m = P.lo; m <= P.hi; m++) if (scale.includes(m % 12) || (lead && m % 12 === raised)) notes.push(m);
   return Object.assign({}, L, {
     id: 'k' + key, drill: key, item: 'key:' + key, libName: 'in ' + keyName(key), name: keyName(key), keys: [key], notes, lead, position: P.position || null,
-    chromatic: 0, chords: null, tab: false, repeats: false, arts: false, maxLeap: 7, leaps: 0.3, focus: []
+    chromatic: 0, chords: null, tab: false, repeats: false, arts: false, maxLeap: 7, leaps: 0.3, focus: [],
+    hot: changedPcs(key), hotW: LEAN[Math.abs(K.fifths)]
   });
 }
-/* the cards for a key: its own notes, those the signature changes three times as likely */
+/* the cards for a key: its own notes, those the signature changes at least four times as likely, and about as many
+   of them as of all the others together when there are only one or two */
 export function keyCards(key, place) {
-  const P = PLACES.find(p => p.id === place) || PLACES[0], scale = keyScale(key), hot = changedPcs(key), out = [];
-  for (let m = P.lo; m <= P.hi; m++) if (scale.includes(m % 12)) { out.push(m); if (hot.includes(m % 12)) out.push(m, m); }
-  return out;
+  const P = PLACES.find(p => p.id === place) || PLACES[0], scale = keyScale(key), hot = changedPcs(key), own = [];
+  for (let m = P.lo; m <= P.hi; m++) if (scale.includes(m % 12)) own.push(m);
+  const n = own.filter(m => hot.includes(m % 12)).length, times = n ? Math.max(4, Math.ceil((own.length - n) / n)) : 1;
+  return own.flatMap(m => (hot.includes(m % 12) ? Array(times).fill(m) : [m]));
 }
 
 /* ---------- the signature quiz ---------- */
