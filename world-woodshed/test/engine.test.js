@@ -168,6 +168,12 @@ describe('technique tempo', () => {
     expect(E.state.tech.altpick.bpm).toBe(120);
     expect(t.bpm).toBe(120);
   });
+  it('a clean attempt at a tempo set above the top of the ladder does not slow it down', () => {
+    E.setTechBpm('altpick', 240);
+    const set = E.techState('altpick').bpm;
+    E.techResult('altpick', true);
+    expect(E.techState('altpick').bpm).toBeGreaterThanOrEqual(set);
+  });
 });
 
 describe('the last days', () => {

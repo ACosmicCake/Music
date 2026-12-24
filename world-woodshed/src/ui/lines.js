@@ -23,8 +23,10 @@ export const parts = list => {
   return [lines(list.map(([name, el, meta]) => line(name, meta, () => hooks.openCard(el, name)))), ...list.map(x => x[1])];
 };
 /* The same for the folds a page has: they become one list where the first one stood */
+/* The name on a fold's line: its title, without the word about it that stands beside it */
+export const foldName = d => { const s = d.querySelector(':scope > summary'), b = s && s.querySelector('h2, h3, h4, b'); return s ? (b || s).textContent.trim() : ''; };
 export function foldParts(root) {
   const all = [...root.children].filter(x => x.tagName === 'DETAILS'); if (!all.length) return;
   const at = document.createComment(''); all[0].before(at);
-  at.replaceWith(...parts(all.map(d => [d.querySelector(':scope > summary').textContent.trim(), d])));
+  at.replaceWith(...parts(all.map(d => [foldName(d), d])));
 }

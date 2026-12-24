@@ -2,7 +2,7 @@
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
-import { view, h, toast, go, PAGES, hooks, back } from './core.js';
+import { view, h, toast, go, PAGES, hooks, back, ui } from './core.js';
 import { BLOCKS, BLOCK_ORDER, CATS, PATTERNS, DRILLS, TEMPLATES, awayBlocks, needsGuitar, warmScales, describe, blockTitle, newBlock, fromTemplate, setTotal, syncWeights, totalOf, fmtMin, fmtClock, placeBreaks, blockDef } from '../routines.js';
 import { startSession, runCurrent, jump, finishScreen, finishEarly, discardSession, togglePause, autoAdvanceToggle } from './session.js';
 import { learningPrefsCard } from './smart.js';
@@ -193,7 +193,20 @@ function editor(stored) {
         h('button', { class: 'btn small', disabled: i === 0 ? true : null, onclick: () => { move(i, i - 1); } }, '↑ Up'),
         h('button', { class: 'btn small', disabled: i === r.blocks.length - 1 ? true : null, onclick: () => { move(i, i + 1); } }, '↓ Down'),
         h('button', { class: 'btn small ghost', onclick: () => { const c = clone(b); c.id = E.uid('b'); delete c.auto; r.blocks.splice(i + 1, 0, c); syncWeights(r); commit(); openId = c.id; draw(); } }, 'Duplicate'),
-        h('button', { class: 'btn small ghost danger', onclick: () => { r.blocks.splice(i, 1); syncWeights(r); commit(); openId = null; draw(); } }, 'Remove'),
+        h('button', { class: 'btn small ghost danger', onclick: () => {
+          const was = clone(r.blocks);
+          r.blocks.splice(i, 1); syncWeights(r); commit(); openId = null; draw();
+          // back where it stood, with its settings
+          const left = JSON.stringify(r.blocks);
+          toast(blockTitle(b) + ' removed', ['Undo', () => {
+            const here = wrap.isConnected, now = here ? r : E.routines().find(x => x.id === r.id);
+            if (!now) return; // the whole routine was deleted since
+            const to = here ? r : clone(now);
+            if (JSON.stringify(to.blocks) === left) to.blocks = was; else to.blocks.splice(Math.min(i, to.blocks.length), 0, b);
+            syncWeights(to); E.saveRoutine(to);
+            if (here) draw(); else if (ui.tab === 'routine' && !ui.runner) go('routine');
+          }]);
+        } }, 'Remove'),
         h('button', { class: 'btn small primary', onclick: () => { commit(); startSession(Object.assign(clone(r), { name: r.name, blocks: r.blocks.slice(i) })); } }, '▶ Start from here')));
   }
   function move(from, to) {

@@ -37,9 +37,9 @@ tool('fretboard', {
   tab: 'play', skill: 'fretboard', title: 'Fretboard notes', eyebrow: 'Play · know the neck',
   desc: 'Find the named note on the highlighted string: tap it, or play it on your guitar with the mic. Starts with natural notes on the low strings.',
   render(body, ctx) {
-    const card = h('div', { class: 'card' }); body.append(card);
+    const card = h('div', { class: 'card fn-card' }); body.append(card);
     const prompt = h('div', { class: 'prompt' });
-    const sub = h('p', { class: 'small muted' });
+    const sub = h('p', { class: 'small muted fn-sub' });
     const fbk = h('div', { class: 'feedback', hidden: true });
     let item, si, target, t0, locked = false, timer = null;
     const answer = (s2, f, heard) => {

@@ -68,7 +68,7 @@ tool('formgame', {
       const pads = h('div', { class: 'fg-pads' }, letters.map(l => h('button', { class: 'fg-pad', type: 'button', onpointerdown: ev => { ev.preventDefault(); tap(l, ev); } }, l)));
       const stopBtn = h('button', { class: 'btn small' }, '■ Stop');
       holder.append(h('div', { class: 'card ud-card' }, h('div', { class: 'spread' }, h('b', { text: t.name }), stopBtn), hud, strip, status, pads,
-        h('p', { class: 'small muted', text: 'Keys: ' + letters.map(l => l).join(', ') + ' on the keyboard.' })));
+        h('p', { class: 'small muted mn-gone', text: 'Keys: ' + letters.map(l => l).join(', ') + ' on the keyboard.' })));
       const drawHud = () => { hud.textContent = score.toLocaleString() + ' pts · chorus ' + (chorus + 1) + ' · ' + '♥'.repeat(hearts) + '♡'.repeat(3 - hearts) + ' · ' + bpm + ' bpm · ' + PART_NAME[Math.min(chorus, 3)]; };
       const lightSec = bi => { const i = starts.findIndex((x, k) => bi >= x.bar && (k === starts.length - 1 || bi < starts[k + 1].bar)); [...strip.children].forEach((el, k) => el.classList.toggle('now', k === i)); };
       const flashPad = (l, cls) => { const el = [...pads.children].find(b => b.textContent === l); if (!el) return; el.classList.remove('right', 'wrong'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 700); };
