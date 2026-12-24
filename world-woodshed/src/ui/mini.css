@@ -491,3 +491,10 @@ html.mini-side .lib-vbar .btn { min-height: 34px; }
 html.mini-side .lib-vbar .lib-more { margin: auto 0 0; }
 html.mini-side .lib-viewer > :not(.lib-vbar) { grid-column: 2; }
 html.mini-side .lib-fixtools { max-height: 90px; }
+html.mini .tn-str.auto { align-content: center; }
+/* the posture card on its side: the button always on the screen */
+html.mini-side .remind-big { padding: 6px; align-items: center; }
+html.mini-side .remind-card { gap: 4px; padding: 8px 14px; margin: 0; max-height: 100%; }
+html.mini-side .remind-emoji { display: none; }
+html.mini-side .remind-card h2 { font-size: 1.8rem; }
+html.mini-side .remind-card :is(.remind-sub, .remind-sing) { font-size: 1rem; line-height: 1.25; margin: 0; }
