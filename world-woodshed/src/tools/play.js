@@ -2,7 +2,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import { guitarMidis } from '../voicings.js';
-import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
+import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go, isMini } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import { withStar } from '../ui/favs.js';
@@ -21,7 +21,7 @@ import { renderStaff } from '../notation.js';
 import { guessKey, cleanDraft } from '../notate.js';
 import { parseMel, cleanMelody, packNotes, shiftNotes, trimLead, staffKey, melodyBars, readMelodyFile, MELODY_FILE } from '../melody.js';
 import { listEntries, getFile } from '../library.js';
-import { stage } from '../ui/layout.js';
+import { stage, panes } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
 
 /* ======================================================
@@ -70,7 +70,7 @@ tool('fretboard', {
         else if (!locked) sub.textContent = 'Heard ' + noteLabel(ev.midi) + ': that isn’t on the ' + E.STRINGS[si].name + ' string between frets 0 and 12.';
       }); },
       onOff: () => { if (micOff) micOff(); micOff = null; } });
-    card.append(prompt, sub, mic.el, fb.el, fbk, TOOLS.firefly && !ctx.block ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('firefly', { returnTab: 'skills' }) }, '🎮 Play as a game: Firefly Hunt')) : '');
+    card.append(prompt, sub, mic.el, fb.el, fbk, TOOLS.firefly && !ctx.block ? h('div', { class: 'row mn-gone' }, h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('firefly', { returnTab: 'skills' }) }, '🎮 Play as a game: Firefly Hunt')) : '');
     function next() {
       clearTimeout(timer); locked = false; fbk.hidden = true; fb.clear();
       item = pickFor('fretboard', ctx);
@@ -120,7 +120,8 @@ tool('callresp', {
     const playBtn = h('button', { class: 'btn primary' }, '▶ Play phrase');
     const undoBtn = h('button', { class: 'btn small' }, 'Undo');
     const giveBtn = h('button', { class: 'btn small ghost' }, 'Show answer');
-    card.append(prompt, sub, h('div', { class: 'row' }, playBtn, undoBtn, giveBtn), mic.el, slots, fb.el, fbk);
+    card.append(prompt, sub, isMini() ? '' : h('div', { class: 'row' }, playBtn, undoBtn, giveBtn), mic.el, slots, fb.el, fbk);
+    if (isMini()) { giveBtn.classList.add('mn-act'); card.append(giveBtn); ctx.dock({ play: playBtn, extra: [undoBtn], mic }); playBtn.textContent = '▶ Phrase'; }
     function renderSlots() {
       slots.innerHTML = '';
       lick.forEach((m, i) => slots.append(h('span', { class: 'chip', text: played[i] ? noteName(played[i].m) : '·' })));
@@ -412,7 +413,7 @@ tool('repertoire', {
         h('p', { class: 'small', text: 'The bar marker and chord readout go dark. Keep your place by listening, best with just the bass. When asked, or whenever you like, tap the bar the band is in. Play over it at the same time if you can: soloing without losing the form is the skill.' }),
         tally,
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
-          ? h('button', { class: 'btn small ghost', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
+          ? h('button', { class: 'btn small ghost mn-act', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
       const setUp = h('div', { class: 'card stack' }, h('h3', { text: 'Options' }),
         h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); keepBpm(); }, { min: 40, max: 300 }))), tempo, writtenBtn),
         band_);
@@ -669,10 +670,11 @@ tool('technique', {
       ctx.thing('tech', ex.id, { all: ['All exercises', () => ctx.toList(list)] });
       const guide = D.TECHNIQUES.find(g => g.id === ex.id);
       const VX = ex.vars || {};
-      holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.how }),
+      const page = stage({ play: card, read: [h('p', { class: 'small', text: ex.how }),
         VX.cue ? h('p', { class: 'small cue', text: '🎧 ' + VX.cue }) : null,
         VX.burst ? h('p', { class: 'small muted', text: 'Burst: ' + VX.burst }) : null,
-        guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : null] }));
+        guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : null] });
+      holder.append(page);
       const best = h('p', { class: 'small muted' });
       const progress = h('div');
       function refreshStats() {
@@ -705,7 +707,7 @@ tool('technique', {
       const playBtn = h('button', { class: 'btn primary' }, '▶ Click');
       const cleanBtn = h('button', { class: 'btn brass' }, 'Clean ✓');
       const sloppyBtn = h('button', { class: 'btn' }, 'Not clean');
-      const note = h('p', { class: 'small muted', text: 'Play 4 bars per attempt. Be honest: clean means even, relaxed and in time.' });
+      const note = h('p', { class: 'small muted mn-aside', 'data-name': 'How to use it', text: 'Play 4 bars per attempt. Be honest: clean means even, relaxed and in time.' });
       // with the mic on, a meter shows where each note lands against the click
       // the grid follows the last click, so a burst does not leave the meter off the beat
       let lastClick = null;
@@ -718,23 +720,25 @@ tool('technique', {
       // Variations rotate (variable practice); each comes with a cue about the sound, not the hand
       const vars = VX.variations || [];
       let vi = (E.state.settings.techVar || {})[ex.id] || 0, rotate = (E.state.settings.techRotate ?? true);
-      const varBox = h('div', { class: 'techvar' });
+      const varBox = h('div', { class: 'techvar' }), about = page.querySelector('.st-read');
       const vfb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.1) });
       function drawVar() {
         varBox.innerHTML = '';
         if (!vars.length) return;
         const v = vars[vi % vars.length];
+        const neck = v.positions && v.positions.length;
+        const parts = panes([['Neck', neck ? vfb.el : null], ['How', h('div', { class: 'stack' }, h('p', { class: 'small', text: v.how }), v.focus ? h('p', { class: 'small muted', text: 'Listen for: ' + v.focus }) : '')]], 'technique');
+        if (about) parts.about(about, 'How to play it');
         varBox.append(
-          h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow', text: 'Variation ' + (vi % vars.length + 1) + ' of ' + vars.length }), h('b', { text: v.name })),
+          h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow' }, h('span', { class: 'tv-word', text: 'Variation ' }), (vi % vars.length + 1) + ' of ' + vars.length), h('b', { text: v.name })),
             h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => setVar(vi - 1) }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => setVar(vi + 1) }, '›'))),
-          v.positions && v.positions.length ? vfb.el : '', h('p', { class: 'small', text: v.how }),
-          v.focus ? h('p', { class: 'small muted', text: 'Listen for: ' + v.focus }) : '',
-          h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: rotate ? true : null, onchange: e => { rotate = e.target.checked; E.setSetting('techRotate', rotate); } }), 'Change variation after each attempt'));
-        if (v.positions && v.positions.length) vfb.mark(v.positions.map(([str, fr], k) => ({ s: 6 - str, f: fr, kind: k === 0 ? 'root' : 'tone', label: String(k + 1) })));
+          parts,
+          h('label', { class: 'check small mn-aside', 'data-name': 'Change variation' }, h('input', { type: 'checkbox', checked: rotate ? true : null, onchange: e => { rotate = e.target.checked; E.setSetting('techRotate', rotate); } }), 'Change variation after each attempt'));
+        if (neck) vfb.mark(v.positions.map(([str, fr], k) => ({ s: 6 - str, f: fr, kind: k === 0 ? 'root' : 'tone', label: String(k + 1) })));
       }
       function setVar(i) { vi = ((i % vars.length) + vars.length) % vars.length; const o = Object.assign({}, E.state.settings.techVar || {}); o[ex.id] = vi; E.setSetting('techVar', o); drawVar(); }
       const burstBtn = h('button', { class: 'btn small', title: VX.burst || 'One bar at +20% tempo, then back to normal' }, '⚡ Burst');
-      card.append(varBox, best, progress, h('div', { class: 'row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note);
+      card.append(varBox, best, progress, h('div', { class: 'row clean-row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note);
       ctx.dock({ play: playBtn, focus: () => varBox.querySelector('.fretwrap') || varBox, tempo: { label: big, step: 2, nudge: d => { E.setTechBpm(ex.id, t.bpm + d); big.textContent = t.bpm; restart(); } }, mic });
       drawVar();
       let burstNext = false, burstOn = false; // a burst starts on the next downbeat and lasts one bar

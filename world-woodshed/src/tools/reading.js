@@ -348,7 +348,7 @@ tool('sightread', {
     wrap.append(modeSeg, stage({ play: modeBody, side: [levelCard, beside, keyHint, how] }));
     body.append(wrap);
     if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
-      TOOLS.opening ? h('button', { class: 'btn small ghost', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
+      TOOLS.opening ? h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
       TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'skills' }) }, 'Chord charts →') : null));
 
     // the chords switch changes melodies only; Notes and Rhythm stay as the level has them

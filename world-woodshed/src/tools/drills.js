@@ -1,7 +1,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, toast, tool, openTool, Fretboard, hooks } from '../ui/core.js';
+import { h, toast, tool, openTool, Fretboard, hooks, isMini } from '../ui/core.js';
 import { playRhythmStep, RhythmGrid } from './rhythm.js';
 import { parseChord, prettySym } from '../theory.js';
 import { renderStaff } from '../notation.js';
@@ -17,7 +17,7 @@ import { kyamNames } from '../kyam.js';
 import { PLAYERS } from '../taste.js';
 import { spotifyWeb, openSpotify } from '../spotify.js';
 import { BioFold } from '../ui/bio.js';
-import { stage } from '../ui/layout.js';
+import { stage, panes } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
 
 /* ======================================================
@@ -191,7 +191,8 @@ tool('drill', {
       const bpmLbl = h('div', { class: 'big-number mono', text: bpm });
       const playBtn = h('button', { class: 'btn primary' }, '▶ Play');
       const roundLbl = h('span', { class: 'mono small muted' });
-      const varBox = h('div', { class: 'techvar' });
+      const varBox = h('div', { class: 'techvar' }), gridHome = h('div');
+      let parts = null, about = null;
       const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.1) });
       const chordLbl = h('div', { class: 'prompt' });
       back = Backing(d, () => bpm, cycle => {
@@ -204,9 +205,9 @@ tool('drill', {
       function setVar(i) { if (!vars.length) return; vi = ((i % vars.length) + vars.length) % vars.length; drawVar(); }
       function drawVar() {
         varBox.innerHTML = '';
-        if (!vars.length) return;
-        const v = vars[vi];
-        varBox.append(h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow', text: 'Variation ' + (vi + 1) + ' of ' + vars.length }), h('b', { text: v.name })),
+        if (!vars.length) { if (grid) gridHome.append(grid.el); return; }
+        const v = vars[vi], notes = h('div', { class: 'stack' });
+        varBox.append(h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow' }, h('span', { class: 'tv-word', text: 'Variation ' }), (vi + 1) + ' of ' + vars.length), h('b', { text: v.name })),
           h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => setVar(vi - 1) }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => setVar(vi + 1) }, '›'))));
         const how = h('p', { class: 'small', text: v.how }); // under what you play from
         if (v.bars && v.bars.length) {
@@ -214,7 +215,7 @@ tool('drill', {
             // n.ch: every pitch of a double stop or chord on one stem (src/content/drills-montunos.js), n.m its top note
             const staff = renderStaff({ bars: v.bars.map(bar => bar.map(n => ({ midi: n.m === null || n.m === undefined ? null : n.m + 12, chord: n.ch ? n.ch.map(m => m + 12) : undefined, dur: n.d, dot: !!n.dot, spell: n.sp || v.spell }))), key: v.key || 'C', time: v.time || '4/4', width: Math.min(720, card.clientWidth || 680),
               tab: d.tab || v.tab ? drillTab(v) : null, lyrics: names(d, v) });
-            varBox.append(h('div', { class: 'drill-staff' }, staff.el));
+            notes.append(h('div', { class: 'drill-staff' }, staff.el));
           } catch (e) { console.error(e); }
           const play = h('button', { class: 'btn small ghost', onclick: () => {
             A.ensure(); A.fresh(); let t = A.now() + 0.05; const [tn, td] = (v.time || '4/4').split('/').map(Number);
@@ -222,18 +223,21 @@ tool('drill', {
             const q = 60 / bpm * (back && back.rhythm && back.rhythm.unit === '♪' ? 2 : td === 8 && tn % 3 === 0 && tn > 3 ? 2 / 3 : 1);
             v.bars.flat().forEach(n => { const len = { w: 4, h: 2, q: 1, 8: 0.5, 16: 0.25 }[n.d] * (n.dot ? 1.5 : 1) * q; if (n.m !== null && n.m !== undefined) (n.ch || [n.m]).forEach((m, k) => A.note(m + (n.up || 0), t + k * 0.012, n.ch ? 0.6 : 0.75, len * 0.95)); t += len; }); // n.up: a pressed note (nhấn), in semitones
           } }, '▶ Hear the phrase');
-          varBox.append(play);
-        } else varBox.append(how);
+          notes.append(play);
+        } else notes.append(how);
         const dg = d.grid || {}, backRows = backingRows(d.backing, D);
         const cg = v.grid ? patternGrid(Object.assign({}, dg, v.grid), { backing: backRows })
           : v.bars && v.bars.length ? phraseGrid(v.bars, { time: v.time, key: v.key, spell: v.spell, count: v.count || dg.count, backing: backRows }) : null;
         // a phrase whose notes all fall on the beat needs no grid, unless counting is the point of the drill
-        if (cg && (v.grid || d.grid || d.focus === 'rhythm' || offBeat(cg))) varBox.append(h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'eyebrow', text: 'Count it' }), CountGrid(cg)));
-        if (v.positions && v.positions.length) {
-          fb.mark(v.positions.map(([str, fr], k) => ({ s: 6 - str, f: fr, kind: k === 0 ? 'root' : 'tone', label: String(k + 1) })));
-          varBox.append(fb.el);
-        }
-        if (!how.parentNode) varBox.append(how);
+        const count = cg && (v.grid || d.grid || d.focus === 'rhythm' || offBeat(cg)) ? h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'eyebrow', text: 'Count it' }), CountGrid(cg)) : null;
+        const neck = v.positions && v.positions.length;
+        if (neck) fb.mark(v.positions.map(([str, fr], k) => ({ s: 6 - str, f: fr, kind: k === 0 ? 'root' : 'tone', label: String(k + 1) })));
+        // the backing's own grid has its place under the drill; on the smallest phones it is the count when the phrase has none
+        const own = isMini() && !count && grid;
+        if (grid && !own) gridHome.append(grid.el);
+        parts = panes([[how.parentNode ? 'How' : 'Notes', notes], ['Count', count || (own ? grid.el : null)], ['Neck', neck ? fb.el : null], ['How', how.parentNode ? null : how]], 'drill');
+        if (about) parts.about(about, 'How to play it');
+        varBox.append(parts);
       }
       const meter = TimingMeter(() => (back && back.loop ? { start: back.anchor, step: 60 / bpm / back.spec.spb } : null), { idle: 'Press Play and play along.' });
       const meterBox = h('div', { hidden: true }, meter.el);
@@ -244,20 +248,22 @@ tool('drill', {
       const backingName = b.rhythm ? (back.rhythm ? back.rhythm.name : b.rhythm) : b.groove ? D.GROOVES[b.groove].name + (b.bars ? ': ' + b.bars.map(prettySym).join(' · ') : '') : 'Click';
       const unit = back.rhythm && back.rhythm.unit ? back.rhythm.unit + '/min' : 'bpm';
       const listen = d.listen ? h('p', { class: 'small' }, 'Hear it: ', h('a', { href: yt(d.listen.artist + ' ' + d.listen.work), target: '_blank', rel: 'noopener' }, d.listen.artist + ', ' + d.listen.work + ' ↗')) : null;
-      holder.append(stage({ play: card, read: [
+      const page = stage({ play: card, read: [
         h('p', { class: 'lede', text: d.goal }),
         h('p', { class: 'small muted', text: d.why }),
         h('ol', { class: 'list steps' }, d.steps.map(x => h('li', { text: x }))),
-        SoloTips(d.solo, 'How to solo or make up your own'), listen] }));
+        SoloTips(d.solo, 'How to solo or make up your own'), listen] });
+      about = page.querySelector('.st-read');
+      holder.append(page);
       card.append(
         tuningNote(d),
         varBox,
-        h('div', { class: 'spread' }, h('p', { class: 'small muted', text: 'Backing: ' + backingName + ' · goal ' + d.tempo[1] + ' ' + unit }), roundLbl),
-        back.bars ? chordLbl : '', grid ? grid.el : '',
-        h('div', { class: 'row' },
+        h('div', { class: 'spread mn-aside', 'data-name': 'Backing' }, h('p', { class: 'small muted', text: 'Backing: ' + backingName + ' · goal ' + d.tempo[1] + ' ' + unit }), roundLbl),
+        back.bars ? chordLbl : '', gridHome,
+        h('div', { class: 'row clean-row' },
           h('button', { class: 'btn brass', onclick: () => { sig.clean++; report(); const best = Object.assign({}, E.state.settings.drillBest || {}); best[d.id] = Math.max(best[d.id] || 0, bpm); E.setSetting('drillBest', best); setTempo(Math.min(d.tempo[1] + 20, bpm + 4)); setVar(vi + 1); toast('Clean. Up to ' + bpm); } }, 'Clean ✓ +4'),
           h('button', { class: 'btn', onclick: () => { sig.notClean++; report(); setTempo(Math.max(30, bpm - 6)); toast('Back to ' + bpm + '. Rebuild it clean.'); } }, 'Not clean')),
-        h('div', { class: 'row' }, h('span', { class: 'small muted', text: 'Change variation every' }),
+        h('div', { class: 'row mn-aside', 'data-name': 'Change variation' }, h('span', { class: 'small muted', text: 'Change variation every' }),
           (() => { const s2 = h('select', { 'aria-label': 'Rounds per variation' }); [[0, 'never (stay)'], [1, 'round'], [2, '2 rounds'], [4, '4 rounds']].forEach(([v, t]) => s2.append(h('option', { value: String(v), selected: v === rotateEvery ? true : null, text: t }))); s2.onchange = () => { rotateEvery = +s2.value; E.setSetting('drillRotate', rotateEvery); }; return s2; })()),
         mic.el, meterBox);
       function tuningNote(d) {

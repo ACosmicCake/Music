@@ -1,0 +1,204 @@
+/* The mini layout, for a 3-inch phone (src/ui/mini.js, html.mini). Everything here is under html.mini. */
+html:not(.mini) :is(.mn-back, .mn-title, .mn-more, .sl-more) { display: none; }
+.mn-ic, .mn-ic svg { display: block; width: 24px; height: 24px; }
+.mn-ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mn-more .mn-ic svg { fill: currentColor; stroke: none; }
+.mn-more circle { r: 2; }
+
+html.mini { --bar: 40px; --gap: 8px; scroll-padding-top: 44px; }
+html.mini body { line-height: 1.35; }
+
+/* ---------- the bar ---------- */
+html.mini .topbar-inner { height: var(--bar); padding: 0 max(2px, env(safe-area-inset-right, 0px)) 0 max(2px, env(safe-area-inset-left, 0px)); gap: 0; }
+html.mini .topbar :is(.brand, #tuner-btn, #stand-btn, .remind-btn) { display: none; }
+html.mini .topbar-end { gap: 0; flex: none; }
+html.mini .topbar-inner .gear { width: 42px; height: 40px; margin: 0; flex: none; color: var(--ink); display: grid; place-items: center; }
+html.mini .topbar-inner .gear[hidden], html.mini body:not(.mn-tab) #search-btn { display: none; }
+html.mini .mn-title { flex: 1 1 auto; min-width: 0; font: 700 1.12rem/1.05 var(--font-display); letter-spacing: -0.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+html.mini .mn-title.long { font-size: 0.95rem; }
+html.mini .microw:not(:has(.micbtn)), html.mini .microw .mic-note { display: none; }
+html.mini .microw.blocked { display: flex; }
+html.mini .microw.blocked .mic-note { display: inline; }
+html.mini body.mn-tab .topbar .mn-title { padding-left: 10px; font-size: 1.25rem; }
+/* the page's own heading and way back are in the bar: they stay for a screen reader */
+html.mini main > .runner-head { display: contents; }
+html.mini main .runner-head > :is(.rh-back, .rh-eyebrow, .rh-titlerow, .rh-sub, .rh-desc, .rh-acts, .rh-info), html.mini main .mn-src, html.mini main .spread:has(> .rh-back) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.mini main .runner-head > .blockbar:not([hidden]) { display: grid; }
+html.mini main > .rh-foot, html.mini main > .rh-info { display: none; }
+
+/* ---------- the page ---------- */
+html.mini main { padding: 8px max(6px, env(safe-area-inset-right, 0px)) calc(var(--floor) + 8px) max(6px, env(safe-area-inset-left, 0px)); gap: 8px; }
+html.mini body.in-tool main { padding-bottom: calc(var(--floor) + 8px); }
+html.mini .tab { padding: 3px 1px 4px; min-height: 46px; }
+html.mini .tab span { font-size: 0.75rem; }
+html.mini .tab svg { width: 20px; height: 20px; }
+/* a tool: only what you play from; its other cards open from ••• (cards() in mini.js) */
+html.mini .stage > .st-side, html.mini main :is(.mn-aside, .mn-act), html.mini main .mn-gone { display: none; }
+html.mini .stage, html.mini .stage > .st-play, html.mini main > .section { gap: 8px; }
+html.mini main .card { padding: 8px; }
+
+/* ---------- pages over the page ---------- */
+.mn-layer { position: fixed; inset: 0; z-index: 48; background: var(--bg); display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.mn-layer:focus { outline: none; }
+/* a card leaves the dock in reach, so you hear what you set */
+.mn-layer.mn-card { bottom: var(--floor); }
+.mn-top { height: var(--bar, 40px); flex: none; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+html.compact .mn-top .gear, .mn-top .gear { flex: none; width: 42px; height: 40px; margin: 0; display: grid; place-items: center; color: var(--ink); }
+.mn-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+.mn-menu .mn-body { padding: 0 8px; background: var(--surface); }
+.mn-body > * { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.mn-body > .rh-foot { display: grid; gap: 14px; }
+.mn-body > .card { border: 0; box-shadow: none; background: none; padding: 0; }
+.mn-body > details > summary, .mn-body > .card > h2:first-child, .mn-body > .card > h3:first-child { display: none; }
+.mn-rows { gap: 0; }
+.mn-row { min-height: 45px; padding: 4px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: 700 1.02rem/1.15 var(--font-body); text-align: left; cursor: pointer; }
+.mn-row.last { border-bottom: 3px solid var(--line); }
+.mn-row:last-child { border-bottom: 0; }
+.mn-row:active { background: var(--sunk); }
+
+/* ---------- the dock ---------- */
+html.mini .dk-more { display: none; } /* Options is the first thing behind ••• */
+
+/* ---------- a session's line ---------- */
+html.mini .sessline { padding: 0 2px 4px; }
+html.mini .sess-row { height: 40px; }
+html.mini .sess-row .gear { width: 40px; height: 40px; }
+html.mini .sl-stand { display: none; }
+html.mini .sl-what { min-height: 40px; }
+html.mini .sl-what > b { font-size: 0.95rem; line-height: 1.05; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html.mini .sl-clock { min-height: 40px; padding: 0 2px; font-size: 1.05rem; }
+html.mini .sl-ribbon { height: 4px; }
+
+/* ---------- the Sing it line: over the foot of the page for a moment, then gone ---------- */
+html.mini .remind-line { position: fixed; z-index: 12; top: env(safe-area-inset-top, 0px); left: 44px; right: 44px; height: 39px; margin: 0; padding: 0 4px; display: flex; align-items: center; background: var(--bg); color: var(--ink); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; pointer-events: none; }
+html.mini body.mn-sing .remind-line:not(.posture) { opacity: 1; visibility: visible; }
+
+/* ---------- lists: one line each ---------- */
+.mn-lines { display: grid; grid-template-columns: minmax(0, 1fr); }
+.mn-line { display: flex; min-width: 0; min-height: 45px; border-bottom: 1px solid var(--line); }
+.mn-line:last-child { border-bottom: 0; }
+.mn-go { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 2px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.mn-go > b { flex: 1 1 auto; min-width: 0; font-size: 1.02rem; line-height: 1.15; }
+.mn-go > .small { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-chev { font: 700 1.2rem/1 var(--font-body); }
+.mn-play { flex: none; width: 44px; border: 0; background: none; color: var(--ink); font-size: 1.15rem; cursor: pointer; }
+.mn-go:active, .mn-play:active { background: var(--sunk); }
+.mn-hero { gap: 2px; }
+.mn-hero > h2 { font-size: 1.15rem; line-height: 1.15; }
+.mn-hero > .btn { margin-top: 6px; justify-content: center; min-height: 48px; border-radius: 24px; font-size: 1.2rem; }
+.mn-goal { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 8px; padding: 6px 2px; min-height: 45px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.mn-goal > .gl-bar { grid-column: 1 / -1; }
+/* the app's tiles and rows, as they are on every other page: one line, the words about it on its own page */
+html.mini :is(.tools, .stylegrid) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+html.mini :is(.tools > .tile, .dtile, .stylegrid > .stylecard, .skill-list > .prac-row) { min-height: 45px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none; }
+html.mini :is(.tools > .tile, .dtile, .stylegrid > .stylecard, .skill-list > .prac-row):last-child { border-bottom: 0; }
+html.mini .dtile > .tile { border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.mini :is(.tools > .tile, .dtile > .tile, .stylegrid > .stylecard, .skill-list > .prac-row) { display: flex; align-items: center; gap: 8px; min-height: 45px; padding: 2px; text-align: left; }
+html.mini :is(.tools > .tile, .dtile > .tile, .stylegrid > .stylecard)::after { content: '›'; font: 700 1.2rem/1 var(--font-body); }
+html.mini .skill-list > .prac-row { padding-right: 18px; }
+html.mini :is(.tile > .t-title, .stylecard > .sc-name, .prac-row > b) { flex: 1 1 auto; min-width: 0; font: 700 1.02rem/1.15 var(--font-body); }
+html.mini :is(.tools > .tile, .dtile > .tile) > .t-desc, html.mini .stylecard > :not(.sc-name) { display: none; }
+html.mini .tile > .t-meter { flex: none; max-width: 40%; font-size: 0.78rem; text-align: right; }
+html.mini .prac-row > .small { flex: none; max-width: 45%; }
+html.mini main .skill-list { padding: 0; border: 0; background: none; box-shadow: none; }
+html.mini .dtile > .fav-star { display: none; } /* a tool's star is first behind its ••• */
+html.mini .fav-page .dtile > .fav-star { display: grid; place-items: center; position: static; order: 2; min-height: 45px; border: 0; background: none; }
+html.mini .fav-page .dtile { display: flex; }
+html.mini .fav-page .dtile > .tile { flex: 1 1 auto; }
+html.mini .fav-page > h2 { display: none; }
+html.mini .list-fold > summary { min-height: 45px; }
+html.mini .list-folds { background: none; border: 0; border-radius: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+html.mini .list-fold > summary { grid-template-columns: minmax(0, 1fr) auto auto; padding: 2px; gap: 8px; }
+html.mini .list-fold > summary > * { grid-column: auto; }
+html.mini .list-fold > summary > b { font-size: 1.02rem; line-height: 1.15; }
+html.mini .list-fold > summary::after { grid-column: 3; grid-row: 1; }
+html.mini .list-folds > .list-fold > .lf-body { padding: 0 0 0 10px; }
+/* songs */
+html.mini .song-head { display: contents; }
+html.mini .song-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -6px; padding: 0 6px; }
+html.mini .song-filters > * { flex: none; }
+html.mini main .song-list { padding: 0; border: 0; background: none; box-shadow: none; gap: 0; }
+html.mini .song-row { display: flex; align-items: center; gap: 4px; min-height: 45px; padding: 0; border: 0; border-bottom: 1px solid var(--line); }
+html.mini .song-row > .song-name { flex: 1 1 auto; min-width: 0; min-height: 45px; padding: 2px; }
+html.mini .song-row > .song-name > .small { display: none; }
+html.mini .song-row > .song-name > b { font-size: 1.02rem; line-height: 1.15; }
+html.mini .song-row > .song-marks { flex: none; display: flex; gap: 0; }
+html.mini .song-marks > .song-mark { width: 34px; height: 44px; min-width: 0; padding: 5px; border: 0; background: none; }
+html.mini .song-marks > .song-mark:not(.on) { display: none; }
+html.mini .lib-resume { justify-content: flex-start; min-height: 45px; text-align: left; }
+html.mini .song-row > .song-name { align-content: center; }
+.mn-goal > .gl-bar { display: block; height: 6px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.mn-goal i { display: block; height: 100%; background: var(--brass); }
+
+/* ---------- a tool on one screen ---------- */
+html:not(.mini) :is(.pn-strip, .qz-score, .mn-only) { display: none; }
+/* the height a tool has between the bar and the dock */
+html.mini body { --room: calc(100dvh - var(--bar) - var(--floor) - 16px); }
+html.mini body.in-tool main .card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.mini body.in-session { --room: calc(100dvh - 48px - var(--floor) - 16px); }
+html.mini .stage > .st-play > .card, html.mini main .quiz { padding: 0; border: 0; background: none; box-shadow: none; }
+html.mini .stage > .st-play > .card:first-child { display: flex; flex-direction: column; gap: 6px; min-height: var(--room); }
+html.mini .fretboard { min-width: min(572px, (var(--room) - 60px) * 2.8); }
+html.mini .panes, html.mini .techvar { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; }
+html.mini .stage .fretwrap { margin-block: auto; }
+html.mini .panes > .pn { flex: 1 1 auto; align-content: center; }
+html.mini .panes > .pn:not(.on) { display: none; }
+html.mini .pn-strip { position: sticky; bottom: var(--floor); display: flex; min-width: 0; background: var(--bg); }
+html.mini .pn-strip:empty { display: none; }
+html.mini .pn-strip > button { flex: 1 1 auto; min-height: 40px; padding: 2px 3px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink); font: 400 0.95rem/1.1 var(--font-body); cursor: pointer; }
+html.mini .pn-strip > button[aria-pressed="true"] { font-weight: 700; border-bottom-color: var(--brass); }
+
+/* ---------- a quiz: every answer in view ---------- */
+html.mini .quiz { display: flex; flex-direction: column; gap: 6px; min-height: var(--room); }
+html.mini .qz-top { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 8px; }
+html.mini .qz-top > .eyebrow { display: none; }
+html.mini .qz-top > .prompt { font-size: 1.05rem; }
+html.mini .qz-top > p { grid-column: 1 / -1; margin: 0; }
+html.mini .qz-ctrl:empty, html.mini .quiz.answered > :is(.qz-top, .qz-ctrl, .hint) { display: none; }
+html.mini .qz-ctrl { flex-wrap: nowrap; }
+html.mini .qz-ctrl > .btn { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 2px 6px; line-height: 1.1; }
+html.mini .quiz > .choices { flex: 1 1 auto; grid-auto-rows: minmax(40px, 96px); align-content: start; }
+html.mini .quiz > .choices.many:not(.wide) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.mini .quiz .choice { min-height: 0; padding: 2px 4px; align-content: center; }
+/* the answer takes the place of the question, so the grid stays where it is */
+html.mini .quiz > .feedback { order: -1; }
+
+/* a variation: ‹ 1 of 4 · its name › */
+html.mini .tv-head { position: relative; min-height: 38px; justify-content: center; padding: 0 42px; text-align: center; }
+html.mini .tv-head > div:first-child { display: block; line-height: 1.15; }
+html.mini .tv-head .tv-word { display: none; }
+html.mini .tv-head .eyebrow { font: 700 0.92rem/1.15 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--ink); }
+html.mini .tv-head .eyebrow::after { content: ' · '; }
+html.mini .tv-head b { font-size: 0.92rem; }
+html.mini .tv-head .mbtn { position: absolute; top: 0; width: 42px; height: 38px; border: 0; background: none; font-size: 1.4rem; }
+html.mini .tv-head .mbtn:first-child { left: 0; }
+html.mini .tv-head .mbtn:last-child { right: 0; }
+/* Clean and Not clean come with the first Start; while it plays they take the strip's place */
+html.mini body:not(.has-played) .clean-row, html.mini body.playing:has(.clean-row) .pn-strip { display: none; }
+html.mini .clean-row { flex-wrap: nowrap; }
+html.mini .clean-row > .btn { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 2px 6px; white-space: nowrap; }
+html.mini .warm-note { font-size: 1.7rem; line-height: 1; min-width: 1.4em; }
+html.mini .st-play .spread:has(> .mn-next) { min-height: 32px; flex-wrap: nowrap; }
+html.mini .st-play .spread:has(> .mn-next) .eyebrow { display: none; }
+html.mini .mn-brief { margin: 0; text-align: center; }
+html.mini .arp-title { display: none; }
+html.mini .drill-staff { margin-block: auto; }
+html.mini .pn > .stack > .btn { min-height: 38px; justify-self: center; }
+
+/* ---------- choices ---------- */
+html.mini .chips.keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+html.mini .chips.keys > .chip { min-width: 0; min-height: 40px; padding: 0; justify-content: center; }
+html.mini .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html.mini .seg button { min-height: 40px; min-width: 40px; padding: 3px 7px; line-height: 1.05; }
+.mn-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 2px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; }
+html.mini main .kv { gap: 0 8px; font-size: 0.85rem; }
+/* what a tool says after an answer stands over the foot of the page, so nothing moves and nothing is missed */
+html.mini body.in-tool main .card:not(.quiz) > .feedback:not([hidden]) { position: sticky; bottom: calc(var(--floor) + 4px); z-index: 3; box-shadow: 0 2px 12px rgb(0 0 0 / 0.22); }
+html.mini .pg-row { grid-template-columns: 3.6em minmax(0, 1fr); align-items: center; }
+html.mini .dict-hear, html.mini .dict-acts { flex-wrap: nowrap; }
+html.mini :is(.dict-hear, .dict-acts) > .btn { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 2px 4px; line-height: 1.05; }
+html.mini .dict > .stack:first-child > :is(.eyebrow, p) { display: none; }
+html.mini .dict-slots { flex-wrap: nowrap; }
+html.mini .dict-slot { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 2px; }
+html.mini .dict-pad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.mini .dict-pad .choice { min-height: 44px; padding: 2px; }

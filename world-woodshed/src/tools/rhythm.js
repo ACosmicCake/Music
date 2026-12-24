@@ -666,11 +666,11 @@ tool('metronome', {
     const offKeep = onKeep(() => ctx.setActive(Click.on));
     ctx.setActive(Click.on);
 
-    const cal = h('div', { class: 'card' }); body.append(cal);
+    const cal = h('div', { class: 'card mn-aside' }); body.append(cal);
     const calInfo = h('p', { class: 'small', text: 'Current correction: ' + (E.state.settings.latencyMs || 0) + ' ms.' });
     const calBtn = h('button', { class: 'btn' }, 'Calibrate');
     const calPadHolder = h('div');
-    body.append(micSettingsCard());
+    const micCard = micSettingsCard(); micCard.classList.add('mn-aside'); body.append(micCard);
     cal.append(h('h2', { text: 'Tap calibration' }), h('p', { class: 'small muted', text: 'Phones and Bluetooth headphones add delay. Tap along with 12 clicks; the app measures your device and subtracts it from every timing test.' }), calInfo, calBtn, calPadHolder);
     calBtn.onclick = () => {
       Click.stop(); A.ensure(); calBtn.disabled = true;

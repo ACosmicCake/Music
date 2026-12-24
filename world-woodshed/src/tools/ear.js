@@ -1,7 +1,8 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, rand, choice, shuffle, noteName, toast, TOOLS, tool, pickFor, Quiz, Fretboard, positionsOfPc, openTool } from '../ui/core.js';
+import { h, rand, choice, shuffle, noteName, toast, TOOLS, tool, pickFor, Quiz, Fretboard, positionsOfPc, openTool, isMini } from '../ui/core.js';
+import { pick } from '../ui/lines.js';
 import { Drone, onKeep } from '../ui/keep.js';
 
 /* ======================================================
@@ -26,7 +27,7 @@ tool('intervals', {
         });
       });
     }
-    const gameBtn = TOOLS.tower && !ctx.block ? h('button', { class: 'btn small ghost', onclick: () => openTool('tower', { returnTab: 'skills' }) }, '🎮 Play as a game') : '';
+    const gameBtn = TOOLS.tower && !ctx.block ? h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('tower', { returnTab: 'skills' }) }, '🎮 Play as a game') : '';
     const quizBox = h('div'); body.append(quizBox, h('div', { class: 'row' }, anchorsBtn, gameBtn), editor);
     return Quiz(quizBox, ctx, () => {
       const item = pickFor('intervals', ctx);
@@ -104,7 +105,7 @@ tool('degrees', {
   desc: 'A cadence sets the key, then one note sounds. Name its degree. This is the core skill for playing by ear.',
   render(body, ctx) {
     const quizBox = h('div'); body.append(quizBox);
-    if (TOOLS.lighthouse && !ctx.block) body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => openTool('lighthouse', { returnTab: 'skills' }) }, '🎮 Play as a game: Lighthouse Keeper')));
+    if (TOOLS.lighthouse && !ctx.block) body.append(h('div', { class: 'row mn-gone' }, h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('lighthouse', { returnTab: 'skills' }) }, '🎮 Play as a game: Lighthouse Keeper')));
     return Quiz(quizBox, ctx, () => {
       const item = pickFor('degrees', ctx);
       const dg = D.DEGREES.find(d => d.id === item.id);
@@ -157,7 +158,8 @@ tool('progressions', {
       };
       const chosen = [null, null, null];
       card.append(h('div', { class: 'prompt', text: 'Name the loop' }), h('p', { class: 'muted small', text: 'Key of ' + noteName(t) + ' major. The first chord is I.' }));
-      card.append(h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: play }, '▶ Play loop')));
+      const playBtn = h('button', { class: 'btn primary', onclick: play }, '▶ Play loop');
+      if (!isMini()) card.append(h('div', { class: 'row' }, playBtn));
       const slots = h('div', { class: 'stack' });
       const checkBtn = h('button', { class: 'btn brass', disabled: true }, 'Check');
       for (let i = 1; i < 4; i++) {
@@ -170,9 +172,12 @@ tool('progressions', {
           } }, n.id);
           row.append(c);
         });
-        slots.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Chord ' + (i + 1) }), row));
+        slots.append(h('div', { class: 'stack pg-row' }, h('span', { class: 'eyebrow', text: 'Chord ' + (i + 1) }), row));
       }
-      card.append(slots, checkBtn);
+      card.append(slots);
+      // the mini layout has Play and Check, then Next, in the dock
+      const dock = b => ctx.dock({ play: playBtn, extra: [b] });
+      if (isMini()) dock(checkBtn); else card.append(checkBtn);
       const fb = h('div', { class: 'feedback', hidden: true }); card.append(fb);
       checkBtn.onclick = () => {
         checkBtn.disabled = true;
@@ -186,7 +191,8 @@ tool('progressions', {
         fb.hidden = false; fb.className = 'feedback ' + (right === 3 ? 'ok' : 'no');
         fb.innerHTML = '';
         fb.append(h('b', { text: right === 3 ? 'All three right.' : right + ' of 3 right.' }), h('span', { text: 'The loop was ' + seq.join(' – ') + '.' }),
-          h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: play }, 'Hear again'), h('button', { class: 'btn primary small', onclick: newQ }, 'Next →')));
+          h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: play }, 'Hear again'), isMini() ? null : h('button', { class: 'btn primary small', onclick: newQ }, 'Next →')));
+        if (isMini()) dock(h('button', { class: 'btn brass', onclick: newQ }, 'Next →'));
       };
       setTimeout(() => alive && play(), 150);
     }
@@ -249,22 +255,25 @@ tool('drone', {
       D.SCALES.filter(x => x.tier === t).forEach(x => g.append(h('option', { value: x.id, selected: x.id === scId ? true : null, text: x.name })));
       sel.append(g);
     });
-    const tonics = h('div', { class: 'chips' });
+    const tonics = h('div', { class: 'chips keys' });
     const info = h('div', { class: 'stack' });
     const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.02, 0.8, 1.4) });
     const droneBtn = h('button', { class: 'btn primary' }, 'Start drone');
     const playBtn = h('button', { class: 'btn' }, '▶ Play scale');
     // quarter-tone scales: hear the real intervals against the nearest piano (12-TET) notes
     const abBox = h('div', { class: 'callout abbox', hidden: true });
-    card.append(h('label', { class: 'stack', for: 'drone-scale' }, h('span', { class: 'eyebrow', text: 'Scale' }), sel), h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tonic (Sa)' }), tonics), h('div', { class: 'row' }, droneBtn, playBtn), abBox, info, fb.el,
-      h('p', { class: 'small muted', text: 'Tap the fretboard to hear a note. Dashed circles are quarter-tone notes: bend the fret below about halfway.' }));
+    const set = h('div', { class: 'stack mn-aside', 'data-name': 'Scale and home note' }, h('label', { class: 'stack', for: 'drone-scale' }, h('span', { class: 'eyebrow', text: 'Scale' }), sel), h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tonic (Sa)' }), tonics));
+    const picked = h('div', { class: 'mn-only' });
+    card.append(set, picked, isMini() ? '' : h('div', { class: 'row' }, droneBtn, playBtn), info, fb.el, abBox,
+      h('p', { class: 'small muted mn-aside', 'data-name': 'About the neck', text: 'Tap the fretboard to hear a note. Dashed circles are quarter-tone notes: bend the fret below about halfway.' }));
     function tonicMidi() { return 48 + tonicPc; }
     function refresh() {
       const sc = D.SCALES.find(x => x.id === scId);
       tonics.innerHTML = '';
       D.NOTE_NAMES.forEach((n, i) => tonics.append(h('button', { class: 'chip', 'aria-pressed': i === tonicPc ? 'true' : 'false', onclick: () => { tonicPc = i; refresh(); if (Drone.on) Drone.start(i); } }, n)));
       info.innerHTML = '';
-      info.append(h('h2', { text: sc.name }), h('p', { class: 'small', text: sc.aka }), h('p', { class: 'small muted', text: sc.region + '. ' + sc.note }));
+      picked.replaceChildren(pick(D.NOTE_NAMES[tonicPc] + ' ' + sc.name, set, 'Scale and home note'));
+      info.append(...[h('h2', { class: 'mn-gone', text: sc.name }), h('p', { class: 'small mn-gone', text: sc.aka }), h('p', { class: 'small muted mn-aside', 'data-name': 'About this scale', text: sc.region + '. ' + sc.note })]);
       const names = sc.steps.map(st => { const whole = Number.isInteger(st); return whole ? D.NOTE_NAMES[(tonicPc + st) % 12] : D.NOTE_NAMES[(tonicPc + Math.ceil(st)) % 12] + ' ¼♭'; });
       info.append(h('p', { class: 'mono small', text: names.join('  ') }));
       const marks = [];
@@ -291,6 +300,7 @@ tool('drone', {
     // the same drone as on the stand (src/ui/keep.js): it goes on when you leave this page, until you stop it
     const paint = () => { droneBtn.textContent = Drone.on ? 'Stop drone' : 'Start drone'; ctx.setActive(Drone.on); };
     droneBtn.onclick = () => Drone.toggle(tonicPc);
+    if (isMini()) ctx.dock({ play: droneBtn, extra: [playBtn], focus: fb.el });
     if (Drone.on && Drone.tonic !== tonicPc) Drone.start(tonicPc);
     const off = onKeep(paint); paint();
     playBtn.onclick = () => { A.ensure(); A.fresh(); playScale(tonicMidi() + 12, D.SCALES.find(x => x.id === scId).steps, A.now() + 0.1); };

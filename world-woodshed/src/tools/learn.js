@@ -1,7 +1,7 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, upTab, ROUTES } from '../ui/core.js';
+import { view, h, shuffle, toast, bar, ui, renderTabs, teardown, go, tool, openTool, TOOLS, PAGES, Fretboard, positionsOfPc, hooks, remember, back as goBack, upTab, ROUTES, isMini } from '../ui/core.js';
 import { parseChord, prettySym, degreeLabel, spell, keyPrefersFlats } from '../theory.js';
 import { RhythmGrid, playRhythmStep, stepDurFn } from './rhythm.js';
 import { CircleWidget } from './practice.js';
@@ -16,6 +16,7 @@ import { cols } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
 import { shortOf } from '../shortdesc.js';
 import { movedNote } from '../ui/moved.js';
+import { line, lines } from '../ui/lines.js';
 
 /* ======================================================
    LEARN: styles library, theory course, reference tools
@@ -35,6 +36,14 @@ PAGES.world = function () {
   view.append(h('h1', { text: 'World' }), movedNote('world'));
   // this week's style, with its next record
   const rw = E.regionOfWeek(), rec = nextRecording(rw), n = (rw.essential || []).length, hd = heardCount(rw);
+  if (isMini()) { // one line each (src/ui/mini.js); the magnifier in the bar finds a style by its players and instruments
+    const fav = Cur.prefs().players || [];
+    view.append(lines(line('This week', rw.name, () => stylePage(rw)), line('Next to hear', rec ? rec.work : '', () => openTool('listening', { params: { region: rw.id }, returnTab: 'world' }))),
+      Folds(AREAS.map(a => { const rs = D.REGIONS.filter(r => r.area === a); return Fold('world:' + a, a, rs.length + ' styles', () => lines(rs.map(r => line(r.name, '', () => { openFold('world:' + a); stylePage(r); })))); })
+        .concat(Fold('world:players', 'Players', String(PLAYERS.length), () => lines(PLAYERS.slice().sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(pl => line((fav.includes(pl.id) ? '★ ' : '') + pl.name, '', () => { openFold('world:players'); openTool('drill', { params: { player: pl.id }, returnTab: 'world' }); })))))),
+      lines(line(TOOLS.atlasquiz.title, '', () => openTool('atlasquiz', { returnTab: 'world' }))));
+    return;
+  }
   const week = h('section', { class: 'card area-' + slug(rw.area) }, h('span', { class: 'eyebrow', text: 'This week' }), h('h2', { text: rw.name }),
     h('p', { class: 'small', text: rec ? 'Next to hear: ' + rec.work + ', ' + rec.artist + ' (' + rec.year + ').' : rw.summary }),
     n ? h('div', { class: 'stack', style: { gap: '4px' } }, h('span', { class: 'small muted', text: hd + ' of ' + n + ' heard' }), bar(100 * hd / n, 'brass')) : null,

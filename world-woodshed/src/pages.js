@@ -1,7 +1,7 @@
 import D from './data.js';
 import E from './engine.js';
 import { practiceDate } from './day.js';
-import { view, h, s, toast, bar, ui, go, openTool, startPlacement, PAGES, noteName, isCompact, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks, gearIcon } from './ui/core.js';
+import { view, h, s, toast, bar, ui, go, openTool, startPlacement, PAGES, noteName, isCompact, isMini, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks, gearIcon } from './ui/core.js';
 import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
 import { ribbon, awayButton } from './ui/routine.js';
@@ -29,6 +29,8 @@ import * as Rem from './reminder.js';
 import { statsPage, heatmap, dayChart } from './ui/stats.js';
 import { tasteSettingsCard, becauseCard } from './ui/taste.js';
 import './ui/skills.js';
+import { layer, closeLayers } from './ui/mini.js';
+import { line, lines, pageMenu } from './ui/lines.js';
 import { cols } from './ui/layout.js';
 import './ui/library.js'; // before songs.js, which it fills in
 import { resumeCard } from './ui/songs.js';
@@ -82,6 +84,7 @@ function openWeak(w) {
 /* Progress: the goal and streaks, the week, every skill, weak spots and the journal (Today used to hold all of it) */
 ROUTES.progress = () => progressPage();
 hooks.openProgress = () => progressPage();
+hooks.openSettings = () => settingsPage();
 export function progressPage() {
   teardown(); ui.runner = { id: 'progress', opts: {} }; ui.tab = 'today'; remember('#progress', progressPage); renderTabs();
   view.innerHTML = ''; window.scrollTo(0, 0);
@@ -145,8 +148,55 @@ export function progressPage() {
   focusView();
 }
 
+/* Practice in the mini layout (src/ui/mini.js): the session or the routine to start as one big button, the others a tap
+   away, the planner, today's goal; then what else Practice has, one line each, opening as a page of its own */
+const over = (name, el) => () => layer(name, typeof el === 'function' ? el() : el);
+const start = r => { closeLayers(); E.setActiveRoutine(r.id); startSession(r); };
+const routineSheet = r => layer(r.name, h('div', { class: 'my-routine' },
+  h('button', { class: 'btn brass big', type: 'button', onclick: () => start(r) }, '▶ Start · ' + fmtMin(totalOf(r.blocks))),
+  h('ol', { class: 'mr-blocks' }, r.blocks.map(b => { const d = describe(b); return h('li', {}, h('span', { class: 'mr-dot rseg cat-' + blockDef(b.type).cat, 'aria-hidden': 'true' }),
+    h('span', { class: 'mr-name' }, h('span', { text: blockTitle(b) }), d ? h('span', { class: 'small muted', text: d }) : null), h('span', { class: 'mono small muted mr-min', text: fmtMin(b.minutes) })); })),
+  awayButton(r, 'btn'), h('button', { class: 'btn ghost', type: 'button', onclick: () => { E.setActiveRoutine(r.id); go('routine'); } }, 'Edit it')));
+function miniToday() {
+  applyRamp();
+  const ses = E.session(), sk = E.streaks(), aid = E.activeRoutineId(), first = [];
+  const big = (name, text, btn) => h('section', { class: 'card mn-hero' }, h('h2', { text: name }), h('span', { class: 'small muted', text }), btn);
+  if (ses) {
+    const b = ses.blocks[ses.idx];
+    view.append(big(b ? blockTitle(b) : ses.name, ses.name + ', ' + Math.min(ses.idx + 1, ses.blocks.length) + ' of ' + ses.blocks.length + (ses.parked ? ', from ' + parkedWhen(ses.parked) : ''),
+      h('button', { class: 'btn brass big', type: 'button', onclick: () => runCurrent() }, ses.parked ? '▶ Pick up' : '▶ Resume')));
+    first.push(line('What’s in it', '', () => go('routine')), line('End it', '', () => { discardSession(); toast('Session ended'); }));
+  } else {
+    const mine = E.routines().slice().sort((a, b) => (b.id === aid) - (a.id === aid)), top = mine[0], plan = over('Plan one for me', () => smartPlanner({ compact: true }));
+    if (top) {
+      view.append(big(top.name, fmtMin(totalOf(top.blocks)) + (top.blocks[0] ? ', starts with ' + blockTitle(top.blocks[0]) : ''), h('button', { class: 'btn brass big', type: 'button', onclick: () => start(top) }, '▶ Start')));
+      first.push(...mine.slice(1, 4).map(r => line(r.name, fmtMin(totalOf(r.blocks)), () => routineSheet(r), ['Start ' + r.name, () => start(r)])), mine.length > 4 ? line('All your routines', String(mine.length), () => go('routine')) : null);
+    } else view.append(big('Plan my practice', 'What is due and what is next, for the time you have', h('button', { class: 'btn brass big', type: 'button', onclick: plan }, 'Pick a length')));
+    if (top) first.push(line('Plan one for me', 'smart', plan));
+    else first.push(line('Build your own routine', '', () => go('routine')));
+  }
+  const waiting = ses && !ses.parked ? '' : nextUpLine();
+  view.prepend(h('h1', { text: 'Practice' }));
+  view.append(waiting, lines(first),
+    h('button', { class: 'mn-goal', type: 'button', onclick: () => progressPage(), 'aria-label': 'Your progress: ' + fmtMin(sk.todayMin) + ' of ' + fmtMin(sk.goal) + ' today' },
+      h('b', { text: (sk.goal < 60 ? Math.floor(sk.todayMin) : fmtMin(sk.todayMin)) + ' of ' + fmtMin(sk.goal) }), h('span', { class: 'small muted', text: sk.atRisk ? 'practise to keep ' + sk.current + ' days' : sk.current ? sk.current + '-day streak' : 'Progress ›' }),
+      h('span', { class: 'gl-bar' }, h('i', { style: { width: Math.min(100, 100 * sk.todayMin / (sk.goal || 1)) + '%' } }))));
+  const songs = resumeCard(), review = ses ? null : weekReviewCard({ today: true }), ideas = nextIdeas();
+  view.append(lines(
+    songs && line('Pick up a song', songs.querySelector('b').textContent, over('Pick up a song', songs)),
+    ideas.length && line('Next up', ideas[0].querySelector('h3').textContent, over('Next up', h('div', { class: 'stack' }, ideas))),
+    review && line('Last week', '', over('Last week', review)),
+    line('On the go', 'no guitar', () => openTool('commute', { returnTab: 'today' })),
+    line('Your island', '', over('Your island', islandCard))));
+}
+pageMenu.today = () => {
+  const top = !E.session() && E.routines().slice().sort((a, b) => (b.id === E.activeRoutineId()) - (a.id === E.activeRoutineId()))[0];
+  return [top && ['What’s in ' + top.name, () => routineSheet(top)], [E.routines().length ? 'New or edit routines' : 'Build your own routine', () => go('routine')], ['Your learning plan', over('Your learning plan', () => learningPrefsCard({ compact: true }))]];
+};
+
 Object.assign(PAGES, {
   today() {
+    if (isMini()) { miniToday(); return; }
     const st = E.state;
     const d = practiceDate(); // the practice day, which ends at 1 am
     const ses = E.session();
