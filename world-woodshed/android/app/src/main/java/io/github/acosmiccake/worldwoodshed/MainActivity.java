@@ -2,6 +2,7 @@ package io.github.acosmiccake.worldwoodshed;
 
 import android.os.Build;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
@@ -17,6 +18,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PlaybackPlugin.class); // sound that keeps playing in the background
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
+        // On a 3-inch screen (the Jelly Star's 480 x 854) the page scales itself up to fit (src/ui/fit.js), text and
+        // all, so Android's own text size on top of that would push words out of their buttons. Settings has a text size.
+        DisplayMetrics screen = getResources().getDisplayMetrics();
+        if (Math.min(screen.widthPixels, screen.heightPixels) <= 500) bridge.getWebView().getSettings().setTextZoom(100);
         // The page runs in its own process, which Android may end when the phone is short of memory (most
         // often while the app is in the background) or which may crash. Left alone, that closes the whole
         // app. Instead, throw the dead page away and start it again: progress is saved on the device as you go.

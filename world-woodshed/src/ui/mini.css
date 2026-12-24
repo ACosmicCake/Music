@@ -72,6 +72,7 @@ html.mini .sl-ribbon { height: 4px; }
 /* ---------- the Sing it line: over the foot of the page for a moment, then gone ---------- */
 html.mini .remind-line { position: fixed; z-index: 12; top: env(safe-area-inset-top, 0px); left: 44px; right: 44px; height: 39px; margin: 0; padding: 0 4px; display: flex; align-items: center; background: var(--bg); color: var(--ink); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; pointer-events: none; }
 html.mini body.mn-sing .remind-line:not(.posture) { opacity: 1; visibility: visible; }
+html.mini[data-text="l"] .remind-line:not(.posture) { font-size: 13px; white-space: nowrap; }
 
 /* ---------- lists: one line each ---------- */
 .mn-lines { display: grid; grid-template-columns: minmax(0, 1fr); }
