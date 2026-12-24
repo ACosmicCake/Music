@@ -1,4 +1,5 @@
 /* World Woodshed — UI core: DOM helpers, tabs and routing, tool runner, quiz, fretboard */
+import { fitScreen } from './fit.js';
 import { place } from '../places.js';
 import D from '../data.js';
 import A from '../audio.js';
@@ -235,11 +236,12 @@ export const isMini = () => document.documentElement.classList.contains('mini');
 export function isCompact() { return document.documentElement.classList.contains('compact'); }
 export function applyDisplay() {
   const st = E.state.settings || {}, mode = st.display || 'auto';
-  const small = window.innerWidth <= 380 || window.innerHeight <= 640;
+  const { z, w, tall } = fitScreen(mode !== 'roomy'); // a 3-inch screen is laid out 240 px across and scaled up
+  const small = w <= 380 || tall <= 640;
   document.documentElement.classList.toggle('compact', mode === 'compact' || (mode === 'auto' && small));
   document.documentElement.dataset.text = st.textSize || 'm';
-  const w = window.innerWidth, tall = window.innerHeight, was = isMini();
-  const on = mode === 'compact' ? Math.min(w, tall) <= 480 : mode === 'auto' && (w <= 340 || (tall <= 340 && w <= 600));
+  const was = isMini();
+  const on = mode === 'compact' ? Math.min(w, tall) <= 480 : mode === 'auto' && (z > 1 || w <= 340 || (tall <= 340 && w <= 600));
   document.documentElement.classList.toggle('mini', on);
   document.documentElement.classList.toggle('mini-side', on && w > tall && w >= 380); // on its side, not a keyboard over half the screen
   if (on !== was && hooks.onMini) { hooks.onMini(on); if (!ui.runner && view.children.length) go(ui.tab); }
