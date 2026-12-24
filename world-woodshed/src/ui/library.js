@@ -8,6 +8,7 @@ import './library.css';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
 import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks, isMini } from './core.js';
+import { parts } from './lines.js';
 import { thing } from '../things.js';
 import * as Songs from './songs.js';
 import { addBtn } from './things.js';
@@ -253,7 +254,10 @@ export function entryPage(id, opts = {}) {
   const drawPractice = () => { practice.innerHTML = ''; practice.append(practiceCard(id, { onOpen: true })); };
   const match = Songs.matchCard(redraw, id);
   const filesCard = h('section', { class: 'card', id: 'song-files' }), about = h('div', { class: 'stack' });
-  cols([h('div', { class: 'stack' }, seg, learnedNote), match, Songs.partsCard(song, redraw), Songs.sectionsCard(e), practice], [Songs.usesCard(song), filesCard, about]);
+  const state = h('div', { class: 'stack' }, seg, learnedNote), has = Songs.partsCard(song, redraw), secs = Songs.sectionsCard(e), uses = Songs.usesCard(song);
+  if (isMini()) view.append(...[match, has, ...parts([['How it’s going', practice], secs && ['Each section', secs], uses && ['What it uses', uses], ['Pages and files', filesCard, e.files.length || ''],
+    ['Details', about]].filter(Boolean)), state].filter(Boolean));
+  else cols([state, match, has, secs, practice], [uses, filesCard, about]);
   drawPractice();
 
   // pages and files
@@ -267,7 +271,7 @@ export function entryPage(id, opts = {}) {
   let offJobs = null;
   loadReader().then(R => {
     const draw = () => {
-      if (!view.contains(filesCard)) { if (offJobs) offJobs(); return; }
+      if (!filesCard.isConnected) { if (offJobs) offJobs(); return; }
       const js = R.jobsFor(id);
       const last = R.lastResult(id);
       readNote.hidden = !js.length && !last;
@@ -275,7 +279,7 @@ export function entryPage(id, opts = {}) {
       if (!js.length && last) readNote.append(h('p', { class: 'small', text: 'Last reading: ' + R.describe(last) }));
       js.forEach(j => readNote.append(h('div', { class: 'stack' }, h('span', { class: 'small', text: j.text }),
         h('progress', { max: 1, value: j.frac || 0, 'aria-label': 'Reading the notes' }))));
-      if (!js.length && view.contains(filesCard)) drawFiles();
+      if (!js.length && filesCard.isConnected) drawFiles();
     };
     offJobs = R.onJobs(draw);
     draw();
@@ -290,7 +294,7 @@ export function entryPage(id, opts = {}) {
       for (const f of files) {
         fetchNote.textContent = 'Downloading ' + f.name + (files.length > 1 ? ' (' + (n + 1) + ' of ' + files.length + ')' : '') + '…';
         try { await LS.fetchFile(id, f); n++; } catch (err) { toast(f.name + ': ' + err.message); }
-        if (!view.contains(filesCard)) return;
+        if (!filesCard.isConnected) return;
       }
       fetchNote.textContent = '';
     } finally { fetching = false; }

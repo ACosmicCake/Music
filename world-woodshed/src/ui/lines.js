@@ -15,3 +15,16 @@ export const pageMenu = { today: () => [], library: () => [], skills: () => [], 
 /* A card of choices a tool has on its page, one button in the mini layout: what is picked, and a tap opens the card
    (class mn-aside, hidden there) as a page of its own. Nothing is drawn in the other layouts. */
 export const pick = (label, card, name) => h('button', { class: 'mn-only mn-pick', type: 'button', onclick: () => hooks.openCard(card, name) }, h('b', { text: label }), h('span', { 'aria-hidden': 'true', text: '▾' }));
+
+/* A page of long sections as a list of their names in the mini layout: each opens as a page of its own.
+   list: [[name, element, a word about it]]; the elements stay on the page, out of sight, so what draws into them still does */
+export const parts = list => {
+  list.forEach(([name, el]) => { el.classList.add('mn-aside'); el.dataset.name = name; el.dataset.row = ''; }); // data-row: listed on the page, so ••• leaves it out
+  return [lines(list.map(([name, el, meta]) => line(name, meta, () => hooks.openCard(el, name)))), ...list.map(x => x[1])];
+};
+/* The same for the folds a page has: they become one list where the first one stood */
+export function foldParts(root) {
+  const all = [...root.children].filter(x => x.tagName === 'DETAILS'); if (!all.length) return;
+  const at = document.createComment(''); all[0].before(at);
+  at.replaceWith(...parts(all.map(d => [d.querySelector(':scope > summary').textContent.trim(), d])));
+}

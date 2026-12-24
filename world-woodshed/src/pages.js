@@ -30,7 +30,7 @@ import { statsPage, heatmap, dayChart } from './ui/stats.js';
 import { tasteSettingsCard, becauseCard } from './ui/taste.js';
 import './ui/skills.js';
 import { layer, closeLayers } from './ui/mini.js';
-import { line, lines, pageMenu } from './ui/lines.js';
+import { line, lines, pageMenu, foldParts } from './ui/lines.js';
 import { cols } from './ui/layout.js';
 import './ui/library.js'; // before songs.js, which it fills in
 import { resumeCard } from './ui/songs.js';
@@ -145,6 +145,7 @@ export function progressPage() {
           j.note ? h('p', { class: 'small', text: j.note }) : null))))));
     }
 
+  if (isMini()) foldParts(view);
   focusView();
 }
 
@@ -328,6 +329,7 @@ export function settingsPage() {
     ['Your guitar', guitarCard()], ['Your music taste', tasteSettingsCard()], ['Display and sounds', displayCard()], ['Microphone', micSettingsCard()], ['Reminders', remindersCard()],
     ['Your progress on every device', backupCard()], ['Real impact for your practice', impactSettingsCard()], ['App updates', h('div', { class: 'card' }, updateBox())], ['Reset progress', danger]
   ].map(([title, card]) => { const el = fold(card, title); el.dataset.sec = title; return el; })));
+  if (isMini()) foldParts(view.querySelector('.settings'));
   focusView();
 }
 
@@ -337,6 +339,7 @@ hooks.openPlan = () => { go('today'); const el = view.querySelector('#learning-p
 hooks.openSetting = (section, words) => {
   settingsPage();
   const el = [...view.querySelectorAll('[data-sec]')].find(x => x.dataset.sec === section); if (!el) return;
+  if (isMini()) hooks.openCard(el, section);
   if (el.tagName === 'DETAILS') el.open = true;
   const starts = n => n.nodeType === 3 && n.data.trim().toLowerCase().startsWith(words.toLowerCase());
   const at = words && [...el.querySelectorAll('*')].find(x => [...x.childNodes].some(starts));
@@ -353,6 +356,7 @@ export function offerLink(cfg) {
   const b = view.querySelector('.ghsync');
   if (!b) return;
   const d = b.closest('details'); if (d) d.open = true;
+  if (d && isMini()) hooks.openCard(d, d.dataset.sec);
   b.scrollIntoView({ block: 'center' });
 }
 /* Automatic sync through a private GitHub repository the player owns (opt-in; the token stays on this device) */

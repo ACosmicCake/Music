@@ -11,12 +11,15 @@ import { optionsCard } from './dock.js';
 import { pageMenu } from './lines.js';
 import './mini.css';
 
-const icon = d => { const b = h('span', { class: 'mn-ic', 'aria-hidden': 'true' }); b.innerHTML = d; return b; };
-const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>';
+const ICONS = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>'
+};
+const icon = k => { const b = h('span', { class: 'mn-ic', 'aria-hidden': 'true' }); b.innerHTML = ICONS[k]; return b; };
 
-const backBtn = h('button', { class: 'gear mn-back', type: 'button', 'aria-label': 'Back', onclick: () => goBack() }, icon(BACK));
+const backBtn = h('button', { class: 'gear mn-back', type: 'button', 'aria-label': 'Back', onclick: () => goBack() }, icon('back'));
 const title = h('div', { class: 'mn-title', 'aria-hidden': 'true' }); // the page keeps its heading for a screen reader
-const moreBtn = h('button', { class: 'gear mn-more', type: 'button', 'aria-label': 'More', 'aria-expanded': 'false', onclick: () => openMenu() }, icon(MORE));
+const moreBtn = h('button', { class: 'gear mn-more', type: 'button', 'aria-label': 'More', 'aria-expanded': 'false', onclick: () => openMenu() }, icon('more'));
 
 const own = sel => view.querySelector(sel);
 const onTab = () => !ui.runner && TABS.some(t => t[0] === ui.tab);
@@ -51,7 +54,7 @@ export function layer(name, body, { menu, done } = {}) {
     if (focus && from && from.isConnected) from.focus({ preventScroll: true });
   };
   me.el = h('section', { class: 'mn-layer' + (menu ? ' mn-menu' : ''), role: 'dialog', 'aria-label': name, tabindex: '-1' },
-    h('div', { class: 'mn-top' }, h('button', { class: 'gear', type: 'button', 'aria-label': 'Close', 'data-back-close': '', onclick: () => me.close(true) }, icon(BACK)), h('div', { class: 'mn-title' + (name.length > 17 ? ' long' : ''), text: name })),
+    h('div', { class: 'mn-top' }, h('button', { class: 'gear', type: 'button', 'aria-label': 'Close', 'data-back-close': '', onclick: () => me.close(true) }, icon('back')), h('div', { class: 'mn-title' + (name.length > 17 ? ' long' : ''), text: name })),
     h('div', { class: 'mn-body' }, body));
   document.body.append(me.el);
   layers.push(me);
@@ -101,7 +104,7 @@ function openMenu() {
     const star = own('.rh-titlerow .fav-star');
     if (star) row(star.getAttribute('aria-pressed') === 'true' ? '★ In your favourites' : '☆ Favourite', () => star.click());
     view.querySelectorAll('.rh-acts > button:not(.rh-info)').forEach(b => { if (!b.hidden && !b.disabled) row(b.classList.contains('add-btn') ? '＋ Add to a routine' : b.textContent.trim(), () => b.click()); });
-    const o = optionsCard(), list = cards();
+    const o = optionsCard(), list = cards().filter(([, el]) => el.dataset.row === undefined);
     view.querySelectorAll('.mn-act').forEach(b => { if (!b.hidden && !b.disabled) row(b.textContent.trim(), () => b.click()); });
     if (o) row('Options', () => openCard(o, 'Options'));
     list.forEach(([n, el]) => row(n, () => openCard(el, n)));
@@ -109,7 +112,8 @@ function openMenu() {
     const foot = own('.rh-foot');
     if (foot && foot.children.length) row('Goes well with', () => openCard(foot, 'Goes well with'));
   } else if (onTab()) pageMenu[ui.tab]().filter(Boolean).forEach(([label, fn]) => row(label, fn));
-  else view.querySelectorAll('.mn-act').forEach(b => row(b.textContent.trim(), () => b.click()));
+  else view.querySelectorAll('.mn-act, .add-btn').forEach(b => { if (!b.disabled) row(b.classList.contains('add-btn') ? '＋ Add to a routine' : b.textContent.trim(), () => b.click()); });
+  if (!tool) view.querySelectorAll('.mn-aside[data-menu]').forEach(el => row(nameOf(el), () => openCard(el, nameOf(el))));
   if (rows.length) rows[rows.length - 1].classList.add('last');
   row('Tuner', () => openStand('tuner'));
   row('Click and drone', () => openStand('click'));

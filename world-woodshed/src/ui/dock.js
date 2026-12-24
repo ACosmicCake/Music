@@ -155,12 +155,13 @@ const shown = x => x && x.getClientRects().length && getComputedStyle(x).visibil
 // the tabs, when they are at the bottom (on a laptop they are a menu at the left, skills.css)
 const tabBar = () => { const t = document.querySelector('.tabs'); return shown(t) && t.getBoundingClientRect().top > 60 ? t : null; };
 export function floor() {
+  if (document.documentElement.classList.contains('mini-side')) return 0; // both stand at the right of a small phone on its side
   const top = [tabBar(), el].filter(shown).reduce((t, x) => Math.min(t, x.getBoundingClientRect().top), window.innerHeight);
   return Math.max(0, Math.round(window.innerHeight - top));
 }
 export function setFloor() {
   // the dock stands on the tabs when they show
-  const tabs = tabBar();
+  const tabs = document.documentElement.classList.contains('mini-side') ? null : tabBar();
   el.style.bottom = (tabs ? Math.round(tabs.getBoundingClientRect().height) : 0) + 'px';
   el.classList.toggle('at-edge', !tabs);
   const f = floor() + 'px';

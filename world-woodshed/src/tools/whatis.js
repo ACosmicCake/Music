@@ -5,7 +5,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, openTool, Fretboard, positionsOfPc, ui } from '../ui/core.js';
+import { h, tool, openTool, Fretboard, positionsOfPc, ui, isMini } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
 import { Steady } from '../ui/steady.js';
 import { keepAwake } from '../native.js';
@@ -67,7 +67,7 @@ tool('whatchord', {
     // the name above the neck, every other name it could be under it: the neck stays put as they change
     // (src/ui/steady.js), the name's card keeping its tallest height so far until Clear
     const result = h('div', { class: 'card wi-result', 'aria-live': 'polite' });
-    const neckCard = h('div', { class: 'card' });
+    const neckCard = h('div', { class: 'card wi-neck' });
     const rowsCard = h('div', { class: 'wi-rows' });
     const steady = Steady(body);
     steady.hold(result);
@@ -113,10 +113,10 @@ tool('whatchord', {
       const notes = current();
       const names = notes.length ? nameChord(notes, null, { near: true }) : [];
       const c = names[st.pick] || names[0];
-      result.append(h('div', { class: 'spread' }, mic.el));
+      if (!isMini()) result.append(h('div', { class: 'spread' }, mic.el));
       if (!notes.length) {
         result.append(h('div', { class: 'wi-big muted', text: '—' }),
-          h('p', { class: 'muted', text: mic.on ? 'Strum a chord and let it ring.' : 'Turn on the mic and strum a chord, or tap the frets below.' }));
+          h('p', { class: 'muted', text: mic.on ? 'Strum a chord and let it ring.' : isMini() ? 'Strum into the mic or tap the frets.' : 'Turn on the mic and strum a chord, or tap the frets below.' }));
       } else if (!c) {
         const pcs = [...new Set(notes.map(pcOf))];
         result.append(h('div', { class: 'wi-big', text: pcs.map(NOTE).join(' ') }),
@@ -145,7 +145,7 @@ tool('whatchord', {
       const pos = tappedPosition(st.taps);
       if (!st.taps.length) {
         result.append(h('div', { class: 'wi-big muted', text: '—' }),
-          h('p', { class: 'muted', text: 'Tap the notes of an arpeggio on the neck below, one at a time, in the order you play them. Two on a string is fine.' }));
+          h('p', { class: 'muted', text: isMini() ? 'Tap an arpeggio’s notes in order.' : 'Tap the notes of an arpeggio on the neck below, one at a time, in the order you play them. Two on a string is fine.' }));
       } else if (!c) {
         const pcs = [...new Set(seq.map(pcOf))];
         result.append(h('div', { class: 'wi-big', text: pcs.map(NOTE).join(' ') }),
@@ -197,9 +197,10 @@ tool('whatchord', {
       strumBtn.textContent = arp ? '▶ Play them' : '▶ Strum it';
       undoBtn.hidden = !arp || !st.taps.length;
     }
-    neckCard.append(neckTitle, neckHint, fb.el,
-      h('div', { class: 'row' }, strumBtn, undoBtn,
-        h('button', { class: 'btn ghost', onclick: () => { if (MODE === 'arp') { st.taps = []; st.apick = 0; } else { st.frets = [null, null, null, null, null, null]; st.from = 'neck'; st.pick = 0; } steady.release(); draw(); } }, 'Clear')));
+    neckTitle.classList.add('mn-gone'); neckHint.classList.add('mn-aside'); neckHint.dataset.name = 'How to tap it in';
+    const clearBtn = h('button', { class: 'btn ghost', onclick: () => { if (MODE === 'arp') { st.taps = []; st.apick = 0; } else { st.frets = [null, null, null, null, null, null]; st.from = 'neck'; st.pick = 0; } steady.release(); draw(); } }, 'Clear');
+    neckCard.append(neckTitle, neckHint, fb.el, isMini() ? '' : h('div', { class: 'row' }, strumBtn, undoBtn, clearBtn));
+    if (isMini()) ctx.dock({ play: strumBtn, extra: [undoBtn, clearBtn], mic });
     draw();
     return () => { keepAwake(false, 'whatchord'); mic.cleanup(); };
   }
@@ -215,11 +216,11 @@ const minorish = steps => steps.includes(3) && !steps.includes(4);
 tool('whatscale', {
   tab: 'skills', skill: null, title: 'What scale is this?', eyebrow: 'Name it',
   desc: 'Play a phrase or a run into the mic, or tap notes on the neck, and see which scales fit: modes, ragas, maqamat, Persian dastgahs, Japanese, Chinese and Ethiopian scales, with the styles each one belongs to.',
-  render(body) {
+  render(body, ctx) {
     const st = { notes: [], tonic: null, open: 0, all: false };   // notes: [{ midi, w }] in the order played
     const inCard = h('div', { class: 'card' });
     const outCard = h('div', { class: 'card wi-result', 'aria-live': 'polite' });
-    const neckCard = h('div', { class: 'card' });
+    const neckCard = h('div', { class: 'card wi-neck' });
     // the notes, then the neck, then the scales that fit: what changes as you tap is under the neck, and the
     // notes' card above it keeps its tallest height so far (src/ui/steady.js), so the neck stays put
     const steady = Steady(body);
@@ -240,17 +241,17 @@ tool('whatscale', {
     function paint() {
       // what was played: each pitch class and how often
       inCard.innerHTML = '';
-      inCard.append(h('div', { class: 'spread' }, mic.el));
+      if (!isMini()) inCard.append(h('div', { class: 'spread' }, mic.el));
       const counts = new Map();
       st.notes.forEach(n => { const p = pcOf(n.midi); counts.set(p, (counts.get(p) || 0) + 1); });
       const max = Math.max(1, ...counts.values());
-      inCard.append(h('h3', { text: st.notes.length ? 'Notes so far · ' + counts.size + ' different, ' + st.notes.length + ' played' : 'Play or tap some notes' }),
+      inCard.append(h('h3', { class: st.notes.length ? 'mn-gone' : null, text: st.notes.length ? 'Notes so far · ' + counts.size + ' different, ' + st.notes.length + ' played' : 'Play or tap some notes' }),
         st.notes.length ? h('div', { class: 'wi-pcs' }, [...Array(12).keys()].filter(p => counts.has(p)).map(p => h('span', { class: 'wi-pc', style: { '--w': (counts.get(p) / max).toFixed(2) } }, h('b', { text: D.NOTE_NAMES[p] }), h('span', { class: 'mono small', text: '×' + counts.get(p) }))))
-          : h('p', { class: 'muted', text: 'Play a phrase in one key, or run up and down a scale. Five or more different notes tell the scales apart; the note you come home to tells the tonic.' }),
-        h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Home note (tonic)' }),
-          h('div', { class: 'chips' }, h('button', { class: 'chip', 'data-k': 'home:auto', 'aria-pressed': String(st.tonic === null), onclick: () => { st.tonic = null; st.open = 0; draw('home:auto'); } }, 'Auto'),
+          : h('p', { class: 'muted mn-gone', text: 'Play a phrase in one key, or run up and down a scale. Five or more different notes tell the scales apart; the note you come home to tells the tonic.' }),
+        h('div', { class: 'stack mn-aside', 'data-name': 'Home note' }, h('span', { class: 'eyebrow', text: 'Home note (tonic)' }),
+          h('div', { class: 'chips keys' }, h('button', { class: 'chip', 'data-k': 'home:auto', 'aria-pressed': String(st.tonic === null), onclick: () => { st.tonic = null; st.open = 0; draw('home:auto'); } }, 'Auto'),
             D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', 'data-k': 'home:' + i, 'aria-pressed': String(st.tonic === i), onclick: () => { st.tonic = i; st.open = 0; draw('home:' + i); } }, n)))),
-        h('div', { class: 'row' },
+        h('div', { class: 'row mn-gone' },
           h('button', { class: 'btn ghost small', disabled: st.notes.length ? null : '', onclick: () => { st.notes.pop(); st.open = 0; draw(); } }, 'Undo last'),
           h('button', { class: 'btn ghost small', disabled: st.notes.length ? null : '', onclick: () => { st.notes = []; st.open = 0; steady.release(); draw(); } }, 'Start again')));
 
@@ -294,7 +295,8 @@ tool('whatscale', {
       const pcs = sc.steps.filter(Number.isInteger).map(x => pcOf(r.tonic + x));
       fb.mark(positionsOfPc(pcs, 12, p => (p === r.tonic ? 'root' : 'tone')));
     }
-    neckCard.append(h('h3', { text: 'Or tap notes on the neck' }), h('p', { class: 'small muted', text: 'Each tap adds a note. The neck shows the best scale’s notes, with the home note filled.' }), fb.el);
+    neckCard.append(h('h3', { class: 'mn-gone', text: 'Or tap notes on the neck' }), h('p', { class: 'small muted mn-aside', 'data-name': 'How to tap it in', text: 'Each tap adds a note. The neck shows the best scale’s notes, with the home note filled.' }), fb.el);
+    if (isMini()) ctx.dock({ mic, play: h('button', { class: 'btn', onclick: () => { st.notes.pop(); st.open = 0; draw(); } }, 'Undo'), extra: [h('button', { class: 'btn', onclick: () => { st.notes = []; st.open = 0; steady.release(); draw(); } }, 'Start again')] });
     draw();
     return () => { keepAwake(false, 'whatscale'); mic.cleanup(); };
   }

@@ -2,6 +2,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import { pick } from '../ui/lines.js';
+import { closeLayers } from '../ui/mini.js';
 import { h, s, toast, tool, openTool, Fretboard, positionsOfPc, hooks, isMini } from '../ui/core.js';
 import { degreeLabel, diatonicChords, spell, keyPrefersFlats, prettySym, flatName, QUAL } from '../theory.js';
 import { PATTERNS, DRILLS, warmScales } from '../routines.js';
@@ -406,7 +407,7 @@ tool('explorer', {
         h('h2', { class: 'mn-gone', text: title }),
         h('div', { class: 'kv' }, h('span', { class: 'muted', text: 'Notes' }), h('b', { class: 'mono', text: names.join('  ') }),
           h('span', { class: 'muted', text: 'Formula' }), h('span', { class: 'mono', text: formula }),
-          steps ? h('span', { class: 'muted', text: 'Steps' }) : null, steps ? h('span', { class: 'mono', text: steps }) : null),
+          steps ? h('span', { class: 'muted mn-gone', text: 'Steps' }) : null, steps ? h('span', { class: 'mono mn-gone', text: steps }) : null),
         st.mode === 'scale' ? h('p', { class: 'small muted mn-aside', 'data-name': 'About this scale', text: scaleOf(st.scale).aka + '. ' + scaleOf(st.scale).note }) : '',
         h('div', { class: 'row mn-gone' },
           isMini() ? null : playBtn,
@@ -509,7 +510,7 @@ export function CircleWidget(opts = {}) {
     const acc = sel === 0 ? 'No sharps or flats' : (sel <= 6 && !flats ? sharpsOrder.slice(0, n) : flatsOrder.slice(0, sel <= 6 ? 6 : n)).join(' ');
     panel.append(
       h('div', { class: 'spread' }, h('h2', { text: MAJ_LABEL[sel] + ' major · ' + MIN_LABEL[sel] }), h('span', { class: 'mono small muted', text: SIG[sel] || '0 ♯/♭' })),
-      h('p', { class: 'small', text: 'Key signature: ' + acc + '. Neighbours on the circle (' + MAJ_LABEL[(sel + 11) % 12].split('/')[0] + ' and ' + MAJ_LABEL[(sel + 1) % 12].split('/')[0] + ') share all but one note: they are the IV and V keys.' }),
+      h('p', { class: 'small mn-aside', 'data-name': 'About this key', text: 'Key signature: ' + acc + '. Neighbours on the circle (' + MAJ_LABEL[(sel + 11) % 12].split('/')[0] + ' and ' + MAJ_LABEL[(sel + 1) % 12].split('/')[0] + ') share all but one note: they are the IV and V keys.' }),
       h('div', { class: 'dchords' }, dc.map(c => h('button', { class: 'dchord', onclick: () => { A.ensure(); A.fresh(); A.strum(guitarMidis(c.root, c.iv), A.now() + 0.03, 0.65, 0.025, 1.6); } }, h('span', { class: 'mono small', text: c.roman }), h('b', { text: prettySym(c.triad) })))),
       h('div', { class: 'row' },
         h('button', { class: 'btn small', onclick: () => playProg([0, 3, 4, 0]) }, '▶ I–IV–V–I'),
@@ -598,7 +599,7 @@ tool('tuner', {
       [['guitar', 'Guitar'], ['chromatic', 'Chromatic']].forEach(([id, t]) => modeSeg.append(h('button', { type: 'button', 'aria-pressed': String(opt.mode === id), onclick: () => { opt.mode = id; keep(); paintMode(); idle(); } }, t)));
       strRow.hidden = tunSel.hidden = opt.mode !== 'guitar';
       if (opt.mode === 'chromatic') adviceEl.textContent = 'Any note, on any instrument: the nearest note and how far off it is.';
-      else adviceEl.textContent = pinned >= 0 ? 'Tuning string ' + (6 - pinned) + '. Tap Auto to let the tuner pick.' : 'Play one string at a time and let it ring. Tap a string to tune only that one.';
+      else adviceEl.textContent = pinned >= 0 ? 'Tuning string ' + (6 - pinned) + '. Tap Auto to let the tuner pick.' : isMini() ? 'Play one string and let it ring.' : 'Play one string at a time and let it ring. Tap a string to tune only that one.';
     }
     function paintStrings() {
       strRow.innerHTML = '';
@@ -716,7 +717,7 @@ tool('tuner', {
         h('p', { class: 'small muted', text: name + '. Tones use A = ' + opt.a4 + ' Hz, without a capo. Tap a string to hold its note; tap again to stop.' }));
     }
     paintA4(); drawSys(); drawTuning(); paintStrings(); paintMode(); draw();
-    if (isMini()) ctx.dock({ mic });
+    if (isMini() && ctx.dock) ctx.dock({ mic }); // on the stand it has no dock
     return () => { stopTone(); clearTimeout(quiet); keepAwake(false, 'tuner'); mic.cleanup(); };
   }
 });
@@ -773,13 +774,15 @@ tool('away', {
   render(body, ctx) {
     let drill = (ctx.params || {}).drill || 'fingers';
     let loop = null, drone = null, cleanupExtra = null;
-    const seg = h('div', { class: 'seg big wrap' });
+    const seg = h('div', { class: 'seg big wrap mn-aside', 'data-name': 'Pick a drill' });
     const holder = h('div', { class: 'section' });
-    body.append(seg, holder);
+    const line = h('div', { class: 'mn-only' });
+    body.append(seg, line, holder);
     function stopAll() { if (loop) loop.stop(); loop = null; if (drone) drone.stop(); drone = null; if (cleanupExtra) cleanupExtra(); cleanupExtra = null; ctx.setActive(false); }
     function drawSeg() {
       seg.innerHTML = '';
-      Object.entries(DRILLS).forEach(([k, t]) => seg.append(h('button', { 'aria-pressed': k === drill ? 'true' : 'false', onclick: () => { drill = k; drawSeg(); show(); } }, t.split(' (')[0].split(':')[0])));
+      line.replaceChildren(pick(DRILLS[drill].split(' (')[0].split(':')[0], seg, 'Pick a drill'));
+      Object.entries(DRILLS).forEach(([k, t]) => seg.append(h('button', { 'aria-pressed': k === drill ? 'true' : 'false', onclick: () => { drill = k; closeLayers(); drawSeg(); show(); } }, t.split(' (')[0].split(':')[0])));
     }
     // a metronome row shared by the timed drills
     function clickRow(state, onStart, onStop, extra) {
@@ -802,7 +805,7 @@ tool('away', {
         const st = { bpm: 60, pat: '1234' };
         const big = h('div', { class: 'big-number mono finger', text: '—' });
         const sel = selectEl('fing-pat', 'Pattern', Object.keys(FINGER_PATTERNS).map(k => ({ value: k, text: k === 'pairs' ? '1+3 / 2+4 pairs' : k.split('').join('-') })), st.pat, v => { st.pat = v; });
-        card.append(h('h2', { text: 'Finger independence' }),
+        card.append(h('h2', { class: 'mn-gone', text: 'Finger independence' }),
           h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Rest your fretting-hand fingertips on a table, curved as if on the neck. On each click, lift only the finger shown and tap it down firmly. The other fingers stay touching the table.' }),
           h('div', { class: 'formgrid' }, sel), big,
           clickRow(st, () => {
@@ -875,19 +878,20 @@ tool('away', {
           draw();
         };
         draw();
-        card.append(h('h2', { text: 'See the neck in your head' }), prompt, pick('Pick another', setup, 'What to picture'), timeLbl, setup,
+        const revealBtn = h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; } }, 'Reveal / hide');
+        card.append(h('h2', { class: 'mn-gone', text: 'See the neck in your head' }), prompt, pick('Pick another', setup, 'What to picture'), timeLbl, setup,
           h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Close your eyes. Picture the neck and "play" this scale in position, one note per click, up and down. Say each note name or degree under your breath. Then reveal it and check where you went wrong. The time counts while the click runs (turn the sound off to work in silence).' }),
           clickRow(st, () => {
             A.ensure();
             loop = A.Loop({ steps: 4, stepDur: () => 60 / st.bpm, onStep: (i, t) => { if (st.click) A.hit(i === 0 ? 'clickHi' : 'click', t, 0.8); } });
             loop.start(); ctx.setActive(true);
             clock.start(); cleanupExtra = () => clock.stop(); // stopAll clears this, so it is set again on every start
-          }),
+          }, null, revealBtn),
           h('div', { class: 'row' },
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.click ? true : null, onchange: e => { st.click = e.target.checked; persist(); } }), 'Click sound'),
-            h('button', { class: 'btn small ghost', onclick: () => statsPage({ section: 'scales' }) }, 'Time on every scale →')),
-          h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; } }, 'Reveal / hide'),
-            h('button', { class: 'btn ghost', onclick: surprise }, 'Surprise me')),
+            h('button', { class: 'btn small ghost mn-act', onclick: () => statsPage({ section: 'scales' }) }, 'Time on every scale →')),
+          h('div', { class: 'row' }, isMini() ? null : revealBtn,
+            h('button', { class: 'btn ghost mn-act', onclick: surprise }, 'Surprise me')),
           fbWrap,
           h('p', { class: 'small muted mn-aside', 'data-name': 'Why', text: 'Mental practice works: players who rehearse in their heads keep much of their progress. Do the same with a piece you are learning.' }));
       } else if (drill === 'arps') {
@@ -957,7 +961,8 @@ tool('away', {
           draw();
         };
         draw();
-        card.append(h('h2', { text: 'See arpeggios in your head' }), prompt, nextLbl, pick('Pick another', setup, 'What to picture'), setup,
+        const revealBtn = h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; answer.hidden = fbWrap.hidden; } }, 'Reveal / hide');
+        card.append(h('h2', { class: 'mn-gone', text: 'See arpeggios in your head' }), prompt, nextLbl, pick('Pick another', setup, 'What to picture'), setup,
           h('p', { class: 'mn-aside', 'data-name': 'How to do it', text: 'Close your eyes. Picture the neck and "play" the arpeggio in this position, one note per click, up and down from the lowest root. Say each chord tone under your breath (root, 3rd, 5th, 7th). Through the changes, the chord moves on every few bars: find its nearest note without moving your hand. Then reveal it and check.' }),
           clickRow(st, () => {
             A.ensure();
@@ -972,13 +977,13 @@ tool('away', {
                 beat++;
               }; })() });
             loop.start(); ctx.setActive(true);
-          }),
+          }, null, revealBtn),
           h('div', { class: 'row' },
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.click ? true : null, onchange: e => { st.click = e.target.checked; persist(); } }), 'Click sound')),
-          h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { fbWrap.hidden = !fbWrap.hidden; answer.hidden = fbWrap.hidden; } }, 'Reveal / hide'),
-            h('button', { class: 'btn ghost', onclick: surprise }, 'Surprise me')),
+          h('div', { class: 'row' }, isMini() ? null : revealBtn,
+            h('button', { class: 'btn ghost mn-act', onclick: surprise }, 'Surprise me')),
           answer, fbWrap,
-          h('p', { class: 'small muted', text: 'Spell each chord before you picture it: knowing that G7 is G B D F makes finding it on the neck much faster.' }));
+          h('p', { class: 'small muted mn-aside', 'data-name': 'Spell it first', text: 'Spell each chord before you picture it: knowing that G7 is G B D F makes finding it on the neck much faster.' }));
       } else {
         // sing the degrees over a drone
         const pool = D.DEGREES.filter(x => x.tier <= 3);

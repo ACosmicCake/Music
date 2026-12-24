@@ -194,7 +194,7 @@ tool('chartread', {
       barEls = []; chordEls = [];
       const played = order.length, written = chart.bars.length;
       chartCard.append(nowEl,
-        h('div', { class: 'spread cr-title' }, h('h3', { text: chart.title }),
+        h('div', { class: 'spread cr-title mn-gone' }, h('h3', { text: chart.title }),
           h('span', { class: 'small muted', text: written + ' bars' + (played !== written ? ', ' + played + ' played' : '') })));
       if (!chart.bars.length) { chartCard.append(h('p', { class: 'muted', text: 'No bars to read yet.' })); return; }
       const sheet = h('div', { class: 'cr-chart', role: 'list', 'aria-label': 'Chord chart' });

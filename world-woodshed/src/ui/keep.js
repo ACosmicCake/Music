@@ -107,7 +107,7 @@ export function ClickCard() {
   typeNumber(bigBox, big, v => Click.set({ bpm: v }));
   paint(); beatFns.add(light);
   const off = onKeep(paint);
-  return { el, cleanup() { off(); beatFns.delete(light); document.removeEventListener('keydown', onKey); } };
+  return { el, go, tap, cleanup() { off(); beatFns.delete(light); document.removeEventListener('keydown', onKey); } };
 }
 export function DroneCard({ more } = {}) {
   const chips = D.NOTE_NAMES.map((n, i) => h('button', { class: 'chip', type: 'button', onclick: () => { if (Drone.on) Drone.start(i); else { E.setSetting('droneTonic', i); tell(); } } }, n));

@@ -2,7 +2,8 @@
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, toast, Fretboard, hooks, isCompact, TOOLS, openTool, covered } from '../ui/core.js';
+import { h, tool, toast, Fretboard, hooks, isCompact, isMini, TOOLS, openTool, covered } from '../ui/core.js';
+import { pick as pickLine } from '../ui/lines.js';
 import { stage } from '../ui/layout.js';
 import { tempoText } from '../ui/dock.js';
 import { fullScreen } from '../native.js';
@@ -469,7 +470,7 @@ function notesMode(root, lv, ctx) {
   const nextBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => next() }, 'Next →');
   ctx.dock({ play: nextBtn, mic, options: setUp });
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Name the note' }), tally), staffBox, keyLbl,
-    usesAcc ? h('div', { class: 'row' }, accSeg, h('span', { class: 'small muted', text: 'Pick ♯ or ♭ first if the note needs one, including from the key signature.' })) : '',
+    usesAcc ? h('div', { class: 'row' }, accSeg, h('span', { class: 'small muted mn-gone', text: 'Pick ♯ or ♭ first if the note needs one, including from the key signature.' })) : '',
     letters, mic.el, fb, boardBox);
   paintAcc();
 
@@ -629,6 +630,9 @@ function scoresMode(root, lv, ctx, p) {
     const msg = h('p', { class: 'small', role: 'status' });
     const pageHint = h('p', { class: 'small muted', hidden: true });
     card.append(pageHint, msg);
+    // a small phone: the score's name on one line, the choices and the explanation behind it (mini.css)
+    const named = pickLine(pick.e.title, card, 'Your scores');
+    if (isMini()) { card.classList.add('mn-aside'); body.before(named, msg); }
     // a score the app read from a PDF or photos is read from those pages in full screen, as printed
     async function pagesOf(got, mel) {
       pageHint.hidden = true;
@@ -659,7 +663,7 @@ function scoresMode(root, lv, ctx, p) {
     }
     async function load(at) {
       const my = ++token;
-      done(); msg.textContent = 'Reading the notes…';
+      done(); msg.textContent = 'Reading the notes…'; named.firstChild.textContent = pick.e.title;
       let mel = null, got = null;
       try {
         got = await L.getFile(pick.f.id);

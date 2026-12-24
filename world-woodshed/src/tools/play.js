@@ -92,8 +92,8 @@ tool('callresp', {
   render(body, ctx) {
     const card = h('div', { class: 'card' }); body.append(card);
     let item, lick = [], played = [], done = false, tonic, sc, autoT = null;
-    const prompt = h('div', { class: 'prompt' }), sub = h('p', { class: 'small muted' });
-    const slots = h('div', { class: 'row mono' });
+    const prompt = h('div', { class: 'prompt' }), sub = h('p', { class: 'small muted cr-sub' });
+    const slots = h('div', { class: 'row mono cr-slots' });
     const fbk = h('div', { class: 'feedback', hidden: true });
     const add = (si, f, heard) => {
       A.ensure();

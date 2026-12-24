@@ -42,7 +42,7 @@ PAGES.routine = function () {
   view.append(h('div', { class: 'pagehead' },
     h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => back(() => go('today')) }, '← Practice'), h('span', { class: 'eyebrow', text: 'Practice' })),
     h('h1', { text: 'Your routines' }),
-    h('p', { class: 'muted', text: 'Build your own routine: line up blocks and the smart plan fills them with the right scale, technique, rhythm and tune each time. The timer keeps going while you play and chimes when a block is over.' })));
+    h('p', { class: 'muted mn-gone', text: 'Build your own routine: line up blocks and the smart plan fills them with the right scale, technique, rhythm and tune each time. The timer keeps going while you play and chimes when a block is over.' })));
   if (E.session()) view.append(sessionCard());
   view.append(picker(active));
   // the learning plan and the templates are folded, so the page is the planner (or your routine) first:
@@ -133,8 +133,8 @@ function editor(stored) {
     const step = d => { setTotal(r, Math.max(5, total + d)); commit(); draw(); };
     wrap.append(h('div', { class: 'hero routine-hero' },
       h('div', { class: 'spread' }, name, h('div', { class: 'row' },
-        h('button', { class: 'btn small ghost', onclick: () => { const c = clone(r); c.id = E.uid('r'); c.name = r.name + ' (copy)'; E.saveRoutine(c); E.setActiveRoutine(c.id); go('routine'); toast('Copied'); } }, 'Duplicate'),
-        h('button', { class: 'btn small ghost', onclick: () => {
+        h('button', { class: 'btn small ghost mn-act', onclick: () => { const c = clone(r); c.id = E.uid('r'); c.name = r.name + ' (copy)'; E.saveRoutine(c); E.setActiveRoutine(c.id); go('routine'); toast('Copied'); } }, 'Duplicate'),
+        h('button', { class: 'btn small ghost mn-act', onclick: () => {
           const c = h('div', { class: 'confirm' }, h('b', { text: 'Delete "' + r.name + '"?' }),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'), h('button', { class: 'btn small danger', onclick: () => { E.deleteRoutine(r.id); go('routine'); } }, 'Delete')));
           wrap.firstChild.append(c);
@@ -146,7 +146,7 @@ function editor(stored) {
       presets,
       ribbon(r.blocks, { onClick: b => { openId = b.id; draw(); const el = wrap.querySelector('[data-id="' + b.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }),
       legend(r.blocks),
-      h('div', { class: 'row' },
+      h('div', { class: 'row mn-aside', 'data-name': 'Breaks and moving on', 'data-menu': '' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.breaks ? true : null, onchange: e => { r.breaks = e.target.checked; setTotal(r, total); commit(); draw(); } }), '5-minute breaks about every hour'),
         autoAdvanceToggle()),
       h('button', { class: 'btn brass big start', onclick: () => { commit(); startSession(r); } }, E.session() ? '▶ Start over with this routine' : '▶ Start session · ' + fmtMin(total)),
@@ -156,7 +156,7 @@ function editor(stored) {
     const list = h('ol', { class: 'blocks' });
     r.blocks.forEach((b, i) => list.append(blockRow(b, i)));
     wrap.append(h('div', { class: 'card' },
-      h('div', { class: 'spread' }, h('h2', { text: 'Blocks' }), h('span', { class: 'small muted', text: 'Drag ⋮⋮ to reorder · tap a block to change it' })),
+      h('div', { class: 'spread' }, h('h2', { text: 'Blocks' }), h('span', { class: 'small muted mn-gone', text: 'Drag ⋮⋮ to reorder · tap a block to change it' })),
       list,
       h('button', { class: 'btn addblock', onclick: () => addSheet() }, '+ Add a block')));
   }

@@ -2,7 +2,7 @@ import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
-import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast } from '../ui/core.js';
+import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast, isMini } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import Mic from '../listen.js';
@@ -153,7 +153,7 @@ export function describeOffset(meanMs) {
 /* Tap input. With opts.mic, the player can switch to playing on the guitar: each attack the mic
    hears counts as a tap, already corrected for latency (ev.micTime, audio clock). */
 export function TapPad(onTap, label = 'Tap here (or space bar)', opts = {}) {
-  const pad = h('button', { class: 'tappad', type: 'button' }, label);
+  const pad = h('button', { class: 'tappad', type: 'button' }, isMini() ? label.replace(' (or space bar)', '') : label);
   const flash = () => { pad.classList.add('flash'); setTimeout(() => pad.classList.remove('flash'), 80); };
   const fire = ev => { ev.preventDefault(); onTap(ev); flash(); };
   pad.addEventListener('pointerdown', fire);
@@ -663,6 +663,7 @@ tool('metronome', {
     // the same click as on the stand (src/ui/keep.js): it goes on when you leave this page, until you stop it
     let calLoop = null, calPad = null;
     const click = ClickCard(); body.append(click.el);
+    if (isMini()) ctx.dock({ play: click.go, extra: [click.tap] });
     const offKeep = onKeep(() => ctx.setActive(Click.on));
     ctx.setActive(Click.on);
 
