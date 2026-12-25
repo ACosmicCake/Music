@@ -8,6 +8,7 @@ import { SCHEMA, migrate, merge, digest, stampKeys, keyCache } from './sync.js';
 import { keyName } from './notation.js';
 import Goals from './goals.js';
 import * as Day from './day.js';
+import { spent } from './outside.js';
 import { addScore, table as gameTable, rankFor } from './games.js';
 
 const LS_KEY = 'world-woodshed-v1';
@@ -385,8 +386,7 @@ function today() {
   return state.history[k];
 }
 /* this device's own record of today (the totals above add up every device's) */
-function todayDev() {
-  const k = dayKey();
+function todayDev(k = dayKey()) {
   if (!state.hdev) state.hdev = {};
   const d = state.hdev[DEV] || (state.hdev[DEV] = {});
   if (!d[k]) d[k] = { sec: 0, q: 0, c: 0, by: {} };
@@ -396,11 +396,18 @@ function bump(rec, skill, q, c, sec) {
   rec.q += q; rec.c += c; rec.sec += sec;
   if (skill) { const b = rec.by[skill] || (rec.by[skill] = [0, 0, 0]); b[0] += q; b[1] += c; b[2] = (b[2] || 0) + sec; }
 }
-function addTime(sec, skill) {
+/* outside: the kind of block this counts for when it is practised outside your own routines (src/outside.js) */
+function addTime(sec, skill, outside) {
   if (!(sec > 0)) return;
   const add = Math.min(sec, 600);
+  if (outside) { const d = todayDev(), o = d.out || (d.out = {}); o[outside] = (o[outside] || 0) + add; }
   bump(today(), skill, 0, 0, add); bump(todayDev(), skill, 0, 0, add);
   scheduleSave();
+}
+/* Seconds practised outside the routines on a day, and those a finished routine already counted, on every device */
+function outside(day = dayKey()) {
+  const sum = f => Object.values(state.hdev || {}).reduce((a, d) => { Object.entries((d[day] || {})[f] || {}).forEach(([k, v]) => { a[k] = (a[k] || 0) + v; }); return a; }, {});
+  return { out: sum('out'), used: sum('used') };
 }
 /* Time on a scale in one key, kept per device and for good (not pruned with the daily history):
    kind 'v' is seen in your head (No-guitar drills), 'p' is played (Scale warm-up). */
@@ -976,6 +983,7 @@ function endSession(note) {
   if (!Array.isArray(state.journal)) state.journal = [];
   if (sec >= 30 || entry.note) state.journal.unshift(entry);
   if (state.journal.length > 300) state.journal.length = 300;
+  spent(s.blocks).forEach(x => { const d = todayDev(x.day), u = d.used || (d.used = {}); u[x.kind] = (u[x.kind] || 0) + x.sec; });
   state.session = null;
   scheduleSave(); emit();
   return entry;
@@ -1006,6 +1014,6 @@ export default {
   universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,
   weakItems, confusions, lastNDays, streak, streaks, trend, regionOfWeek, setRegionWeek, regionScore,
   makeRoutine, routineToday, blockProgress, placementPlan, finishPlacement,
-  gameScores, addGameScore, gameRank, techState, techResult, techCount, setTechBpm, anchor, setAnchor, setSetting, touch, addTime, addScaleTime, resetAll, saveNow, storageUse, exportBackup, importBackup,
+  gameScores, addGameScore, gameRank, techState, techResult, techCount, setTechBpm, anchor, setAnchor, setSetting, touch, addTime, outside, addScaleTime, resetAll, saveNow, storageUse, exportBackup, importBackup,
   storageNote: () => (saveHealth().level === 'failing' ? 'Not saving on this device' : storageNote), saveHealth, onSaveHealth, skillState, dayKey, tombstone, adopt, device: () => DEV, cloudOn: () => !!docRef
 };

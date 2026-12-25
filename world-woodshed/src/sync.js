@@ -207,7 +207,11 @@ function mergeHdev(a = {}, b = {}) {
   return byKey(a, b, (x, y) => byKey(x, y, (p, q) => {
     if (!p) return q; if (!q) return p;
     const w = r => (r.sec || 0) + (r.q || 0) * 5;
-    return w(q) > w(p) ? q : p;
+    const m = w(q) > w(p) ? q : p;
+    // practice outside the routines and what a routine counted of it (src/outside.js) can grow without the rest
+    const more = {};
+    ['out', 'used'].forEach(f => { if (p[f] || q[f]) more[f] = byKey(p[f], q[f], maxNum); });
+    return Object.keys(more).length ? Object.assign({}, m, more) : m;
   }));
 }
 /* Time on each scale: { device: { 'scale:tonic': { v: seconds seen in your head, p: seconds played, last } } }.

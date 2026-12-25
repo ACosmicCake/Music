@@ -1275,6 +1275,7 @@ html.compact .rel-tile { padding: 7px 9px; }
 .my-routine .mr-name { display: flex; flex-direction: column; min-width: 0; }
 .my-routine .mr-name .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-routine .mr-min { white-space: nowrap; }
+.mr-blocks .mr-done { opacity: .6; }
 .my-routine .mr-what > summary { cursor: pointer; color: var(--muted); }
 .my-routine .mr-what[open] > summary { margin-bottom: 8px; }
 /* the narrowest phones: a one-word title such as Intervals stays on one line beside its star and ⓘ */

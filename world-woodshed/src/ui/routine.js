@@ -4,9 +4,13 @@ import E from '../engine.js';
 import Cur from '../curriculum.js';
 import { view, h, toast, go, PAGES, hooks, back, ui } from './core.js';
 import { BLOCKS, BLOCK_ORDER, CATS, PATTERNS, DRILLS, TEMPLATES, awayBlocks, needsGuitar, warmScales, describe, blockTitle, newBlock, fromTemplate, setTotal, syncWeights, totalOf, fmtMin, fmtClock, placeBreaks, blockDef } from '../routines.js';
+import { previewOutside, minutesLeft, creditMin } from '../outside.js';
 import { startSession, runCurrent, jump, finishScreen, finishEarly, discardSession, togglePause, autoAdvanceToggle } from './session.js';
 import { learningPrefsCard } from './smart.js';
 
+/* A routine's blocks as they would start now, with today's practice outside it taken off (src/outside.js) */
+export const asOfNow = r => previewOutside(r.blocks, E.outside(), E.dayKey());
+export const leftNow = r => minutesLeft(asOfNow(r));
 const PRESETS = [15, 30, 45, 60, 90, 120, 180, 240];
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -77,7 +81,7 @@ function sessionCard() {
     status.textContent = fmtClock(el) + ' of ' + fmtMin(totalOf(st.blocks)) + (st.parked ? ' · saved for later' : st.paused ? ' · paused' : '');
     list.querySelectorAll('[data-i]').forEach(row => {
       const b = st.blocks[+row.dataset.i];
-      row.querySelector('.t').textContent = b.done ? '✓ ' + fmtClock(b.elapsed / 1000) : b.swapped ? 'swapped' : b.skipped ? 'skipped' : +row.dataset.i === st.idx ? fmtClock(Math.max(0, b.minutes * 60 - b.elapsed / 1000)) + ' left' : fmtMin(b.minutes);
+      row.querySelector('.t').textContent = b.done ? '✓ ' + (b.elapsed < 1000 && creditMin(b) ? 'done before' : fmtClock(b.elapsed / 1000)) : b.swapped ? 'swapped' : b.skipped ? 'skipped' : +row.dataset.i === st.idx ? fmtClock(Math.max(0, b.minutes * 60 - b.elapsed / 1000)) + ' left' : fmtMin(b.minutes);
     });
   }
   s.blocks.forEach((b, i) => list.append(h('button', { class: 'srow cat-' + blockDef(b.type).cat + (i === s.idx ? ' now' : '') + (b.done ? ' done' : ''), 'data-i': i, onclick: () => jump(i) },
@@ -149,7 +153,7 @@ function editor(stored) {
       h('div', { class: 'row mn-aside', 'data-name': 'Breaks and moving on', 'data-menu': '' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.breaks ? true : null, onchange: e => { r.breaks = e.target.checked; setTotal(r, total); commit(); draw(); } }), '5-minute breaks about every hour'),
         autoAdvanceToggle()),
-      h('button', { class: 'btn brass big start', onclick: () => { commit(); startSession(r); } }, E.session() ? '▶ Start over with this routine' : '▶ Start session · ' + fmtMin(total)),
+      h('button', { class: 'btn brass big start', onclick: () => { commit(); startSession(r); } }, E.session() ? '▶ Start over with this routine' : '▶ Start session · ' + fmtMin(leftNow(r)) + (leftNow(r) < total ? ' left' : '')),
       awayButton(r)));
 
     // blocks
