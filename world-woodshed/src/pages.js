@@ -4,8 +4,9 @@ import { practiceDate } from './day.js';
 import { view, h, s, toast, bar, ui, go, openTool, startPlacement, PAGES, noteName, isCompact, isMini, applyDisplay, teardown, renderTabs, focusView, remember, back, ROUTES, hooks, gearIcon } from './ui/core.js';
 import { regionPage } from './tools/atlas.js';
 import { heardCount, nextRecording, lessonPage } from './tools/learn.js';
-import { ribbon, awayButton } from './ui/routine.js';
+import { ribbon, awayButton, asOfNow } from './ui/routine.js';
 import { startSession, runCurrent, discardSession } from './ui/session.js';
+import { creditMin, creditNote, minutesLeft } from './outside.js';
 import { blockTitle, totalOf, fmtMin, describe, blockDef } from './routines.js';
 import { micSettingsCard } from './ui/mic.js';
 import { remindersCard } from './ui/reminders.js';
@@ -153,10 +154,16 @@ export function progressPage() {
    away, the planner, today's goal; then what else Practice has, one line each, opening as a page of its own */
 const over = (name, el) => () => layer(name, typeof el === 'function' ? el() : el);
 const start = r => { closeLayers(); E.setActiveRoutine(r.id); startSession(r); };
+// a block of a routine as it would start now: its time left, and what practice outside the routine took off it
+const blockRow = b => { const d = [creditNote(b), describe(b)].filter(Boolean).join(' · '); return h('li', b.done ? { class: 'mr-done' } : {},
+  h('span', { class: 'mr-dot rseg cat-' + blockDef(b.type).cat, 'aria-hidden': 'true' }),
+  h('span', { class: 'mr-name' }, h('span', { text: blockTitle(b) }), d ? h('span', { class: 'small muted', text: d }) : null),
+  h('span', { class: 'mono small muted mr-min', text: b.done ? '✓' : fmtMin(b.minutes) })); };
+// "45 min", or "35 min left, 10 done today" once some of it was practised outside it
+const routineTime = blocks => { const m = blocks.reduce((a, b) => a + creditMin(b), 0); return m ? fmtMin(minutesLeft(blocks)) + ' left, ' + m + ' done today' : fmtMin(totalOf(blocks)); };
 const routineSheet = r => layer(r.name, h('div', { class: 'my-routine' },
-  h('button', { class: 'btn brass big', type: 'button', onclick: () => start(r) }, '▶ Start · ' + fmtMin(totalOf(r.blocks))),
-  h('ol', { class: 'mr-blocks' }, r.blocks.map(b => { const d = describe(b); return h('li', {}, h('span', { class: 'mr-dot rseg cat-' + blockDef(b.type).cat, 'aria-hidden': 'true' }),
-    h('span', { class: 'mr-name' }, h('span', { text: blockTitle(b) }), d ? h('span', { class: 'small muted', text: d }) : null), h('span', { class: 'mono small muted mr-min', text: fmtMin(b.minutes) })); })),
+  h('button', { class: 'btn brass big', type: 'button', onclick: () => start(r) }, '▶ Start · ' + fmtMin(minutesLeft(asOfNow(r)))),
+  h('ol', { class: 'mr-blocks' }, asOfNow(r).map(blockRow)),
   awayButton(r, 'btn'), h('button', { class: 'btn ghost', type: 'button', onclick: () => { E.setActiveRoutine(r.id); go('routine'); } }, 'Edit it')));
 function miniToday() {
   applyRamp();
@@ -170,8 +177,9 @@ function miniToday() {
   } else {
     const mine = E.routines().slice().sort((a, b) => (b.id === aid) - (a.id === aid)), top = mine[0], plan = over('Plan one for me', () => smartPlanner({ compact: true }));
     if (top) {
-      view.append(big(top.name, fmtMin(totalOf(top.blocks)) + (top.blocks[0] ? ', starts with ' + blockTitle(top.blocks[0]) : ''), h('button', { class: 'btn brass big', type: 'button', onclick: () => start(top) }, '▶ Start')));
-      first.push(...mine.slice(1, 4).map(r => line(r.name, fmtMin(totalOf(r.blocks)), () => routineSheet(r), ['Start ' + r.name, () => start(r)])), mine.length > 4 ? line('All your routines', String(mine.length), () => go('routine')) : null);
+      const now = asOfNow(top), start1 = now.find(b => !b.done && !b.skipped);
+      view.append(big(top.name, routineTime(now) + (start1 ? ', starts with ' + blockTitle(start1) : ''), h('button', { class: 'btn brass big', type: 'button', onclick: () => start(top) }, '▶ Start')));
+      first.push(...mine.slice(1, 4).map(r => line(r.name, fmtMin(minutesLeft(asOfNow(r))), () => routineSheet(r), ['Start ' + r.name, () => start(r)])), mine.length > 4 ? line('All your routines', String(mine.length), () => go('routine')) : null);
     } else view.append(big('Plan my practice', 'What is due and what is next, for the time you have', h('button', { class: 'btn brass big', type: 'button', onclick: plan }, 'Pick a length')));
     if (top) first.push(line('Plan one for me', 'smart', plan));
     else first.push(line('Build your own routine', '', () => go('routine')));
@@ -232,15 +240,12 @@ Object.assign(PAGES, {
           h('div', { class: 'spread' }, h('h2', { text: 'Your routines' }), h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'Edit →')),
           ...shown.map((r, ri) => h('div', { class: 'stack my-routine', style: { gap: '6px' } },
             h('div', { class: 'mr-head' },
-              h('div', { class: 'stack', style: { gap: '2px', minWidth: 0 } }, h('b', { text: r.name }), h('span', { class: 'small muted', text: fmtMin(totalOf(r.blocks)) + ' · ' + r.blocks.length + ' block' + (r.blocks.length === 1 ? '' : 's') })),
+              h('div', { class: 'stack', style: { gap: '2px', minWidth: 0 } }, h('b', { text: r.name }), h('span', { class: 'small muted', text: routineTime(asOfNow(r)) + ' · ' + r.blocks.length + ' block' + (r.blocks.length === 1 ? '' : 's') })),
               h('button', { class: 'btn small brass', onclick: () => { E.setActiveRoutine(r.id); startSession(r); } }, '▶ Start')),
             ribbon(r.blocks, { small: true }),
             // what is in it, block by block (Pan's request); open for the routine on top
             h('details', { class: 'mr-what', open: ri === 0 }, h('summary', { class: 'small', text: 'What\'s in it' }),
-              h('ol', { class: 'mr-blocks' }, r.blocks.map(b => { const d = describe(b); return h('li', {},
-                h('span', { class: 'mr-dot rseg cat-' + blockDef(b.type).cat, 'aria-hidden': 'true' }),
-                h('span', { class: 'mr-name' }, h('span', { text: blockTitle(b) }), d ? h('span', { class: 'small muted', text: d }) : null),
-                h('span', { class: 'mono small muted mr-min', text: fmtMin(b.minutes) })); }))),
+              h('ol', { class: 'mr-blocks' }, asOfNow(r).map(blockRow))),
             awayButton(r, 'btn small ghost mr-away'))),
           mine.length > shown.length ? h('button', { class: 'btn small ghost', onclick: () => go('routine') }, 'All ' + mine.length + ' routines →') : null));
         const plan = h('details', { class: 'card slim plan-fold' }, h('summary', {}, h('b', { text: 'Or let the app plan a session' }), h('span', { class: 'small muted', text: ' · the smart plan, for the minutes you have' })), smartPlanner({ compact: true }));

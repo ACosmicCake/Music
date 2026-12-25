@@ -9,6 +9,7 @@ import { tapper } from '../taptempo.js';
 import { relatedFor } from '../related.js';
 import { favStar } from './favs.js';
 import { thing } from '../things.js';
+import { kindOf } from '../routines.js';
 import { addBtn, toolThing, turnsUpStrip } from './things.js';
 
 export const PAGES = {};
@@ -483,7 +484,7 @@ export function openTool(id, opts = {}) {
     // a session counts its own wall-clock time, in its tools and in any other tool opened while it runs
     const ses = E.session(), sessionCounts = opts.session || !!(ses && !ses.paused && ses.blocks[ses.idx]);
     // a tool that isn't practice (the Club) counts no time of its own
-    if (!sessionCounts && !t.noTime) E.addTime(5, skill);
+    if (!sessionCounts && !t.noTime) E.addTime(5, skill, kindOf(id, skill));
     if (block && unitIsTime) {
       block.progress = (block.progress || 0) + 5;
       if (ui.plan && ui.plan.kind === 'routine' && block.progress % 30 === 0) E.blockProgress(block.id, block.progress, false);

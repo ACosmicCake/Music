@@ -3,11 +3,12 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s as svg, ui, go, openTool, toast, view, renderTabs, teardown, hooks, TOOLS, remember, ROUTES } from './core.js';
 import { setDone } from './dock.js';
-import { paramsFor, blockTitle, describe, fmtClock, fmtMin, totalOf, blockDef } from '../routines.js';
+import { paramsFor, blockTitle, describe, fmtClock, fmtMin, blockDef, kindOf } from '../routines.js';
 import Cur from '../curriculum.js';
 import D from '../data.js';
 import { openSwap } from './swap.js';
 import { takeNextUp } from './things.js';
+import { applyOutside, creditMin, creditNote, plannedMin } from '../outside.js';
 import Mic from '../listen.js';
 import { keepAwake } from '../native.js';
 
@@ -32,13 +33,28 @@ export function startSession(src) {
   if (!src.blocks.length) { toast('Add a block first'); return; }
   if (E.session()) discardSession(); // a session put aside or still open goes into the journal first
   // what was added to "Next session only" goes in first (src/ui/things.js), but waits for the guitar on a session without one
-  const first = src.away ? [] : takeNextUp();
+  const first = src.away ? [] : takeNextUp().map(b => Object.assign(b, { extra: true }));
   E.startSession(first.length ? Object.assign({}, src, { blocks: first.concat(src.blocks) }) : src);
   ensureTicker();
   runCurrent();
 }
+/* Practice done outside your routine since it was last looked at comes off its blocks (src/outside.js) */
+function countOutside(s) {
+  if (!s.routineId) return;
+  const b = s.blocks[s.idx], was = b && b.done, day = E.dayKey();
+  const took = applyOutside(s.blocks, E.outside(day), day);
+  if (!took.length) return;
+  if (!s.between) {
+    if (!s.blocks.some(x => !x.done && !x.skipped)) s.idx = s.blocks.length;
+    else if (b && b.done && !was) s.idx = nextIndex(s);
+  }
+  E.sessionChanged();
+  const min = Math.round(took.reduce((a, x) => a + x.sec, 0) / 60), names = [...new Set(took.map(x => blockTitle(x.block)))];
+  toast('Counted ' + fmtMin(min) + ' you already practised today: ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : ''));
+}
 export function runCurrent() {
   const s = E.session(); if (!s) { go('routine'); return; }
+  countOutside(s);
   const b = s.blocks[s.idx];
   if (!b) { finishScreen(); return; }
   if (s.between) { betweenScreen(); return; }
@@ -153,9 +169,10 @@ export function betweenScreen() {
   view.append(h('div', { class: 'bt' }, top,
     n ? h('div', { class: 'card bt-next cat-' + blockDef(n.type).cat },
       h('span', { class: 'eyebrow', text: 'Next · ' + fmtMin(n.minutes) }), h('h2', { text: blockTitle(n) }), h('p', { class: 'small muted', text: describe(n) }),
+      creditNote(n) ? h('p', { class: 'small', text: creditNote(n) + ' outside the routine today, so this is what is left.' }) : null,
       n.reason && n.smart !== false && n.reason !== describe(n) ? h('p', { class: 'small', text: n.reason }) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn brass bt-go', onclick: advance }, b.askRating ? '▶ Go on without rating' : '▶ Go on'),
-        h('button', { class: 'btn ghost', onclick: () => openSwap({ block: n, used: s.blocks.map(x => x.cur).filter(Boolean), onPick: nb => { s.blocks[s.blocks.indexOf(n)] = Object.assign(nb, { elapsed: 0, done: false, skipped: false, resolved: false, minutes: n.minutes }); E.sessionChanged(); betweenScreen(); } }) }, '⇄ Swap'))) : null,
+        h('button', { class: 'btn ghost', onclick: () => openSwap({ block: n, used: s.blocks.map(x => x.cur).filter(Boolean), onPick: nb => { s.blocks[s.blocks.indexOf(n)] = Object.assign(nb, { elapsed: 0, done: false, skipped: false, resolved: false, minutes: n.minutes, credit: n.credit }); E.sessionChanged(); betweenScreen(); } }) }, '⇄ Swap'))) : null,
     n ? h('button', { class: 'btn ghost bt-stop', onclick: finishEarly }, 'Finish here, keep the rest for later') : h('button', { class: 'btn ghost bt-stop', onclick: advance }, 'Finish without rating')));
   render();
 }
@@ -166,6 +183,7 @@ export function swapCurrent(nb) {
   const spentMin = (b.elapsed || 0) / 60000;
   Object.assign(nb, { elapsed: 0, done: false, skipped: false, resolved: false });
   nb.minutes = Math.max(2, Math.round(b.minutes - spentMin));
+  if (b.credit) { nb.credit = b.credit; delete b.credit; } // what it already counted goes with the time left
   if (spentMin < 1) s.blocks[s.idx] = nb;
   else { b.skipped = true; b.swapped = true; b.minutes = Math.max(1, Math.round(spentMin)); s.blocks.splice(s.idx + 1, 0, nb); s.idx++; }
   s.autoAt = null;
@@ -198,7 +216,7 @@ export function finishEarly() {
   // on the last block's rating there is nothing left to keep for later: finish
   if (s.between && nextIndex(s) >= s.blocks.length) { advance(); return; }
   const b = cur();
-  if (b && secAcc >= 1000) { E.addTime(Math.round(secAcc / 1000), blockDef(b.type).skill); secAcc = 0; }
+  if (b && secAcc >= 1000) { addBlockTime(s, b); secAcc = 0; }
   if (b && b.cur && !b.rated && (b.elapsed || 0) > 20000) { const g = autoGrade(b); if (g) applyGrade(b, g); }
   // finished between two blocks: pick up at the next one
   if (s.between && nextIndex(s) < s.blocks.length) s.idx = nextIndex(s);
@@ -211,6 +229,8 @@ export function finishEarly() {
 export function stay() { const s = E.session(); if (s) { s.autoAt = null; render(); } }
 
 /* ---------- ticker ---------- */
+// a smart or On the go session is practice outside your own routines, so it counts for them too
+function addBlockTime(s, b) { const skill = blockDef(b.type).skill; E.addTime(Math.round(secAcc / 1000), skill, s.routineId ? null : kindOf(b.type, skill)); }
 function ensureTicker() {
   if (ticker || !E.session()) return;
   lastNow = Date.now();
@@ -227,7 +247,7 @@ function tick() {
   if (!s.paused && !s.between && b) {
     b.elapsed = (b.elapsed || 0) + dt;
     secAcc += dt; saveAcc += dt;
-    if (secAcc >= 5000) { E.addTime(Math.round(secAcc / 1000), blockDef(b.type).skill); secAcc = 0; }
+    if (secAcc >= 5000) { addBlockTime(s, b); secAcc = 0; }
     if (saveAcc >= 10000) { E.touchSession(); saveAcc = 0; }
     if (!b.timeUp && b.elapsed >= b.minutes * 60000) timeUp(s, b);
   }
@@ -316,10 +336,10 @@ export function planSheet() {
   const back = h('div', { class: 'sheet-back', onclick: e => { if (e.target === back) close(); } },
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'This session' },
       h('div', { class: 'spread' }, h('h2', { text: s.name }), h('button', { class: 'btn small ghost', type: 'button', 'data-back-close': '', onclick: close }, 'Close')),
-      s.between ? null : h('div', { class: 'ps-now' }, h('b', { text: blockTitle(b) }), h('p', { class: 'small muted', text: describe(b) }), why ? h('p', { class: 'small', text: why }) : null,
+      s.between ? null : h('div', { class: 'ps-now' }, h('b', { text: blockTitle(b) }), h('p', { class: 'small muted', text: describe(b) }), creditNote(b) ? h('p', { class: 'small', text: creditNote(b) + ' outside the routine' }) : null, why ? h('p', { class: 'small', text: why }) : null,
         h('div', { class: 'row' }, act(s.paused ? '▶ Resume the timer' : '❚❚ Pause the timer', togglePause), act('+1 min', () => addMinutes(1)), act('+5 min', () => addMinutes(5)), act('⇄ Swap', swapPrompt), act('Skip', () => next(true)))),
       h('div', { class: 'ps-list' }, s.blocks.map((x, i) => h('button', { class: 'ps-block cat-' + blockDef(x.type).cat + (x.done ? ' done' : ''), type: 'button', 'aria-current': i === s.idx ? 'step' : null, onclick: () => { close(); jump(i); } },
-        h('span', { class: 'dot' }), h('span', {}, h('b', { text: blockTitle(x) }), h('span', { class: 'small muted', text: describe(x) })), h('span', { class: 'mono small', text: x.done ? '✓' : x.skipped ? 'skipped' : fmtMin(x.minutes) })))),
+        h('span', { class: 'dot' }), h('span', {}, h('b', { text: blockTitle(x) }), h('span', { class: 'small muted', text: [creditNote(x), describe(x)].filter(Boolean).join(' · ') })), h('span', { class: 'mono small', text: x.done ? '✓' : x.skipped ? 'skipped' : fmtMin(x.minutes) })))),
       h('div', { class: 'row' }, autoAdvanceToggle()),
       h('div', { class: 'row' }, act('Finish for now', finishEarly), act('Edit the routine', () => go('routine'), 'ghost'))));
   document.addEventListener('keydown', esc, true);
@@ -347,6 +367,7 @@ export function finishScreen() {
   view.innerHTML = ''; window.scrollTo(0, 0);
   const sec = s.blocks.reduce((a, b) => a + (b.elapsed || 0), 0) / 1000;
   const done = s.blocks.filter(b => b.done).length;
+  const before = s.blocks.reduce((a, b) => a + (b.done ? creditMin(b) : 0), 0); // counted from outside the routine
   const early = s.blocks.some(b => !b.done && !b.skipped);
   const nothing = !done && sec < 60; // every block skipped, or closed at once
   const note = h('textarea', { rows: 4, id: 'journal-note', placeholder: 'What went well? What to fix next time? Tempos reached, songs learned…' });
@@ -361,15 +382,15 @@ export function finishScreen() {
       h('span', { class: 'eyebrow', text: nothing ? 'Session closed' : early ? 'Finished early' : 'Session complete' }),
       h('h1', { text: nothing ? 'Nothing played this time.' : 'Nice work.' }),
       h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('b', { class: 'mono', text: fmtMin(sec / 60) }), h('span', { text: 'practised' })),
+        h('div', { class: 'stat' }, h('b', { class: 'mono', text: fmtMin(sec / 60 + before) }), h('span', { text: 'practised' + (before ? ', ' + before + ' before' : '') })),
         h('div', { class: 'stat' }, h('b', { class: 'mono', text: done + '/' + s.blocks.length }), h('span', { text: 'blocks done' })),
         h('div', { class: 'stat' }, h('b', { class: 'mono', text: E.streak() }), h('span', { text: 'day streak' })),
-        h('div', { class: 'stat' }, h('b', { class: 'mono', text: fmtMin(totalOf(s.blocks)) }), h('span', { text: 'planned' })))),
+        h('div', { class: 'stat' }, h('b', { class: 'mono', text: fmtMin(plannedMin(s.blocks)) }), h('span', { text: 'planned' })))),
     h('div', { class: 'card' },
       h('h3', { text: 'What you did' }),
       h('div', { class: 'stack' }, s.blocks.map(b => h('div', { class: 'endrow cat-' + blockDef(b.type).cat },
         h('span', { class: 'dot' }), h('span', { text: blockTitle(b) }),
-        h('span', { class: 'mono small muted', text: b.done ? fmtClock(b.elapsed / 1000) : b.skipped ? 'skipped' : (b.elapsed || 0) >= 1000 ? fmtClock(b.elapsed / 1000) + ' of ' + fmtClock(b.minutes * 60) : 'not done' }))))),
+        h('span', { class: 'mono small muted', text: b.done ? (creditMin(b) ? (b.elapsed >= 1000 ? fmtClock(b.elapsed / 1000) + ' + ' : '') + fmtMin(creditMin(b)) + ' before' : fmtClock(b.elapsed / 1000)) : b.skipped ? 'skipped' : (b.elapsed || 0) >= 1000 ? fmtClock(b.elapsed / 1000) + ' of ' + fmtClock(b.minutes * 60) : 'not done' }))))),
     h('div', { class: 'card' },
       h('label', { class: 'stack', for: 'journal-note' }, h('h3', { text: 'Practice journal' }), h('span', { class: 'small muted', text: 'A line or two for future you. It shows on your Progress page.' })), note,
       h('div', { class: 'row' },

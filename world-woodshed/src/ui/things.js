@@ -88,7 +88,7 @@ export function addSheet(t) {
   };
   const ses = E.session(), running = ses && !ses.parked;
   const now = running
-    ? row('This session', 'Comes after the block you are on, ' + min + ' min', () => { const b = Object.assign(blockFrom(t.block), { elapsed: 0, done: false, skipped: false }); ses.blocks.splice(ses.idx + 1, 0, b); E.sessionChanged(); return { said: 'Added.', undo: () => { ses.blocks = ses.blocks.filter(x => x !== b && x.id !== b.id); E.sessionChanged(); } }; })
+    ? row('This session', 'Comes after the block you are on, ' + min + ' min', () => { const b = Object.assign(blockFrom(t.block), { extra: true, elapsed: 0, done: false, skipped: false }); ses.blocks.splice(ses.idx + 1, 0, b); E.sessionChanged(); return { said: 'Added.', undo: () => { ses.blocks = ses.blocks.filter(x => x !== b && x.id !== b.id); E.sessionChanged(); } }; })
     : row('Next session only', 'Goes in first, ' + min + ' min', () => { const b = blockFrom(t.block); setNextUp(nextUp().concat([b])); return { said: 'Your next session starts with it.', undo: () => setNextUp(nextUp().filter(x => x.id !== b.id)) }; });
   const mine = E.routines().map(r => {
     const fill = placeIn(r, t.block).fill;

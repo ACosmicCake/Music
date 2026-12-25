@@ -57,6 +57,13 @@ export const BLOCKS = {
    doesn't know yet: it is kept as it is (so it syncs back unchanged), shown as such and opened as free practice. */
 export const UNKNOWN_BLOCK = { name: 'A block from a newer version', cat: 'study', tool: 'free', skill: null, minutes: 5, fields: [], desc: 'Update the app on this device to use this block.', unknown: true };
 export const blockDef = type => BLOCKS[type] || UNKNOWN_BLOCK;
+/* The kind of block that time in a tool counts for: its own, else (a game, chord charts) the first that trains its
+   skill. Null for what no block practises. */
+export function kindOf(toolId, skill) {
+  if (toolId === 'break' || toolId === 'rest') return null;
+  if (BLOCKS[toolId]) return toolId;
+  return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
+}
 export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
 
 export const PATTERNS = {
@@ -89,7 +96,7 @@ export const needsGuitar = b => !!AWAY_SWAP[b.type];
 export function awayBlocks(blocks) {
   return blocks.map(b => {
     if (!AWAY_SWAP[b.type]) return JSON.parse(JSON.stringify(b));
-    return { id: E.uid('b'), type: 'away', minutes: b.minutes, settings: AWAY_SWAP[b.type](b), reason: 'Instead of ' + blockTitle(b).toLowerCase() };
+    return { id: E.uid('b'), type: 'away', from: b.type, minutes: b.minutes, settings: AWAY_SWAP[b.type](b), reason: 'Instead of ' + blockTitle(b).toLowerCase() };
   });
 }
 
