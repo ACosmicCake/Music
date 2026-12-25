@@ -10,6 +10,14 @@
 .lib-item .lib-sr { justify-self: start; gap: 6px; flex-wrap: wrap; }
 .lib-tile .t-title, .lib-tile .t-desc { grid-column: 2; overflow-wrap: anywhere; }
 .lib-thumb { grid-row: 1 / span 2; grid-column: 1; width: 52px; height: 52px; border-radius: 8px; background: var(--sunk) center / cover no-repeat; display: grid; place-items: center; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); text-transform: uppercase; overflow: hidden; }
+/* My takes: a tick box before each, and the download buttons, which stay in view while any is ticked */
+.lib-impro { grid-template-columns: auto minmax(0, 1fr) auto; }
+.lib-impro > .lib-audio { grid-column: 1 / -1; }
+.lib-tick { display: grid; place-items: center; align-self: stretch; min-width: 36px; cursor: pointer; }
+.lib-tick:empty { visibility: hidden; }
+.lib-tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--brass); }
+.lib-takes-bar { min-height: 48px; }
+.lib-takes-bar.picking { position: sticky; top: calc(var(--bar, 49px) + env(safe-area-inset-top, 0px)); z-index: 3; padding: 6px 0; background: var(--bg); }
 .lib-hero h1 { overflow-wrap: anywhere; }
 .lib-details input[type="url"] { border: 1px solid var(--line); background: var(--surface); color: inherit; border-radius: 8px; padding: 8px 10px; min-height: 40px; font: inherit; }
 
@@ -48,6 +56,8 @@
 .lib-pdfpage canvas { display: block; width: 100%; height: auto; }
 
 html.compact .lib-tile { grid-template-columns: 38px minmax(0, 1fr); gap: 2px 8px; }
+html.compact .lib-impro { grid-template-columns: auto minmax(0, 1fr); }
+html.compact .lib-impro > .row { grid-column: 2; }
 html.compact .lib-thumb { width: 38px; height: 38px; font-size: 0.6rem; }
 html.compact .lib-pages { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 html.compact .lib-vbar { gap: 4px; padding-inline: 4px; }

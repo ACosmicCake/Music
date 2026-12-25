@@ -16,6 +16,7 @@ import Cur from '../curriculum.js';
 import E from '../engine.js';
 import { shareBlob, saveBlob, openBlob, isNative } from '../native.js';
 import { zipBlob } from '../zip.js';
+import * as Saved from '../takesaved.js';
 import { fileName } from '../recorder.js';
 import { dayKey } from '../day.js';
 import * as LS from '../libsync.js';
@@ -170,56 +171,88 @@ PAGES.library = function () {
   drawList();
 };
 
-/* Every take's audio in one ZIP, each file named and dated after its take; ones only on another device come from the
+/* The takes not downloaded on this device before (src/takesaved.js), or all of them again, in one ZIP, each file named and dated after its take; ones only on another device come from the
    sync repository first. The takes are listed again at the tap, as some may have been deleted since. */
 const takeFiles = () => L.listEntries().filter(Songs.isTake).sort((a, b) => a.created - b.created)
   .flatMap(e => e.files.filter(f => f.kind === 'audio').map(f => ({ e, f })));
-let zipping = false, dlBtn = null; // it goes on when you leave the page; dlBtn is the button on it now
-function downloadTakes() {
-  const label = () => { const all = takeFiles(); return '⬇ Download ' + (all.length === 1 ? 'the take' : 'all ' + all.length + ' takes') + ' (' + sizeLabel(all.reduce((n, x) => n + x.f.size, 0)) + ')'; };
-  const btn = h('button', { class: 'btn', type: 'button', disabled: zipping ? true : null }, zipping ? 'Getting your takes ready…' : label());
-  btn.refresh = () => { if (zipping) return; btn.hidden = !takeFiles().length; btn.disabled = false; btn.textContent = label(); };
-  btn.refresh();
-  dlBtn = btn;
-  btn.addEventListener('click', async () => {
+const takesWord = n => (n === 1 ? '1 take' : n + ' takes');
+let zipping = '', dlBox = null; // what it is doing (it goes on when you leave the page), and the buttons on the page now
+/* picked: the file ids ticked in the list, downloaded instead of the new ones, whether they were before or not.
+   onChange(): after takes were marked as downloaded, or the ticks taken off */
+function downloadTakes(picked, onChange) {
+  const box = h('div', { class: 'row lib-takes-bar' });
+  const size = list => (isMini() ? '' : ' (' + sizeLabel(list.reduce((n, x) => n + x.f.size, 0)) + ')');
+  box.refresh = () => {
+    box.innerHTML = '';
+    const mine = zipping ? [] : takeFiles().filter(x => picked.has(x.f.id));
+    box.classList.toggle('picking', mine.length > 0);
+    if (zipping) { box.append(h('button', { class: 'btn', type: 'button', disabled: true }, zipping)); return; }
+    const all = takeFiles(), fresh = Saved.newTakes(all), some = fresh.length < all.length;
+    if (!all.length) return;
+    if (mine.length) {
+      box.append(h('button', { class: 'btn brass', type: 'button', onclick: () => run(mine) }, '⬇ Download ' + mine.length + ' selected' + size(mine)),
+        h('button', { class: 'btn small ghost', type: 'button', onclick: () => { picked.clear(); changed(); } }, 'Clear'));
+      return;
+    }
+    if (fresh.length) box.append(h('button', { class: 'btn', type: 'button', onclick: () => run(fresh) }, '⬇ Download ' + (some ? fresh.length + ' new ' + (fresh.length === 1 ? 'take' : 'takes') : all.length === 1 ? 'the take' : 'all ' + all.length + ' takes') + size(fresh)));
+    else box.append(h('span', { class: 'small muted', text: all.length === 1 ? '✓ The take is downloaded' : '✓ All ' + all.length + ' takes are downloaded' }));
+    if (some) box.append(h('button', { class: 'btn small ghost', type: 'button', onclick: () => run(all) }, all.length === 1 ? 'Download it again' : 'Download all ' + all.length + ' again'));
+    // before the first download it keeps track of: takes saved some other way needn't come again
+    else if (!Saved.savedTakes().size) box.append(h('button', { class: 'btn small ghost', type: 'button', onclick: () => {
+      const ids = all.map(x => x.f.id);
+      if (!Saved.markSaved(ids)) { toast('This browser would not keep the list'); return; }
+      changed(); toast('Only new takes from now on', ['Undo', () => { Saved.unmarkSaved(ids); changed(); }]);
+    } }, 'I already have ' + (all.length === 1 ? 'it' : 'these')));
+  };
+  Object.assign(box, { picked, onChange });
+  const changed = () => { dlBox.refresh(); dlBox.onChange(); };
+  const say = t => { zipping = t; dlBox.refresh(); };
+  async function run(list) {
     if (zipping) return;
-    zipping = true;
-    const say = t => { dlBtn.textContent = t; dlBtn.disabled = true; };
     try {
-      const all = takeFiles(), got = [];
+      const got = [];
       let missing = 0;
-      for (const [i, { e, f }] of all.entries()) {
-        say('Getting take ' + (i + 1) + ' of ' + all.length + '…');
+      for (const [i, { e, f }] of list.entries()) {
+        say('Getting take ' + (i + 1) + ' of ' + list.length + '…');
         let r = await L.getFile(f.id);
         if (!r && LS.isOn()) { try { await LS.fetchFile(e.id, f); r = await L.getFile(f.id); } catch (err) { console.warn(f.name, err); } }
-        if (r) got.push({ name: fileName(e.title, (/\.([a-z0-9]{1,8})$/i.exec(f.name) || [])[1] || 'ogg'), blob: r.blob, time: e.created || f.added });
+        if (r) got.push({ id: f.id, name: fileName(e.title, (/\.([a-z0-9]{1,8})$/i.exec(f.name) || [])[1] || 'ogg'), blob: r.blob, time: e.created || f.added });
         else missing++;
       }
       const left = missing ? missing + (missing === 1 ? ' take is' : ' takes are') + ' only on another device' : '';
       if (!got.length) { toast('Nothing to download: ' + (left || 'no takes')); return; }
       const zip = await zipBlob(got, (i, n) => say('Packing ' + i + ' of ' + n + '…'));
       const how = await saveBlob('My takes ' + dayKey(Date.now()) + '.zip', zip, 'My takes');
-      if (how !== 'cancelled') toast((got.length === 1 ? '1 take' : got.length + ' takes') + (how === 'shared' ? ' shared' : ' in your downloads, in one ZIP file') + (left ? '. ' + left : ''));
+      if (how === 'cancelled') return;
+      dlBox.picked.clear();
+      const kept = Saved.markSaved(got.map(x => x.id)); // only what went into the ZIP: one left out stays new
+      toast(takesWord(got.length) + (how === 'shared' ? ' shared' : ' in your downloads, in one ZIP file') + (left ? '. ' + left : '') + (kept ? '' : '. This browser would not remember which'));
     } catch (err) {
       console.error(err);
       toast('Could not download your takes' + (err && err.message ? ': ' + err.message : ''));
-    } finally { zipping = false; dlBtn.refresh(); }
-  });
-  return btn;
+    } finally { zipping = ''; changed(); }
+  }
+  dlBox = box;
+  box.refresh();
+  return box;
 }
 
 /* ---------- your takes: what you recorded, and what the laptop's last 20 minutes saved (src/ui/recorder.js), newest first ---------- */
 function improvisations(list) {
-  const sec = h('div', { class: 'section' }, h('p', { class: 'muted small', text: 'What you recorded, and what you saved from the last 20 minutes on your laptop. Listen here, or open one to transcribe it, rename it or download it.' }));
-  const dl = downloadTakes();
-  sec.append(h('div', { class: 'row' }, dl));
+  const sec = h('div', { class: 'section' }, h('p', { class: 'muted small', text: 'What you recorded, and what you saved from the last 20 minutes on your laptop. Listen here, tick the ones to download, or open one to transcribe or rename it.' }));
+  const marks = new Map(), ticks = new Map(), picked = new Set(); // by file id: its "downloaded" mark, its tick box, the ones ticked
+  const mark = () => { const s = Saved.savedTakes(); marks.forEach((el, id) => { el.textContent = s.has(id) ? ' · ✓ downloaded' : ''; }); ticks.forEach((el, id) => { el.checked = picked.has(id); }); };
+  const dl = downloadTakes(picked, mark);
+  sec.append(dl);
   const rows = h('div', { class: 'tools' });
   list.slice().sort((a, b) => (b.created || 0) - (a.created || 0)).forEach(e => {
     const f = e.files.find(x => x.kind === 'audio');
-    const row = h('div', { class: 'songrow lib-impro' });
+    const row = h('div', { class: 'songrow lib-impro' }), got = h('span');
+    const tick = f ? h('input', { type: 'checkbox', 'aria-label': 'Select ' + e.title, onchange: () => { if (tick.checked) picked.add(f.id); else picked.delete(f.id); dl.refresh(); } }) : null;
+    if (f) { marks.set(f.id, got); ticks.set(f.id, tick); }
     const tile = h('button', { class: 'tile lib-tile', onclick: () => entryPage(e.id) },
       h('span', { class: 'lib-thumb', 'aria-hidden': 'true', text: '⏺' }),
-      h('span', { class: 't-title', text: e.title }), h('span', { class: 't-desc', text: [e.created ? dateLabel(e.created) : '', f ? sizeLabel(f.size) : 'no audio'].filter(Boolean).join(' · ') }));
+      h('span', { class: 't-title', text: e.title }), h('span', { class: 't-desc' }, [e.created ? dateLabel(e.created) : '', f ? sizeLabel(f.size) : 'no audio'].filter(Boolean).join(' · '), f ? got : null));
     const acts = h('div', { class: 'row' });
     if (f) {
       const listen = h('button', { class: 'btn small brass', 'aria-expanded': 'false', 'aria-label': 'Listen to ' + e.title, onclick: async () => {
@@ -239,9 +272,10 @@ function improvisations(list) {
           h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(e.id); row.remove(); dl.refresh(); toast('Deleted'); } }, 'Delete')));
       row.append(c);
     } }, 'Delete'));
-    row.append(tile, acts);
+    row.append(h('label', { class: 'lib-tick' }, tick), tile, acts);
     rows.append(row);
   });
+  mark();
   sec.append(rows);
   return sec;
 }
@@ -483,7 +517,7 @@ function fileRow(entry, f, local, redraw, fetch) {
     try { await fn(got); } catch (e) { console.error(e); toast('Could not hand the file over' + (e && e.message ? ': ' + e.message : '')); }
   };
   const typed = got => (got.blob.type ? got.blob : new Blob([got.blob], { type: got.type }));
-  const said = what => r => { if (r === 'downloaded') toast('Saved to your downloads' + (what ? ': open it in ' + what : '')); };
+  const said = what => r => { if (r === 'downloaded') toast('Saved to your downloads' + (what ? ': open it in ' + what : '')); return r; };
   const share = (got, what) => shareBlob(got.name, typed(got), got.name).then(said(what));
   if (local) {
     if (READABLE.has(f.kind)) acts.append(h('button', { class: 'btn small brass', onclick: withFile(got => readScore(got, f.kind, { entry: entry.id, file: f.id, onSaved: redraw }, f)) }, 'Read and play'));
@@ -504,7 +538,7 @@ function fileRow(entry, f, local, redraw, fetch) {
       btn.setAttribute('aria-expanded', 'true');
     }) }, 'Listen'));
     if (f.kind === 'audio' && TOOLS.transcribe) acts.append(h('button', { class: 'btn small', onclick: withFile(got => openTool('transcribe', { returnTab: 'library', params: { file: got.blob instanceof File ? got.blob : new File([got.blob], got.name, { type: got.type }), entry: Songs.isTake(entry) ? undefined : entry.id } })) }, 'Transcribe'));
-    acts.append(h('button', { class: 'btn small', onclick: withFile(got => share(got, '')) }, isNative() ? 'Share' : 'Share or save'));
+    acts.append(h('button', { class: 'btn small', onclick: withFile(async got => { if (await share(got, '') === 'downloaded' && f.kind === 'audio' && Songs.isTake(entry)) Saved.markSaved([f.id]); }) }, isNative() ? 'Share' : 'Share or save'));
   }
   if (!local && fetch) acts.append(h('button', { class: 'btn small brass', onclick: fetch }, 'Download'));
   if (f.kind === 'image' && pages.length > 1) {
