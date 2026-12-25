@@ -14,7 +14,10 @@ import * as Songs from './songs.js';
 import { addBtn } from './things.js';
 import Cur from '../curriculum.js';
 import E from '../engine.js';
-import { shareBlob, openBlob, isNative } from '../native.js';
+import { shareBlob, saveBlob, openBlob, isNative } from '../native.js';
+import { zipBlob } from '../zip.js';
+import { fileName } from '../recorder.js';
+import { dayKey } from '../day.js';
 import * as LS from '../libsync.js';
 import { cols } from './layout.js';
 import { movedNote } from './moved.js';
@@ -167,9 +170,49 @@ PAGES.library = function () {
   drawList();
 };
 
+/* Every take's audio in one ZIP, each file named and dated after its take; ones only on another device come from the
+   sync repository first. The takes are listed again at the tap, as some may have been deleted since. */
+const takeFiles = () => L.listEntries().filter(Songs.isTake).sort((a, b) => a.created - b.created)
+  .flatMap(e => e.files.filter(f => f.kind === 'audio').map(f => ({ e, f })));
+let zipping = false, dlBtn = null; // it goes on when you leave the page; dlBtn is the button on it now
+function downloadTakes() {
+  const label = () => { const all = takeFiles(); return '⬇ Download ' + (all.length === 1 ? 'the take' : 'all ' + all.length + ' takes') + ' (' + sizeLabel(all.reduce((n, x) => n + x.f.size, 0)) + ')'; };
+  const btn = h('button', { class: 'btn', type: 'button', disabled: zipping ? true : null }, zipping ? 'Getting your takes ready…' : label());
+  btn.refresh = () => { if (zipping) return; btn.hidden = !takeFiles().length; btn.disabled = false; btn.textContent = label(); };
+  btn.refresh();
+  dlBtn = btn;
+  btn.addEventListener('click', async () => {
+    if (zipping) return;
+    zipping = true;
+    const say = t => { dlBtn.textContent = t; dlBtn.disabled = true; };
+    try {
+      const all = takeFiles(), got = [];
+      let missing = 0;
+      for (const [i, { e, f }] of all.entries()) {
+        say('Getting take ' + (i + 1) + ' of ' + all.length + '…');
+        let r = await L.getFile(f.id);
+        if (!r && LS.isOn()) { try { await LS.fetchFile(e.id, f); r = await L.getFile(f.id); } catch (err) { console.warn(f.name, err); } }
+        if (r) got.push({ name: fileName(e.title, (/\.([a-z0-9]{1,8})$/i.exec(f.name) || [])[1] || 'ogg'), blob: r.blob, time: e.created || f.added });
+        else missing++;
+      }
+      const left = missing ? missing + (missing === 1 ? ' take is' : ' takes are') + ' only on another device' : '';
+      if (!got.length) { toast('Nothing to download: ' + (left || 'no takes')); return; }
+      const zip = await zipBlob(got, (i, n) => say('Packing ' + i + ' of ' + n + '…'));
+      const how = await saveBlob('My takes ' + dayKey(Date.now()) + '.zip', zip, 'My takes');
+      if (how !== 'cancelled') toast((got.length === 1 ? '1 take' : got.length + ' takes') + (how === 'shared' ? ' shared' : ' in your downloads, in one ZIP file') + (left ? '. ' + left : ''));
+    } catch (err) {
+      console.error(err);
+      toast('Could not download your takes' + (err && err.message ? ': ' + err.message : ''));
+    } finally { zipping = false; dlBtn.refresh(); }
+  });
+  return btn;
+}
+
 /* ---------- your takes: what you recorded, and what the laptop's last 20 minutes saved (src/ui/recorder.js), newest first ---------- */
 function improvisations(list) {
   const sec = h('div', { class: 'section' }, h('p', { class: 'muted small', text: 'What you recorded, and what you saved from the last 20 minutes on your laptop. Listen here, or open one to transcribe it, rename it or download it.' }));
+  const dl = downloadTakes();
+  sec.append(h('div', { class: 'row' }, dl));
   const rows = h('div', { class: 'tools' });
   list.slice().sort((a, b) => (b.created || 0) - (a.created || 0)).forEach(e => {
     const f = e.files.find(x => x.kind === 'audio');
@@ -193,7 +236,7 @@ function improvisations(list) {
       if (row.querySelector('.confirm')) return;
       const c = h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + e.title + '"? The recording goes for good.' }),
         h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'),
-          h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(e.id); row.remove(); toast('Deleted'); } }, 'Delete')));
+          h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(e.id); row.remove(); dl.refresh(); toast('Deleted'); } }, 'Delete')));
       row.append(c);
     } }, 'Delete'));
     row.append(tile, acts);

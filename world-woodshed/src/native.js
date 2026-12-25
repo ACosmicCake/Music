@@ -46,6 +46,13 @@ export async function writeCacheFile(path, blob) {
   return w.uri;
 }
 const safeName = name => [...String(name || 'file')].map(c => (c < ' ' || '\\/:*?"<>|'.includes(c) ? '_' : c)).join('').slice(0, 120) || 'file';
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); // a big file is still being written for a while
+  return 'downloaded';
+}
 export async function shareBlob(name, blob, title) {
   const safe = safeName(name);
   if (isNative()) {
@@ -58,11 +65,13 @@ export async function shareBlob(name, blob, title) {
   try {
     if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title }); return 'shared'; }
   } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(f); a.download = safe;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  return 'downloaded';
+  return download(safe, f);
+}
+
+/* Save a file on this device: always a plain download in the browser (on a laptop the share sheet would be in the
+   way, and it can't be opened long after the click), the share sheet in the Android app. */
+export async function saveBlob(name, blob, title) {
+  return isNative() ? shareBlob(name, blob, title) : download(safeName(name), blob);
 }
 
 /* Open a file in the app the phone uses for its type (a PDF reader, MuseScore for MIDI): in the Android app the
