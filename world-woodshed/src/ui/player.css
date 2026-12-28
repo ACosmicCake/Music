@@ -1,0 +1,7 @@
+/* Playing back a recording (src/ui/player.js): the line under its Play button */
+.ply-bar { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; grid-column: 1 / -1; }
+.ply-bar[hidden] { display: none; }
+.ply-bar input[type="range"] { flex: 1 1 auto; min-width: 0; width: auto; min-height: 36px; }
+.ply-bar .mono { flex: none; }
+.ply-btn { min-width: 96px; justify-content: center; }
+.lib-takeplay { display: grid; gap: 6px; justify-items: start; margin-bottom: 10px; }

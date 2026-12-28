@@ -18,6 +18,7 @@ import { shareBlob, saveBlob, openBlob, isNative } from '../native.js';
 import { zipBlob } from '../zip.js';
 import * as Saved from '../takesaved.js';
 import { fileName } from '../recorder.js';
+import { Player } from './player.js';
 import { dayKey } from '../day.js';
 import * as LS from '../libsync.js';
 import { cols } from './layout.js';
@@ -30,7 +31,8 @@ const dateLabel = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric
 const filter = { status: 'all', sort: 'recent', q: '' }; // kept while the app is open
 const urls = new Set(); // object URLs for thumbnails and the viewer, let go when the page closes
 function urlFor(blob) { const u = URL.createObjectURL(blob); urls.add(u); return u; }
-function dropUrls() { urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); }
+const players = new Set(); // the recordings' players on the page, stopped with it
+function dropUrls() { urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); players.forEach(p => p.stop()); players.clear(); }
 let closeViewer = null; // the photo viewer, closed when the page goes (the Android back button, a tab)
 function leave() { if (closeViewer) closeViewer(); dropUrls(); }
 const AUTO_FETCH_MB = 25; // opening an entry downloads its missing files by itself up to this much
@@ -237,9 +239,21 @@ function downloadTakes(picked, onChange) {
   return box;
 }
 
+/* an audio file's Play button and its line; one only on another device comes from the sync repository first */
+function takePlayer(e, f, cls) {
+  const p = Player({ cls, name: e.title, load: async () => {
+    let got = await L.getFile(f.id);
+    if (!got && LS.isOn() && !LS.tooBig(f)) { await LS.fetchFile(e.id, f); got = await L.getFile(f.id); }
+    if (!got) { toast('This recording is on another device'); return null; }
+    return got.blob.type ? got.blob : new Blob([got.blob], { type: got.type });
+  } });
+  players.add(p);
+  return p;
+}
+
 /* ---------- your takes: what you recorded, and what the laptop's last 20 minutes saved (src/ui/recorder.js), newest first ---------- */
 function improvisations(list) {
-  const sec = h('div', { class: 'section' }, h('p', { class: 'muted small', text: 'What you recorded, and what you saved from the last 20 minutes on your laptop. Listen here, tick the ones to download, or open one to transcribe or rename it.' }));
+  const sec = h('div', { class: 'section' }, h('p', { class: 'muted small', text: 'What you recorded, and what you saved from the last 20 minutes on your laptop. Play them here, tick the ones to download, or open one to transcribe or rename it.' }));
   const marks = new Map(), ticks = new Map(), picked = new Set(); // by file id: its "downloaded" mark, its tick box, the ones ticked
   const mark = () => { const s = Saved.savedTakes(); marks.forEach((el, id) => { el.textContent = s.has(id) ? ' · ✓ downloaded' : ''; }); ticks.forEach((el, id) => { el.checked = picked.has(id); }); };
   const dl = downloadTakes(picked, mark);
@@ -255,15 +269,8 @@ function improvisations(list) {
       h('span', { class: 't-title', text: e.title }), h('span', { class: 't-desc' }, [e.created ? dateLabel(e.created) : '', f ? sizeLabel(f.size) : 'no audio'].filter(Boolean).join(' · '), f ? got : null));
     const acts = h('div', { class: 'row' });
     if (f) {
-      const listen = h('button', { class: 'btn small brass', 'aria-expanded': 'false', 'aria-label': 'Listen to ' + e.title, onclick: async () => {
-        const was = row.querySelector('.lib-audio');
-        if (was) { was.remove(); listen.setAttribute('aria-expanded', 'false'); return; }
-        const got = await L.getFile(f.id);
-        if (!got) { toast('This recording is not on this device'); return; }
-        row.append(h('audio', { class: 'lib-audio', controls: true, autoplay: true, src: urlFor(got.blob.type ? got.blob : new Blob([got.blob], { type: got.type })) }));
-        listen.setAttribute('aria-expanded', 'true');
-      } }, 'Listen');
-      acts.append(listen);
+      const p = takePlayer(e, f, 'btn small brass');
+      acts.append(p.btn); row.append(p.bar);
     }
     acts.append(h('button', { class: 'btn small ghost', 'aria-label': 'Delete ' + e.title, onclick: () => {
       if (row.querySelector('.confirm')) return;
@@ -272,7 +279,7 @@ function improvisations(list) {
           h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(e.id); row.remove(); dl.refresh(); toast('Deleted'); } }, 'Delete')));
       row.append(c);
     } }, 'Delete'));
-    row.append(h('label', { class: 'lib-tick' }, tick), tile, acts);
+    row.prepend(h('label', { class: 'lib-tick' }, tick), tile, acts); // the player's line, when there is one, under them
     rows.append(row);
   });
   mark();
@@ -318,6 +325,10 @@ export function entryPage(id, opts = {}) {
   view.append(h('div', { class: 'hero lib-hero' },
     h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('library') }, '← Songs'), h('span', { class: 'eyebrow', text: Songs.isTake(e) ? 'My take' : 'Song' })),
     title, byLine, h('div', { class: 'row' }, Songs.practiseBtn(song), addBtn(thing('piece', id)))));
+
+  // a take is there to be heard: Play comes first, not only down in Pages and files
+  const sound = Songs.isTake(e) && e.files.find(f => f.kind === 'audio');
+  if (sound) { const p = takePlayer(e, sound, 'btn brass'); view.append(h('div', { class: 'lib-takeplay' }, p.btn, p.bar)); }
 
   // status
   const seg = h('div', { class: 'seg big', role: 'group', 'aria-label': 'Status' }, STATUSES.map(([sid, label]) => h('button', { 'aria-pressed': sid === e.status ? 'true' : 'false', onclick: ev => {
@@ -530,13 +541,7 @@ function fileRow(entry, f, local, redraw, fetch) {
     // a PDF or the photos of a page: Sight-read the notes the app read from it, reading them first if it hasn't
     if (TOOLS.sightread && (f.kind === 'pdf' || (f.kind === 'image' && i <= 0))) acts.append(h('button', { class: 'btn small', onclick: ev => sightReadPage(entry, f, ev.currentTarget) }, 'Sight-read it'));
     if (L.READABLE_MELODY.test(f.name) && TOOLS.sightread) acts.append(h('button', { class: 'btn small', onclick: () => openTool('sightread', { returnTab: 'library', params: { mode: 'scores', entry: entry.id, file: f.id } }) }, 'Sight-read it'));
-    if (f.kind === 'audio') acts.append(h('button', { class: 'btn small brass', 'aria-expanded': 'false', onclick: withFile(got => {
-      // listen here: a player under the file, opened and closed by the same button
-      const was = row.querySelector('.lib-audio'), btn = acts.firstChild;
-      if (was) { was.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
-      row.append(h('audio', { class: 'lib-audio', controls: true, autoplay: true, src: urlFor(typed(got)) }));
-      btn.setAttribute('aria-expanded', 'true');
-    }) }, 'Listen'));
+    if (f.kind === 'audio') { const p = takePlayer(entry, f, 'btn small brass'); acts.append(p.btn); row.append(p.bar); }
     if (f.kind === 'audio' && TOOLS.transcribe) acts.append(h('button', { class: 'btn small', onclick: withFile(got => openTool('transcribe', { returnTab: 'library', params: { file: got.blob instanceof File ? got.blob : new File([got.blob], got.name, { type: got.type }), entry: Songs.isTake(entry) ? undefined : entry.id } })) }, 'Transcribe'));
     acts.append(h('button', { class: 'btn small', onclick: withFile(async got => { if (await share(got, '') === 'downloaded' && f.kind === 'audio' && Songs.isTake(entry)) Saved.markSaved([f.id]); }) }, isNative() ? 'Share' : 'Share or save'));
   }
@@ -551,7 +556,7 @@ function fileRow(entry, f, local, redraw, fetch) {
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: ev => ev.currentTarget.closest('.confirm').remove() }, 'Keep it'),
         h('button', { class: 'btn small danger', onclick: async () => { await L.removeFile(entry.id, f.id); toast('Removed'); redraw(); } }, 'Remove'))));
   } }, 'Remove'));
-  row.append(info, acts);
+  row.prepend(info, acts);
   if (isReading(f)) row.append(h('p', { class: 'small muted', text: 'Read from the page by the app. Play it to check it against the original, and use Fix notes in the player to correct what it got wrong.' }));
   return row;
 }
