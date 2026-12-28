@@ -28,10 +28,11 @@ export const SKILL_PAGES = [
   ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp']],
   ['hands', 'Hands', ['technique', 'fretboard', 'tuner', 'away', 'frets'], ['firefly'], ['fretboard', 'technique'], ['tech']],
   ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'notenames'], []],
+  ['compose', 'Composing', ['study', 'ivnames', 'chordread', 'notejob'], [], ['ivnames', 'chordread', 'notejob'], []],
   ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp'], ['tune', 'drill', 'phrase']],
   ['theory', 'Theory', [], [], [], ['lesson']]
 ];
-export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);
 hooks.trainTools = new Set(SKILL_PAGES.flatMap(p => p[2].concat(p[3]))); // the tools with a star
 const pageOf = id => SKILL_PAGES.find(p => p[0] === id);

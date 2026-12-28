@@ -52,16 +52,21 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // pdf.js's worker (the Library's PDF reader), so PDFs open offline
         // The score reader (alphaTab, its worker and audio worklet, music font and sound font) is about 7 MB:
         // kept the first time a score is opened rather than installed with the app.
-        globIgnores: ['**/alphaTab.*', '**/scoreview-*', 'font/**', 'soundfont/**'],
+        globIgnores: ['**/alphaTab.*', '**/alphaTab-*', '**/scoreview-*', 'font/**', 'soundfont/**'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Instrument samples are too big to install with the app: each is kept the first time it is
         // fetched (when the instrument first plays, or from Train → Display → Download all sounds).
         // The cache name matches SAMPLE_CACHE in src/samples.js.
         runtimeCaching: [{
-          urlPattern: /\/(assets\/(alphaTab\.|scoreview-)|font\/Bravura|soundfont\/)/,
+          urlPattern: /\/(assets\/(alphaTab[.-]|scoreview-)|font\/Bravura|soundfont\/)/,
           handler: 'CacheFirst',
           options: { cacheName: 'ww-score', expiration: { maxEntries: 30 }, cacheableResponse: { statuses: [200] } }
+        }, {
+          // Guided score study's starter songs
+          urlPattern: /\/scores\/.+\.musicxml$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'ww-scores', cacheableResponse: { statuses: [200] } }
         }, {
           urlPattern: /\/samples\/.+\.mp3$/,
           handler: 'CacheFirst',

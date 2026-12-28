@@ -4,6 +4,8 @@ import { readingItems } from './content/reading.js';
 import { gymItems } from './content/gym.js';
 import { dictationItems } from './content/dictation.js';
 import { noteNameItems } from './content/notenames.js';
+import { intervalItems, chordItems, jobItems } from './content/composing.js';
+import { cleanStudy } from './studystate.js';
 import { SCHEMA, migrate, merge, digest, stampKeys, keyCache } from './sync.js';
 import { keyName } from './notation.js';
 import Goals from './goals.js';
@@ -39,6 +41,9 @@ const SKILLS = {
   technique: { name: 'Technique', cat: 'tech', tool: 'technique', qpm: 1 },
   reading: { name: 'Sight-reading', cat: 'play', tool: 'sightread', qpm: 4 },
   notenames: { name: 'Note names', cat: 'play', tool: 'notenames', qpm: 10 },
+  ivnames: { name: 'Interval names', cat: 'play', tool: 'ivnames', qpm: 5 },
+  chordread: { name: 'Chords as written', cat: 'play', tool: 'chordread', qpm: 3 },
+  notejob: { name: 'What a note is doing', cat: 'play', tool: 'notejob', qpm: 3 },
   atlas: { name: 'World knowledge', cat: 'know', tool: 'atlasquiz', qpm: 6 }
 };
 const CAT_NAMES = { ear: 'Ear', rhythm: 'Rhythm', play: 'Fretboard, reading & repertoire', tech: 'Technique', know: 'Knowledge' };
@@ -132,6 +137,9 @@ function universe(skill) {
     case 'technique': list = D.EXERCISES.map(e => ({ id: e.id, label: e.name, tier: 1 })); break;
     case 'reading': list = readingItems(); break;
     case 'notenames': list = noteNameItems(); break;
+    case 'ivnames': list = intervalItems(); break;
+    case 'chordread': list = chordItems(); break;
+    case 'notejob': list = jobItems(); break;
     case 'tuplets': list = gymItems(); break;
     case 'atlas':
       D.REGIONS.forEach(r => r.facts.forEach((f, i) => list.push({ id: r.id + ':' + i, label: r.name + ': ' + f.q, tier: 1, region: r.id })));
@@ -155,7 +163,7 @@ function freshState() {
     skills: {}, history: {}, hdev: {}, tomb: {}, anchors: {},
     tech: {}, scaleTime: {}, records: {}, games: {},
     settings: { latencyMs: 0, minutes: 30, focus: 'balanced', regionWeek: null },
-    routine: null, placementDone: false, songs: {}, tunes: {}, myScales: {}, myRhythms: {}, melodies: {}, library: {},
+    routine: null, placementDone: false, songs: {}, tunes: {}, myScales: {}, myRhythms: {}, studies: {}, melodies: {}, library: {},
     routines: [], session: null, lessons: {}, heard: {}, journal: []
   };
 }
@@ -890,6 +898,13 @@ function saveRhythm(r) {
 }
 function deleteRhythm(id) { delete myRhythmsObj()[id]; tombstone('rhythm:' + id); scheduleSave(); emit(); }
 
+/* ---------- Scores you study (Composing → Guided score study): checked by src/studystate.js cleanStudy ---------- */
+function studiesObj() { if (!state.studies || typeof state.studies !== 'object') state.studies = {}; return state.studies; }
+function listStudies() { return Object.values(studiesObj()).map(cleanStudy).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt); }
+function getStudy(id) { return cleanStudy(studiesObj()[id]); }
+function saveStudy(st) { const o = cleanStudy(JSON.parse(JSON.stringify(st))); if (!o) return null; o.updatedAt = Date.now(); studiesObj()[o.id] = o; scheduleSave(); return o; }
+function deleteStudy(id) { delete studiesObj()[id]; tombstone('study:' + id); scheduleSave(); emit(); }
+
 /* ---------- Melodies added to Repertoire tunes, by tune id (checked by src/melody.js cleanMelody) ---------- */
 function melodiesObj() { if (!state.melodies || typeof state.melodies !== 'object') state.melodies = {}; return state.melodies; }
 function getMelody(id) { return melodiesObj()[id] || null; }
@@ -1008,7 +1023,7 @@ export default {
   routines, getRoutine, saveRoutine, deleteRoutine, activeRoutineId, setActiveRoutine, uid,
   session, startSession, touchSession, sessionChanged, endSession, journal,
   lessonDone, setLessonDone, heard, setHeard, techPick,
-  listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, getMelody, saveMelody, deleteMelody,
+  listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, listStudies, getStudy, saveStudy, deleteStudy, getMelody, saveMelody, deleteMelody,
   listLibrary, getLibEntry, saveLibEntry, deleteLibEntry, removeLibFile,
   SKILLS, CAT_NAMES, STRINGS, TUNINGS, guitar, setGuitar, FOCUS, init, get state() { return state; }, onChange, emit,
   universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,
