@@ -28,7 +28,7 @@ registerProcessor('ww-mic', WWMic);`;
 
 // block: the raw samples (Float32Array, audio time of the first) for tools that look at the spectrum themselves
 const subs = { onset: new Set(), pitch: new Set(), note: new Set(), level: new Set(), block: new Set() };
-let clickOff = null, extraDelay = 0;
+let clickOff = null, soundOff = null, extraDelay = 0;
 let stream = null, srcNode = null, node = null, sink = null, analyzer = null, starting = null, stopTimer = null;
 let state = 'off'; // off | starting | on | denied | unsupported
 const stateSubs = new Set();
@@ -37,7 +37,8 @@ let mutedUntil = 0, lastHeard = 0;
 
 function dispatch(ev) {
   if ((ev.type === 'onset' || ev.type === 'note') && ev.t < mutedUntil) return;
-  if (ev.type === 'onset' || ev.type === 'note') lastHeard = Date.now();
+  // an onset marked own is only a sound of the app's, heard through its speakers: for the listeners that want it
+  if ((ev.type === 'onset' && !ev.own) || ev.type === 'note') lastHeard = Date.now();
   subs[ev.type].forEach(fn => { try { fn(ev); } catch (e) { console.error(e); } });
 }
 function listenerCount() { return subs.onset.size + subs.pitch.size + subs.note.size + subs.level.size + subs.block.size; }
@@ -70,6 +71,7 @@ async function start() {
       analyzer = makeAnalyzer(); idle = false;
       // the app's own clicks reach the mic about latencyMs() after they are scheduled
       if (!clickOff) clickOff = A.onClick((when, type) => { if (analyzer && analyzer.clickAt) analyzer.clickAt(when + latencyMs() / 1000 + extraDelay, type); });
+      if (!soundOff) soundOff = A.onSound(when => { if (analyzer && analyzer.soundAt) analyzer.soundAt(when + latencyMs() / 1000 + extraDelay); });
       sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
       if (ctx.audioWorklet) {
         const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
@@ -96,6 +98,7 @@ function stopNow() {
   try { if (srcNode) srcNode.disconnect(); if (node) { if (node.port) node.port.onmessage = null; node.disconnect(); } if (sink) sink.disconnect(); } catch (e) { /* ignore */ }
   if (stream) stream.getTracks().forEach(t => t.stop());
   if (clickOff) { clickOff(); clickOff = null; }
+  if (soundOff) { soundOff(); soundOff = null; }
   stream = srcNode = node = sink = analyzer = null;
   if (state === 'on' || state === 'starting') setState('off');
 }

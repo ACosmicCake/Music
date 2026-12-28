@@ -241,6 +241,32 @@ export function Analyzer(sr, opts = {}) {
   const CLICK_BAND = { click: [[1080, 1800], [3300, 3850]], clickHi: [[1600, 2750], [4950, 5780]] };
   const clickIn = (t0, t1) => { for (const c of clicks) if (c.t - 0.04 < t1 && c.t + 0.07 > t0) return c; return null; };
   const bandsIn = (t0, t1) => { const b = []; for (const c of clicks) if (c.t - 0.04 < t1 && c.t + 0.07 > t0) b.push(...CLICK_BAND[c.kind]); return b; };
+  /* Other sounds the app makes while you play (the guide's clave, soft hats, a shaker). They only matter to onsets:
+     one that falls on a sound of the app's own is held a moment, until its spectrum shows whether the guitar came in
+     too. All of these sound above the guitar's fundamentals, so what the attack added below OWN_HI is the guitar's. */
+  const sounds = [], OWN_LO = 75, OWN_HI = 1000;
+  let held = null;
+  const ownIn = t => { for (const s of sounds) if (s - 0.04 < t && s + 0.09 > t) return true; return !!clickIn(t - 0.02, t); };
+  function sendHeld() {
+    const x = held; held = null;
+    const own = !guitarIn(x);
+    // it was only the app: a note right after it is a new onset
+    if (own && lastOnset === x.last) lastOnset = -1;
+    emit({ type: 'onset', t: x.t, strength: x.strength, own });
+  }
+  /* What the attack added, below OWN_HI and above it: a guitar note adds a good deal below, a clave, a hat or a
+     woodblock nearly nothing (the numbers are from scripts/listen/gym.mjs) */
+  function guitarIn(x) {
+    const xa = windowEnding(x.due, SN); if (!xa) return true;
+    const A = magSpectrum(xa, NFFT), B = x.before, top = Math.floor(OWN_HI / df), room = noiseMag();
+    let low = 0, all = 0, was = 0;
+    for (let k = Math.ceil(OWN_LO / df); k < A.length - 3; k++) {
+      let b = 0; if (B) for (let j = k - 3; j <= k + 3; j++) if (B[j] > b) b = B[j];
+      const n = Math.max(0, A[k] - b); all += n * n;
+      if (k <= top) { low += n * n; was += A[k] * A[k]; }
+    }
+    return low > 0.05 * was && low > 225 * room * room && low > 0.08 * all;
+  }
   const inBands = (f, bands) => bands.some(([lo, hi]) => f >= lo && f <= hi);
 
   function windowEnding(tEnd, n) {
@@ -261,13 +287,17 @@ export function Analyzer(sr, opts = {}) {
       if (!(lastClicky && pending && !pending.spec && t - lastOnset > 0.012)) return;
       lastOnset = t; lastClicky = clicky; armed = false;
       pending = { t, kind, readings: [], before: pending.before, specT: t + 0.005 + SN / dsr };
+      if (held) { held.t = held.last = t; held.due = pending.specT; }
       return;
     }
+    if (held) sendHeld();
     lastOnset = t; lastClicky = clicky; armed = false;
-    emit({ type: 'onset', t, strength });
+    const own = ownIn(t);
+    if (!own) emit({ type: 'onset', t, strength });
     notePending(t); // a note still waiting to be named is named now, before the next one starts
     const xb = windowEnding(t - 0.003, SN);
     pending = { t, kind, readings: [], before: xb ? magSpectrum(xb, NFFT) : null, specT: t + 0.005 + SN / dsr };
+    if (own) held = { t, last: t, strength, before: pending.before, due: pending.specT };
   }
   function onFrame(t) {
     // high-passed energy (first difference) makes pick and finger attacks stand out
@@ -522,6 +552,12 @@ export function Analyzer(sr, opts = {}) {
       while (clicks.length && clicks[0].t < tds - 1) clicks.shift();
       if (clicks.length > 64) clicks.splice(0, clicks.length - 64);
     },
+    // another sound of the app's own (the guide's clave, a hat, a shaker) that reaches the mic at audio time t
+    soundAt(t) {
+      sounds.push(t);
+      while (sounds.length && sounds[0] < tds - 1) sounds.shift();
+      if (sounds.length > 128) sounds.splice(0, sounds.length - 128);
+    },
     push(block, t0) {
       for (let i = 0; i < block.length; i++) {
         if (fpos === 0) frameT = t0 + i / sr;
@@ -533,6 +569,7 @@ export function Analyzer(sr, opts = {}) {
           dsAcc = 0; dsN = 0; dsCount++;
           if (dsCount % FHOP === 0) onFlux();
           if (fluxHold && tds >= fluxHold.until) { const h = fluxHold; fluxHold = null; onsetAt(h.t, h.strength, 'flux'); }
+          if (held && tds >= held.due) sendHeld();
           if (pending && pending.spec === undefined && tds >= pending.specT) { attackSpectrum(); tryName(tds); }
           if (filled % (W >> 2) === 0) analyse(tds); // ~11 ms hop
         }

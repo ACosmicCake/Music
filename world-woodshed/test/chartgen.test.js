@@ -82,6 +82,13 @@ describe('parseOwnChart', () => {
 });
 
 describe('fromBars and transposeChart', () => {
+  it('fills a bar of three or two beats, and shares it as the band does', () => {
+    const w = fromBars(['G', 'Am7 D7', 'G Em7 D7'], [['A', 3]], 'Waltz', 3);
+    expect(w.bpb).toBe(3);
+    expect(w.bars.map(b => b.chords.map(c => [c.at, c.beats]))).toEqual([[[0, 3]], [[0, 1.5], [1.5, 1.5]], [[0, 1], [1, 1], [2, 1]]]);
+    expect(transposeChart(w, 2).bpb).toBe(3);
+    expect(fromBars(['Am E7'], [], 'Zamba', 2).bars[0].chords.map(c => c.beats)).toEqual([1, 1]);
+  });
   it('reads every Repertoire tune as a chart', () => {
     D.TUNES.forEach(t => {
       const ch = fromBars(t.bars, t.form, t.name);

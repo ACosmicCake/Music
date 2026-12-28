@@ -1,8 +1,9 @@
+import { scoreTaps } from '../tapscore.js';
 import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
-import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast, isMini, covered } from '../ui/core.js';
+import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast, isMini, covered, onTouch } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import Mic from '../listen.js';
@@ -109,25 +110,7 @@ export function playRhythmStep(r, i, t, mute) {
   });
 }
 
-/* Matching taps to expected onsets */
-export function scoreTaps(expected, taps, win) {
-  const used = new Set(); const errs = [];
-  expected.forEach(e => {
-    let best = -1, bd = Infinity;
-    taps.forEach((tp, j) => { if (used.has(j)) return; const d = tp - e.t; if (Math.abs(d) < Math.abs(bd) && Math.abs(d) <= win) { bd = d; best = j; } });
-    if (best >= 0) { used.add(best); errs.push({ e, d: bd }); } else errs.push({ e, d: null });
-  });
-  const first = expected.length ? expected[0].t - win : 0, last = expected.length ? expected[expected.length - 1].t + win : 0;
-  const extra = taps.filter((tp, j) => !used.has(j) && tp >= first && tp <= last).length;
-  const hits = errs.filter(x => x.d !== null);
-  const hitRate = expected.length ? hits.length / expected.length : 0;
-  const meanAbs = hits.length ? hits.reduce((a, x) => a + Math.abs(x.d), 0) / hits.length : win;
-  const mean = hits.length ? hits.reduce((a, x) => a + x.d, 0) / hits.length : 0;
-  const sd = hits.length > 1 ? Math.sqrt(hits.reduce((a, x) => a + (x.d - mean) ** 2, 0) / (hits.length - 1)) : 0;
-  const precision = Math.max(0, 1 - meanAbs / (win * 0.9));
-  const score = Math.max(0, Math.min(1, hitRate * 0.6 + precision * 0.4 - Math.min(0.3, extra * 0.04)));
-  return { errs, hitRate, meanAbs, mean, sd, extra, score };
-}
+export { scoreTaps };
 export function OffsetChart(errs, win) {
   const W = 640, Hh = 150, pad = 30;
   const svg = s('svg', { viewBox: `0 0 ${W} ${Hh}`, class: 'chart', role: 'img', 'aria-label': 'Tap timing: points above the line are late, below are early' });
@@ -150,10 +133,12 @@ export function describeOffset(meanMs) {
   if (Math.abs(meanMs) < 12) return 'Right in the pocket on average.';
   return meanMs > 0 ? 'You drag by ' + Math.round(meanMs) + ' ms on average (late).' : 'You rush by ' + Math.round(-meanMs) + ' ms on average (early).';
 }
+/* How wide (in its own units) a one-bar timeline is drawn: half as wide on a phone, so its numbers stay readable */
+export const tlWidth = () => (window.innerWidth < 480 ? 320 : 640);
 /* Tap input. With opts.mic, the player can switch to playing on the guitar: each attack the mic
    hears counts as a tap, already corrected for latency (ev.micTime, audio clock). */
 export function TapPad(onTap, label = 'Tap here (or space bar)', opts = {}) {
-  if (isMini()) label = label.replace(' (or space bar)', '');
+  if (isMini() || onTouch()) label = label.replace(' (or space bar)', '');
   const pad = h('button', { class: 'tappad', type: 'button' }, label);
   const flash = () => { pad.classList.add('flash'); setTimeout(() => pad.classList.remove('flash'), 80); };
   const fire = ev => { ev.preventDefault(); onTap(ev); flash(); };
@@ -164,8 +149,8 @@ export function TapPad(onTap, label = 'Tap here (or space bar)', opts = {}) {
   let micOff = null, micT = null;
   if (opts.mic) {
     micT = MicToggle({
-      label: 'Play on the guitar instead', onLabel: 'Listening: play on your guitar', hint: 'Wear headphones so the mic hears only your guitar, not the app.',
-      onOn: () => { micOff = Mic.on('onset', ev => { onTap({ micTime: ev.t - Mic.latencyMs() / 1000 }); flash(); }); pad.textContent = 'Play on your guitar (tapping still works)'; },
+      label: 'Play on the guitar instead', onLabel: 'Listening: play on your guitar', hint: 'The app leaves its own click and guide out of what the mic hears. If it still hears itself, wear headphones.',
+      onOn: () => { micOff = Mic.on('onset', ev => { if (ev.own) return; onTap({ micTime: ev.t - Mic.latencyMs() / 1000 }); flash(); }); pad.textContent = 'Play on your guitar (tapping still works)'; },
       onOff: () => { if (micOff) micOff(); micOff = null; pad.textContent = label; }
     });
   }

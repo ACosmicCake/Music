@@ -41,7 +41,8 @@ export function sayRow(r) {
   });
 }
 
-const SUBS = { 1: ['ta'], 2: ['ta', 'di'], 3: ['ta', 'ki', 'da'], 4: ['ta', 'ka', 'di', 'mi'], 6: ['ta', 'va', 'ki', 'di', 'da', 'ma'] };
+// also what the Rhythm gym says for the same divisions
+export const SUBS = { 1: ['ta'], 2: ['ta', 'di'], 3: ['ta', 'ki', 'da'], 4: ['ta', 'ka', 'di', 'mi'], 6: ['ta', 'va', 'ki', 'di', 'da', 'ma'] };
 const subOf = (k, n) => (SUBS[n] ? SUBS[n][k] : k === 0 ? 'ta' : '');
 
 /* One entry per step, or null when it would say only ta (a tala counted one beat to a step) */

@@ -112,7 +112,7 @@ tool('constraint', {
     function newRoll(byHand) {
       const players = Cur.prefs().players || [];
       useInsts(roll(vamp, { cats: st.cats, only: st.onlyKept ? st.kept : null, recent: st.recent, stack: st.stack, players }));
-      if (band) { left = st.mins * 60; started = Date.now(); paintTime(); }
+      if (band) { timeUp = false; left = st.mins * 60; started = Date.now(); paintTime(); }
       if (byHand && band) toast('New rule: ' + built.map(b => b.name).join(' + '));
     }
     function toggleKeep() {
@@ -211,7 +211,7 @@ tool('constraint', {
       ctl.append(h('h3', { text: 'Set up' }),
         h('div', { class: 'formgrid' },
           selectEl('cr-vamp', 'Backing', [{ value: 'auto', text: 'Surprise me' }].concat(VAMPS.map(v => ({ value: v.id, text: v.name + ' · ' + v.where }))), st.vamp, setVamp),
-          selectEl('cr-mins', 'Each rule lasts', MINS.map(m => ({ value: String(m), text: m ? m + ' minute' + (m === 1 ? '' : 's') : 'Until I roll again' })), String(st.mins), v => { st.mins = +v; left = st.mins * 60; started = band ? Date.now() : 0; persist(); paintTime(); }),
+          selectEl('cr-mins', 'Each rule lasts', MINS.map(m => ({ value: String(m), text: m ? m + ' minute' + (m === 1 ? '' : 's') : 'Until I roll again' })), String(st.mins), v => { st.mins = +v; timeUp = false; left = st.mins * 60; started = band ? Date.now() : 0; persist(); paintTime(); }),
           selectEl('cr-who', 'Who plays', Object.entries(WHO).map(([k, [t]]) => ({ value: k, text: t })), st.who, v => { st.who = v; persist(); if (band) band.set({ parts: WHO[v][1] }); })),
         h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Kinds of rule to roll' }), kinds),
         h('div', { class: 'row' },
@@ -228,7 +228,7 @@ tool('constraint', {
         h('div', { class: 'chips' }, st.kept.map(id => {
           const c = constraintOf(id);
           return h('span', { class: 'chip cr-kept' },
-            h('button', { class: 'btn ghost small', 'aria-label': 'Play with ' + c.name, onclick: () => { useInsts([{ id, p: c.make(vamp, Math.random) }]); if (band) { left = st.mins * 60; started = Date.now(); } } }, c.name),
+            h('button', { class: 'btn ghost small', 'aria-label': 'Play with ' + c.name, onclick: () => { useInsts([{ id, p: c.make(vamp, Math.random) }]); if (band) { timeUp = false; left = st.mins * 60; started = Date.now(); } } }, c.name),
             h('button', { class: 'btn ghost small', 'aria-label': 'Forget ' + c.name, onclick: () => { st.kept = st.kept.filter(x => x !== id); persist(); show(); drawKept(); renderCtl(); } }, '×'));
         })));
     }
