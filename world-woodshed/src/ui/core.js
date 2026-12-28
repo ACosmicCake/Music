@@ -590,7 +590,7 @@ export function Quiz(container, ctx, gen, opts = {}) {
     const ctrl = h('div', { class: 'row qz-ctrl' });
     // Play again and Next are in the dock, under the thumb on every question
     nextBtn = h('button', { class: 'btn brass', disabled: true, onclick: next }, 'Next →');
-    ctx.dock({ play: q.play ? h('button', { class: 'btn primary', onclick: hear(q.play) }, '▶ ' + (q.replayLabel || 'Play again')) : null, extra: [nextBtn] });
+    ctx.dock({ play: q.play ? h('button', { class: 'btn primary', onclick: hear(q.play) }, '▶ ' + (q.replayLabel || 'Play again')) : null, extra: [nextBtn], mic: opts.mic });
     (q.extraButtons || []).forEach(b => ctrl.append(h('button', { class: 'btn small', onclick: hear(b.onclick) }, b.label)));
     const hintBox = h('div', { class: 'hint', hidden: true });
     if (q.hint && q.hint.text) {
@@ -659,7 +659,8 @@ export function Quiz(container, ctx, gen, opts = {}) {
   }
   document.addEventListener('keydown', onKey);
   next();
-  return () => { alive = false; clearTimeout(autoTimer); document.removeEventListener('keydown', onKey); };
+  // the cleanup, with a way for a tool to answer by other means (the mic) or ask again after a choice
+  return Object.assign(() => { alive = false; clearTimeout(autoTimer); document.removeEventListener('keydown', onKey); }, { answer, answered: () => answered, next });
 }
 
 /* ---------- Fretboard ---------- */
@@ -688,6 +689,12 @@ export function Fretboard(opts = {}) {
     hl.innerHTML = '';
     if (si === null || si === undefined) return;
     hl.append(s('rect', { class: 'hl', x: 0, y: strY(si) - FB.gap / 2 + 2, width: FB.W, height: FB.gap - 4, rx: 6 }));
+  }
+  /* the frets a drill is about, lo to hi (0: the open strings), lit across all six strings */
+  function highlightFrets(lo, hi) {
+    hl.innerHTML = '';
+    const x1 = lo ? FB.nut + (lo - 1) * FB.fw : 0, x2 = FB.nut + hi * FB.fw;
+    hl.append(s('rect', { class: 'hl', x: lefty ? FB.W - x2 : x1, y: FB.top - 12, width: x2 - x1, height: FB.gap * 5 + 24, rx: 6 }));
   }
   function mark(list, keep) {
     if (!keep) dots.innerHTML = '';
@@ -730,7 +737,7 @@ export function Fretboard(opts = {}) {
   });
   let tapped = false;
   const wrap = h('div', { class: 'fretwrap' }); wrap.append(svg);
-  return { el: wrap, mark, clear: () => { dots.innerHTML = ''; }, highlightString };
+  return { el: wrap, mark, clear: () => { dots.innerHTML = ''; }, highlightString, highlightFrets };
 }
 export function positionsOfPc(pcs, maxFret = 12, kindFn) {
   const out = [];

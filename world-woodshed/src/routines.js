@@ -36,6 +36,9 @@ export const BLOCKS = {
   degrees: { name: 'Scale degrees', cat: 'ear', tool: 'degrees', skill: 'degrees', minutes: 8, fields: [], desc: 'Hear each note against the key.' },
   chords: { name: 'Chord qualities', cat: 'ear', tool: 'chords', skill: 'chords', minutes: 8, fields: [], desc: 'Major, minor, sevenths and beyond by ear.' },
   progressions: { name: 'Progressions', cat: 'ear', tool: 'progressions', skill: 'progressions', minutes: 8, fields: [], desc: 'Follow chord changes by ear.' },
+  changes: { name: 'Changes by ear', cat: 'ear', tool: 'changes', skill: 'changes', minutes: 6, fields: [], desc: 'Minor keys, sevenths, blues and ii–V–I with a band.' },
+  inversions: { name: 'Bass and inversions', cat: 'ear', tool: 'inversions', skill: 'inversions', minutes: 5, fields: [], desc: 'Hear which note of a chord is at the bottom.' },
+  singplay: { name: 'Sing, then play', cat: 'ear', tool: 'singplay', skill: 'singplay', minutes: 5, fields: [], desc: 'Sing a degree, then find it on the guitar.' },
   scales: { name: 'Scales by ear', cat: 'ear', tool: 'scales', skill: 'scales', minutes: 6, fields: [], desc: 'Ragas, maqamat and modes over a drone.' },
   dictation: { name: 'Melodic dictation', cat: 'ear', tool: 'dictation', skill: 'dictation', minutes: 8, fields: [], desc: 'Hear a short melody in a key and write it back.' },
   drone: { name: 'Drone improvisation', cat: 'ear', tool: 'drone', skill: 'scales', minutes: 10, fields: ['scale', 'tonic'], desc: 'Improvise in a raga, maqam or mode over a tanpura drone.' },
@@ -56,6 +59,8 @@ export const BLOCKS = {
   harmonise: { name: 'Harmonise it', cat: 'study', tool: 'harmonise', skill: 'compose', minutes: 10, fields: [], desc: 'Put chords under a melody, twice.' },
   borrow: { name: 'Borrow the frame', cat: 'study', tool: 'borrow', skill: 'compose', minutes: 15, fields: [], desc: 'Your own melody on the chords of a piece you studied.' },
   eightbars: { name: 'Eight bars', cat: 'study', tool: 'eightbars', skill: 'compose', minutes: 15, fields: [], desc: 'A short piece a week, with a rule or two.' },
+  spot: { name: 'Name this spot', cat: 'fret', tool: 'spot', skill: 'neckname', minutes: 5, fields: [], desc: 'Name the note under a dot, or its degree over a chord.' },
+  nearby: { name: 'Chord tones nearby', cat: 'fret', tool: 'nearby', skill: 'nearby', minutes: 5, fields: [], desc: 'Find a chord’s 3rd, 5th and 7th without moving your hand.' },
   fretboard: { name: 'Fretboard notes', cat: 'fret', tool: 'fretboard', skill: 'fretboard', minutes: 6, fields: [], desc: 'Find any note on any string, fast.' },
   explorer: { name: 'Chords & scales on the neck', cat: 'fret', tool: 'explorer', skill: 'fretboard', minutes: 8, fields: [], desc: 'Map a scale or chord across the whole neck and play through it.' },
   drill: { name: 'Style drill', cat: 'music', tool: 'drill', skill: null, minutes: 10, fields: ['drill'], desc: 'An exercise from one of the styles: a backing loop, rotating variations and a tempo ladder.' },
@@ -80,7 +85,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',
@@ -181,6 +186,7 @@ export function paramsFor(b, used = new Set()) {
       break;
     }
     case 'arpwarm': if (!out.chord) { const it = smart('arp'); if (it) Object.assign(out, Cur.arpDetails(it)); } break;
+    case 'arpchanges': if (!out.prog) { const it = smart('changes'); if (it) Object.assign(out, Cur.changeDetails(it)); } break;
     case 'phrases': if (!out.len) { const it = smart('phrase'); if (it) Object.assign(out, { len: it.ref, smart: true }); } break;
     case 'drone': if (st.scale) Object.assign(out, { scale: st.scale, tonic: st.tonic ?? 2 }); else if (!out.scale) out.scale = rw.scales.find(id => D.SCALES.find(x => x.id === id)) || 'dorian'; break;
     case 'technique': {

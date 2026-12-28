@@ -386,9 +386,6 @@ html.mini-side .arp-strip .chip { min-height: 30px; padding-block: 2px; }
 html.mini-side .card:has(> .cr-slots) { --above: 54px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 html.mini-side .card:has(> .cr-slots) > :not(.prompt, .cr-slots) { grid-column: 1 / -1; }
 html.mini-side .cr-sub { display: none; }
-html.mini-side .fn-card { --above: 58px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
-html.mini-side .fn-card > :not(.prompt, .fn-sub, .microw) { grid-column: 1 / -1; }
-html.mini-side .fn-card > .microw { grid-column: 2; grid-row: 1 / span 2; }
 html.mini-side .card:has(> .mn-only .mn-pick):has(> .fretwrap) { --above: 82px; }
 html.mini-side .card:has(> .mn-pick):has(> .kv) { --above: 82px; }
 html.mini-side .mn-pick ~ .kv > :nth-child(n + 3) { display: none; }

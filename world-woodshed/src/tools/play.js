@@ -1,7 +1,10 @@
 import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
-import { guitarMidis } from '../voicings.js';
+import { guitarMidis, voicing } from '../voicings.js';
+import { ChordEar } from '../chordid.js';
+import { isChord, parseSym } from '../chordsym.js';
+import { chordBox } from '../ui/chordbox.js';
 import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go, isMini } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
@@ -12,7 +15,7 @@ import TN from '../mytunes.js';
 import { Band } from '../band.js';
 import { techniquePage } from './learn.js';
 import Mic from '../listen.js';
-import { MicToggle, TimingMeter, noteLabel } from '../ui/mic.js';
+import { MicToggle, TimingMeter } from '../ui/mic.js';
 import { loadTuneNotes, drawWhenLoaded } from '../content/lazy.js';
 import { chartNumerals, keyName, prettyNumeral } from '../harmony.js';
 import { SoloTips } from '../ui/solo.js';
@@ -33,59 +36,6 @@ function transposeChord(c, k) {
   if (!k) return c;
   return parseChord(ROOT_NAMES[(c.root + k) % 12] + c.sym.replace(/^[A-G][#b]?/, '')) || c;
 }
-tool('fretboard', {
-  tab: 'play', skill: 'fretboard', title: 'Fretboard notes', eyebrow: 'Play · know the neck',
-  desc: 'Find the named note on the highlighted string: tap it, or play it on your guitar with the mic. Starts with natural notes on the low strings.',
-  render(body, ctx) {
-    const card = h('div', { class: 'card fn-card' }); body.append(card);
-    const prompt = h('div', { class: 'prompt' });
-    const sub = h('p', { class: 'small muted fn-sub' });
-    const fbk = h('div', { class: 'feedback', hidden: true });
-    let item, si, target, t0, locked = false, timer = null;
-    const answer = (s2, f, heard) => {
-      if (locked) return;
-      A.ensure();
-      if (!heard) A.note(E.STRINGS[s2].midi + f, A.now() + 0.01, 0.8, 1.2);
-      if (s2 !== si) { sub.textContent = 'Tap on the ' + E.STRINGS[si].name + ' string (highlighted).'; return; }
-      locked = true;
-      const got = (E.STRINGS[s2].midi + f) % 12;
-      const ok = got === target;
-      E.record('fretboard', item.id, ok, { confused: E.STRINGS[si].id + ':' + got, rt: performance.now() - t0 });
-      ctx.tick(1);
-      const marks = [];
-      for (let ff = 0; ff <= 12; ff++) if ((E.STRINGS[si].midi + ff) % 12 === target) marks.push({ s: si, f: ff, kind: 'good', label: D.NOTE_NAMES[target] });
-      if (!ok) marks.push({ s: s2, f, kind: 'bad', label: D.NOTE_NAMES[got] });
-      fb.mark(marks);
-      fbk.hidden = false; fbk.className = 'feedback ' + (ok ? 'ok' : 'no');
-      fbk.textContent = ok ? 'Yes — ' + D.NOTE_FULL[target] + '.' : 'That was ' + D.NOTE_FULL[got] + '. ' + D.NOTE_FULL[target] + ' is at fret ' + marks.filter(m => m.kind === 'good').map(m => m.f).join(' and ') + '.';
-      timer = setTimeout(next, ok ? 700 : 2000);
-    };
-    const fb = Fretboard({ onTap: (s2, f) => answer(s2, f, false) });
-    // Played on the guitar: map the heard pitch onto the highlighted string
-    let micOff = null;
-    const mic = MicToggle({ label: 'Answer by playing', onLabel: 'Listening: play the note', hint: 'Play the note on the highlighted string.',
-      onOn: () => { micOff = Mic.on('note', ev => {
-        const m = Math.round(ev.midi), f = m - E.STRINGS[si].midi;
-        if (f >= 0 && f <= 12) answer(si, f, true);
-        else if (!locked) sub.textContent = 'Heard ' + noteLabel(ev.midi) + ': that isn’t on the ' + E.STRINGS[si].name + ' string between frets 0 and 12.';
-      }); },
-      onOff: () => { if (micOff) micOff(); micOff = null; } });
-    card.append(prompt, sub, mic.el, fb.el, fbk, TOOLS.firefly && !ctx.block ? h('div', { class: 'row mn-gone' }, h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('firefly', { returnTab: 'skills' }) }, '🎮 Play as a game: Firefly Hunt')) : '');
-    function next() {
-      clearTimeout(timer); locked = false; fbk.hidden = true; fb.clear();
-      item = pickFor('fretboard', ctx);
-      const [sid, p] = item.id.split(':');
-      si = E.STRINGS.findIndex(x => x.id === sid); target = +p;
-      prompt.textContent = 'Find ' + D.NOTE_FULL[target];
-      sub.textContent = 'On the ' + E.STRINGS[si].name + ' string';
-      fb.highlightString(si);
-      t0 = performance.now();
-    }
-    next();
-    return () => { clearTimeout(timer); mic.cleanup(); };
-  }
-});
-
 tool('callresp', {
   quiet: true, tab: 'play', skill: 'callresp', title: 'Call & response', eyebrow: 'Play · ear to hands',
   desc: 'Hear a short phrase, then play it back on your guitar (the mic listens) or by tapping the fretboard. Any octave counts.',
@@ -675,39 +625,71 @@ tool('technique', {
         VX.burst ? h('p', { class: 'small muted', text: 'Burst: ' + VX.burst }) : null,
         guide ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => techniquePage(guide, () => openTool('technique', { params: { exercise: ex.id } })) }, 'Read the full guide: how, why and what to listen for →')) : null] });
       holder.append(page);
+      // the variation being played keeps its own tempo and best (E.techVar); an exercise with none, the exercise's
+      const VN = ex.mode === 'count' ? 0 : (VX.variations || []).length, vNow = () => (VN ? ((((E.state.settings.techVar || {})[ex.id] || 0) % VN) + VN) % VN : undefined), now = () => (VN ? E.techVar(ex.id, vNow()) : t);
       const best = h('p', { class: 'small muted' });
       const progress = h('div');
       function refreshStats() {
-        best.textContent = 'Best clean: ' + (t.best || '—') + ' · Goal: ' + ex.target + (ex.mode === 'count' ? ' changes per minute' : ' bpm');
+        best.textContent = 'Best clean: ' + (now().best || '—') + (now() !== t && t.best > now().best ? ' in this variation, ' + t.best + ' in any' : '') + ' · Goal: ' + ex.target + (ex.mode === 'count' ? ' changes per minute' : ' bpm');
         progress.innerHTML = ''; progress.append(bar(100 * (t.best || 0) / ex.target, 'brass'));
       }
       if (ex.mode === 'count') {
         let count = 0, left = 60;
         const big = h('div', { class: 'big-number mono', text: '0' });
         const clock = h('div', { class: 'phase', role: 'timer', 'aria-label': 'Time left', text: '60 s' });
-        const startBtn = h('button', { class: 'btn primary' }, 'Start 60 seconds');
-        const padObj = TapPad(() => { if (left > 0 && left < 60) { count++; big.textContent = count; } }, 'Tap once per clean change');
-        card.append(best, progress, h('div', { class: 'spread' }, big, clock), startBtn, padObj.el);
+        const startBtn = h('button', { class: 'btn primary' }, '▶ Start');
+        const add = () => { if (left > 0 && left < 60) { count++; big.textContent = count; paintPair(); } };
+        const padObj = TapPad(add, 'Tap once per clean change');
+        /* the mic counts for you: two chords picked, and every time the other one sounds is a change (src/chordsym.js) */
+        const SYMS = ['C', 'Cadd9', 'A', 'Am', 'Am7', 'A7', 'G', 'G7', 'E', 'Em', 'Em7', 'E7', 'D', 'Dm', 'D7', 'Dsus4', 'F', 'Fmaj7', 'B7', 'Bm', 'Bb', 'F#m', 'C#m', 'Gm', 'Cm', 'Dm7', 'Cmaj7'];
+        const saved = E.state.settings.changePair || {}, pair = [SYMS.includes(saved.a) ? saved.a : 'C', SYMS.includes(saved.b) ? saved.b : 'G'], key = () => pair.slice().sort().join(' '), bests = () => E.state.settings.changeBest || {};
+        let want = 0, ear = null, off = null;
+        const pairEl = h('div', { class: 'chg-pair' }), pairBest = h('p', { class: 'small muted' });
+        const save = () => { E.setSetting('changePair', { a: pair[0], b: pair[1] }); want = 0; paintPair(); };
+        const pickers = pair.map((_, k) => { const sel = h('select', { 'aria-label': k ? 'Second chord' : 'First chord', onchange: () => { pair[k] = sel.value; save(); } }, SYMS.map(x => h('option', { value: x, text: prettySym(x) }))); sel.value = pair[k]; return sel; });
+        const boxes = pair.map(() => h('div', { class: 'chg-box' }));
+        pickers.forEach((sel, k) => pairEl.append(h('div', { class: 'stack chg-side' }, sel, boxes[k])));
+        function paintPair() {
+          card.classList.toggle('chg-on', !!countTimer); card.classList.toggle('chg-mic', mic.on);
+          boxes.forEach((el, k) => { const c = parseChord(pair[k]), v = voicing(c.root, c.iv); el.classList.toggle('next', mic.on && left > 0 && left < 60 && want === k); el.replaceChildren(v ? chordBox(v, {}) : h('b', { text: prettySym(pair[k]) })); });
+          pairBest.textContent = bests()[key()] ? 'Best for ' + pair.map(prettySym).join(' and ') + ': ' + bests()[key()] + ' a minute.' : 'New pair: any score is your best.';
+        }
+        const mic = MicToggle({ label: 'Count my changes', onLabel: 'Listening to your chords', hint: 'With the mic on, strum each chord once and it counts the changes. Without it, tap the pad.',
+          onOn: () => {
+            // the chord wanted now, unless the notes fit the one just played better: C and Am share two of three
+            ear = ChordEar(Mic.sampleRate || A.ensure().sampleRate, { onChord: c => { if (left > 0 && left < 60 && pair[0] !== pair[1] && isChord(c.notes, parseSym(pair[want]), parseSym(pair[1 - want]))) { want = 1 - want; if (primed) add(); else { primed = true; paintPair(); } } } });
+            const a = Mic.on('block', (buf, t0) => ear && ear.push(buf, t0)), b = Mic.on('onset', ev => { if (!ev.own && ear) ear.strum(ev.t); });
+            off = () => { a(); b(); }; paintPair();
+          },
+          onOff: () => { if (off) off(); off = null; ear = null; paintPair(); } });
+        let primed = false; // the first chord starts the count, it isn't a change yet
+        card.append(best, progress, pairEl, pairBest, h('div', { class: 'spread' }, big, clock), padObj.el);
+        [best, progress, pairBest].forEach(el => el.classList.add('chg-idle')); padObj.el.classList.add('chg-pad');
+        ctx.dock({ play: startBtn, mic });
+        paintPair();
         startBtn.onclick = () => {
-          count = 0; left = 60; big.textContent = '0'; startBtn.disabled = true; ctx.setActive(true); A.ensure(); A.hit('clickHi', A.now() + 0.05);
+          if (countTimer) { clearInterval(countTimer); countTimer = null; left = 60; clock.textContent = '60 s'; startBtn.textContent = '▶ Start'; ctx.setActive(false); paintPair(); return; }
+          want = 0; primed = false;
+          count = 0; left = 60; big.textContent = '0'; startBtn.textContent = '■ Stop'; ctx.setActive(true); A.ensure(); A.hit('clickHi', A.now() + 0.05);
           left = 59.9;
           const t0 = Date.now();
           countTimer = setInterval(() => {
             left = Math.max(0, 60 - (Date.now() - t0) / 1000);
             clock.textContent = Math.ceil(left) + ' s';
-            if (left <= 0) { clearInterval(countTimer); A.hit('clickHi', A.now() + 0.02); startBtn.disabled = false; ctx.setActive(false); E.techCount(ex.id, count); ctx.tick(1); refreshStats(); toast(count + ' changes in a minute'); }
+            if (left <= 0) { clearInterval(countTimer); countTimer = null; A.hit('clickHi', A.now() + 0.02); startBtn.textContent = '▶ Start'; ctx.setActive(false); E.techCount(ex.id, count); if (count > (bests()[key()] || 0)) E.setSetting('changeBest', Object.assign({}, bests(), { [key()]: count })); paintPair(); ctx.tick(1); refreshStats(); toast(count + ' changes in a minute'); }
           }, 100);
+          paintPair();
         };
         refreshStats();
-        ctx._cleanupExtra = () => padObj.cleanup();
+        ctx._cleanupExtra = () => { padObj.cleanup(); mic.cleanup(); };
         return;
       }
-      const big = h('div', { class: 'big-number mono', text: t.bpm });
+      const big = h('div', { class: 'big-number mono', text: now().bpm }), setBpm = v => { E.setTechBpm(ex.id, v, vNow()); big.textContent = now().bpm; };
       const sub = { '16ths': 4, '8ths': 2, '8th triplets': 3, '16th triplets': 6, quarters: 1 }[ex.unit] || 2;
       const playBtn = h('button', { class: 'btn primary' }, '▶ Click');
       const cleanBtn = h('button', { class: 'btn brass' }, 'Clean ✓');
       const sloppyBtn = h('button', { class: 'btn' }, 'Not clean');
-      const note = h('p', { class: 'small muted mn-aside', 'data-name': 'How to use it', text: 'Play 4 bars per attempt. Be honest: clean means even, relaxed and in time.' });
+      const note = h('p', { class: 'small muted mn-aside', 'data-name': 'How to use it', text: 'A bar counts you in, then play 4 bars per attempt. Be honest: clean means even, relaxed and in time. Each variation keeps its own tempo.' });
       // with the mic on, a meter shows where each note lands against the click
       // the grid follows the last click, so a burst does not leave the meter off the beat
       let lastClick = null;
@@ -731,35 +713,38 @@ tool('technique', {
         if (about) parts.about(about, 'How to play it');
         varBox.append(
           h('div', { class: 'spread tv-head' }, h('div', {}, h('span', { class: 'eyebrow' }, h('span', { class: 'tv-word', text: 'Variation ' }), (vi % vars.length + 1) + ' of ' + vars.length), h('b', { text: v.name })),
-            h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => setVar(vi - 1) }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => setVar(vi + 1) }, '›'))),
+            h('div', { class: 'row' }, h('button', { class: 'mbtn', 'aria-label': 'Previous variation', onclick: () => { setVar(vi - 1); restart(); } }, '‹'), h('button', { class: 'mbtn', 'aria-label': 'Next variation', onclick: () => { setVar(vi + 1); restart(); } }, '›'))),
           parts,
           h('label', { class: 'check small mn-aside', 'data-name': 'Change variation' }, h('input', { type: 'checkbox', checked: rotate ? true : null, onchange: e => { rotate = e.target.checked; E.setSetting('techRotate', rotate); } }), 'Change variation after each attempt'));
         if (neck) vfb.mark(v.positions.map(([str, fr], k) => ({ s: 6 - str, f: fr, kind: k === 0 ? 'root' : 'tone', label: String(k + 1) })));
       }
-      function setVar(i) { vi = ((i % vars.length) + vars.length) % vars.length; const o = Object.assign({}, E.state.settings.techVar || {}); o[ex.id] = vi; E.setSetting('techVar', o); drawVar(); }
+      function setVar(i) { vi = ((i % vars.length) + vars.length) % vars.length; const o = Object.assign({}, E.state.settings.techVar || {}); o[ex.id] = vi; E.setSetting('techVar', o); drawVar(); big.textContent = now().bpm; refreshStats(); }
       const burstBtn = h('button', { class: 'btn small', title: VX.burst || 'One bar at +20% tempo, then back to normal' }, '⚡ Burst');
-      card.append(varBox, best, progress, h('div', { class: 'row clean-row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { E.setTechBpm(ex.id, v); big.textContent = t.bpm; restart(); })), mic.el, meterBox, note);
-      ctx.dock({ play: playBtn, focus: () => varBox.querySelector('.fretwrap') || varBox, tempo: { label: big, step: 2, nudge: d => { E.setTechBpm(ex.id, t.bpm + d); big.textContent = t.bpm; restart(); } }, mic });
+      card.append(varBox, best, progress, h('div', { class: 'row clean-row' }, cleanBtn, sloppyBtn, burstBtn, tapButton(v => { setBpm(v); restart(); })), mic.el, meterBox, note);
+      ctx.dock({ play: playBtn, focus: () => varBox.querySelector('.fretwrap') || varBox, tempo: { label: big, step: 2, nudge: d => { setBpm(now().bpm + d); restart(); } }, mic });
       drawVar();
       let burstNext = false, burstOn = false; // a burst starts on the next downbeat and lasts one bar
       function start(at) {
         A.ensure();
-        const stepDur = () => 60 / (t.bpm * (burstOn ? 1.2 : 1)) / sub;
-        loop = A.Loop({ steps: 4 * sub, stepDur, onStep: (i, tt) => {
+        const stepDur = () => 60 / (now().bpm * (burstOn ? 1.2 : 1)) / sub;
+        loop = A.Loop({ steps: 4 * sub, stepDur, onStep: (i, tt, cycle) => {
+          // a bar to count you in: the beats only, high, and nothing is timed yet
+          if (cycle === 0) { if (i % sub === 0) A.hit('clickHi', tt, 0.9); return; }
+          if (cycle === 1 && i === 0) meter.reset();
           if (i === 0) { burstOn = burstNext; burstNext = false; }
           lastClick = { start: tt, step: stepDur() };
           if (i === 0) A.hit('clickHi', tt, 1); else if (i % sub === 0) A.hit('click', tt, 0.85); else A.hit('click', tt, 0.3);
         } });
         loop.start(at); playBtn.textContent = '■ Stop'; ctx.setActive(true);
       }
-      burstBtn.onclick = () => { burstNext = true; if (!loop) start(); toast('Burst: one bar at ' + Math.round(t.bpm * 1.2) + ' bpm, then back'); };
-      function restart() { meter.reset(); if (loop) { loop.stop(); loop = null; start(); } }
+      burstBtn.onclick = () => { burstNext = true; if (!loop) start(); toast('Burst: one bar at ' + Math.round(now().bpm * 1.2) + ' bpm, then back'); };
+      function restart() { lastClick = null; meter.reset(); if (loop) { loop.stop(); loop = null; start(); } }
       playBtn.onclick = () => { if (loop) { stopAll(); playBtn.textContent = '▶ Click'; } else { meter.reset(); start(); } };
       const sig = { clean: 0, notClean: 0 };
       const report = () => { if (hooks.signal) hooks.signal('tech:' + ex.id, sig); };
       const afterAttempt = () => { if (rotate && vars.length > 1) setVar(vi + 1); };
-      cleanBtn.onclick = () => { sig.clean++; report(); const before = t.bpm; E.techResult(ex.id, true); big.textContent = t.bpm; refreshStats(); restart(); afterAttempt(); toast('Clean at ' + before + '. Next: ' + t.bpm + ' bpm'); };
-      sloppyBtn.onclick = () => { sig.notClean++; report(); const before = t.bpm; E.techResult(ex.id, false); big.textContent = t.bpm; refreshStats(); restart(); afterAttempt(); toast(t.bpm < before ? 'Dropped to ' + t.bpm + ' bpm. Rebuild it clean.' : 'Stay at ' + t.bpm + ' and try again'); };
+      cleanBtn.onclick = () => { sig.clean++; report(); const before = now().bpm; E.techResult(ex.id, true, vNow()); const up = now().bpm; afterAttempt(); big.textContent = now().bpm; refreshStats(); restart(); toast('Clean at ' + before + (VN > 1 && rotate ? '. This variation goes to ' + up + ' bpm' : '. Next: ' + up + ' bpm')); };
+      sloppyBtn.onclick = () => { sig.notClean++; report(); const before = now().bpm; E.techResult(ex.id, false, vNow()); const at = now().bpm; if (at < before) afterAttempt(); big.textContent = now().bpm; refreshStats(); restart(); toast(at < before ? 'Dropped to ' + at + ' bpm. Rebuild it clean.' : 'Stay at ' + at + ' and try again'); };
       refreshStats();
     }
     const wanted = D.EXERCISES.find(e => e.id === ctx.params.exercise);

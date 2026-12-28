@@ -59,7 +59,7 @@ function nextIdeas() {
   // the pair you mix up most, drilled back and forth
   const conf = E.confusions(1).find(c => CONTRAST_SKILLS.includes(c.skill));
   if (conf) out.push(card('Weak spot', conf.la + ' or ' + conf.lb + '?', 'You heard ' + conf.la + ' as ' + conf.lb + ' ' + conf.count + ' times. A contrast drill plays only these two until your ear tells them apart.',
-    [h('button', { class: 'btn small brass', onclick: () => openTool(E.SKILLS[conf.skill].tool, { params: { contrast: [conf.a, conf.b] }, returnTab: 'today' }) }, 'Drill these two')]));
+    [h('button', { class: 'btn small brass', onclick: () => openTool(E.SKILLS[conf.skill].tool, { params: Object.assign({ contrast: [conf.a, conf.b] }, E.SKILLS[conf.skill].params), returnTab: 'today' }) }, 'Drill these two')]));
   const lessonsDone = D.LESSONS.filter(l => E.lessonDone(l.id)).length;
   const nl = D.LESSONS.find(l => !E.lessonDone(l.id));
   if (nl) out.push(card('Theory course · ' + lessonsDone + '/' + D.LESSONS.length, nl.title, nl.summary,
@@ -79,7 +79,7 @@ function openWeak(w) {
   const m = /^(key|sig):(.+)$/.exec(w.id), l = /^L(\d+):(rhythm|melody)$/.exec(w.id);
   const params = w.skill === 'repertoire' ? { tune: w.id } : w.skill === 'rhythmTap' ? { rhythm: w.id } : w.skill === 'tuplets' ? { ex: w.id }
     : w.skill === 'reading' && m ? { mode: 'keys', key: m[2], ex: m[1] === 'sig' ? 'sigs' : undefined }
-      : w.skill === 'reading' && l ? { level: +l[1], mode: l[2] } : undefined;
+      : w.skill === 'reading' && l ? { level: +l[1], mode: l[2] } : E.SKILLS[w.skill].params;
   openTool(E.SKILLS[w.skill].tool, { params, returnTab: 'today' });
 }
 /* Progress: the goal and streaks, the week, every skill, weak spots and the journal (Today used to hold all of it) */
@@ -116,7 +116,7 @@ export function progressPage() {
       ks.forEach(k => {
         const m = Math.round(E.mastery(k)), tr = E.trend(k);
         const due = k !== 'technique' ? E.dueCount(k) : 0, lp = k !== 'technique' ? E.levelProgress(k) : null;
-        sec.append(h('button', { class: 'tile', style: { gridTemplateColumns: '1fr' }, onclick: () => openTool(E.SKILLS[k].tool, { returnTab: 'today' }) },
+        sec.append(h('button', { class: 'tile', style: { gridTemplateColumns: '1fr' }, onclick: () => openTool(E.SKILLS[k].tool, { params: E.SKILLS[k].params, returnTab: 'today' }) },
           h('div', { class: 'skillrow progrow' }, h('span', { class: 'sk-name' }, h('span', { text: E.SKILLS[k].name }), k !== 'technique' || due ? h('span', { class: 'sk-sub' }, k !== 'technique' ? h('span', { class: 'small muted', text: 'Level ' + E.unlockedTier(k) }) : '', due ? h('span', { class: 'badge brass', text: due + ' due' }) : '') : ''), h('span', { class: 'mono', style: { textAlign: 'right' }, text: m + '%' }),
             h('span', { class: 'mono small ' + (tr > 0 ? 'trend-up' : tr < 0 ? 'trend-down' : 'muted'), style: { textAlign: 'right' }, text: tr === null ? '' : (tr > 0 ? '+' : '') + Math.round(tr) }), bar(m)),
           lp && E.skillState(k).last ? h('span', { class: 'small muted', text: lp.text }) : ''));
@@ -132,7 +132,7 @@ export function progressPage() {
       if (conf.length) {
         wc.append(h('h3', { text: 'Most confused' }));
         wc.append(h('ul', { class: 'list' }, conf.map(c => h('li', { class: 'confrow' }, h('span', { text: c.la + ' heard as ' + c.lb + ' (' + c.count + '×)' }),
-          CONTRAST_SKILLS.includes(c.skill) ? h('button', { class: 'btn small', onclick: () => openTool(E.SKILLS[c.skill].tool, { params: { contrast: [c.a, c.b] }, returnTab: 'today' }) }, 'Drill these two →') : ''))));
+          CONTRAST_SKILLS.includes(c.skill) ? h('button', { class: 'btn small', onclick: () => openTool(E.SKILLS[c.skill].tool, { params: Object.assign({ contrast: [c.a, c.b] }, E.SKILLS[c.skill].params), returnTab: 'today' }) }, 'Drill these two →') : ''))));
         wc.append(h('p', { class: 'small muted', text: 'A contrast drill plays only the two you mix up, back and forth, so your ear learns the difference before they go back into the mix.' }));
       }
       view.append(fold(wc, 'Weak spots'));
@@ -352,7 +352,7 @@ hooks.openSetting = (section, words) => {
   (at || el).scrollIntoView({ block: at ? 'center' : 'start' });
   el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 1600);
 };
-const CONTRAST_SKILLS = ['intervals', 'chords', 'degrees', 'scales', 'rhythmId'];
+const CONTRAST_SKILLS = ['intervals', 'chords', 'degrees', 'degMinor', 'scales', 'rhythmId'];
 /* A link from another device (Link another device), opened from a scanned code: Settings asks to join it */
 let pendingLink = null;
 export function offerLink(cfg) {

@@ -132,6 +132,29 @@ function addChromatic(mel, scale, tonic) {
   return used.size > 0;
 }
 
+/* Writing the rhythm down after the notes: the lengths to pick from, and which ones were right. The last note rings, so
+   it isn't asked. */
+export const LENGTHS = [[0.5, 'Eighth'], [1, 'Quarter'], [1.5, 'Dotted quarter'], [2, 'Half']];
+export function checkLengths(want, got) {
+  const res = want.slice(0, -1).map((d, i) => got[i] === d);
+  return { res, right: res.filter(Boolean).length, n: res.length, ok: res.every(Boolean) };
+}
+/* a melody as notation bars in 4/4 (src/notation.js), notes crossing a beat or bar line tied: [[{ midi, dur, dot, tie }]] */
+export function dictBars(mel, durs) {
+  const bars = [[]]; let at = 0;
+  mel.forEach((midi, i) => {
+    let left = durs[i];
+    while (left > 0) {
+      const room = 4 - at, d = [4, 3, 2, 1.5, 1, 0.5].find(x => x <= left + 1e-6 && x <= room + 1e-6);
+      left -= d; at += d;
+      bars[bars.length - 1].push({ midi, dur: d === 4 ? 'w' : d >= 2 ? 'h' : d >= 1 ? 'q' : '8', dot: d === 3 || d === 1.5, tie: left > 1e-6 });
+      if (at >= 4 - 1e-6) { at = 0; if (left > 1e-6 || i < mel.length - 1) bars.push([]); }
+    }
+  });
+  while (at > 0 && at < 4 - 1e-6) { const d = [2, 1, 0.5].find(x => x <= 4 - at + 1e-6 && (at + x) % x < 1e-6) || 0.5; bars[bars.length - 1].push({ midi: null, dur: d === 2 ? 'h' : d === 1 ? 'q' : '8' }); at += d; }
+  return bars;
+}
+
 /* Note lengths in beats. Plain levels: even quarters with a held last note; rhythm levels mix eighths, dotted quarters and halves. */
 export function genRhythm(it, n) {
   if (!it.rhythm) return Array(n - 1).fill(1).concat([2]);

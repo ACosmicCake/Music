@@ -1,0 +1,15 @@
+/* Changes by ear (src/tools/changes.js): the bars, and one row of chords to fill them from */
+.cg-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.cg-bar { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 66px; padding: 4px 2px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--sunk); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.cg-bar b { font-size: 1.05rem; white-space: nowrap; }
+.cg-bar small { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+.cg-bar:disabled { cursor: default; opacity: 1; }
+.cg-bar.at { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+.cg-bar.now { background: var(--patina-soft); }
+.cg-bar.good { border-color: var(--good); background: var(--good-soft); }
+.cg-bar.bad { border-color: var(--bad); background: var(--bad-soft); }
+.cg-bar.bad s { color: var(--bad); font-size: 0.72rem; }
+html.compact .cg-bars { gap: 3px; }
+html.compact .cg-bar { min-height: 50px; border-radius: 8px; }
+html.compact .cg-bar b { font-size: 0.8rem; }
+html.compact .cg-bar small { font-size: 0.6rem; }

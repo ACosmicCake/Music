@@ -247,7 +247,9 @@ function mergeScaleTime(a = {}, b = {}) {
 function mergeTech(a = {}, b = {}) {
   return byKey(a, b, (x, y) => {
     if (!x || !y) return x || y;
-    const n = clone(newer(x, y)); n.best = Math.max(x.best || 0, y.best || 0); return n;
+    const n = clone(newer(x, y)); n.best = Math.max(x.best || 0, y.best || 0);
+    if (isObj(x.v) || isObj(y.v)) n.v = mergeTech(isObj(x.v) ? x.v : {}, isObj(y.v) ? y.v : {}); // the tempo of each variation
+    return n;
   });
 }
 function mergeList(a = [], b = [], key, cap) {

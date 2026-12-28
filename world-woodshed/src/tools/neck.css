@@ -1,0 +1,21 @@
+/* The neck drills (src/tools/neck.js): twelve note names in one or two even rows */
+.nk-row.ans-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.nk-row .choice { min-height: 48px; }
+html.compact .nk-row.ans-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+html.mini .nk-row .choice { min-height: 36px; }
+html.mini .nk-row .choice { min-height: 32px; padding: 0; }
+html.mini:not(.mini-side) .nk-card .fretboard { min-width: 400px; }
+html.mini.mini-side .nk-row.ans-row { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+html.mini.mini-side .nk-row .choice b { font-size: 0.72rem; }
+/* Sing, then play (src/tools/singplay.js): on the Jelly Star the neck comes once you have sung */
+.sp-sing .sung:empty { min-height: 0; }
+html.mini .sp-sing.sing .fretwrap { display: none; }
+html.mini .sp-sing .sung { font-size: 0.95rem; min-height: 0; }
+html.mini:not(.mini-side) .sp-sing .fretboard { min-width: 400px; }
+html.mini.mini-side :is(.sp-sing, .nk-card) .cq-head { justify-content: space-between; }
+html.mini.mini-side :is(.sp-sing, .nk-card) .cq-head .prompt { display: inline; font-size: 0.82rem; }
+html.mini.mini-side .sp-sing .cq-head p { display: inline; margin-left: 8px; }
+html.mini.mini-side .nk-card .cq-head p { display: none; }
+html.mini.mini-side .nk-card { --above: 44px; gap: 4px; }
+html.mini.mini-side .nk-card:has(> .nk-row:not([hidden])) { --above: 88px; }
+html.mini.mini-side .sp-sing { --above: 66px; gap: 4px; }

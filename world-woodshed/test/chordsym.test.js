@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseSym, pretty, transposeSym, heardFits, CHORD_BOOK, pcOf } from '../src/chordsym.js';
+import { parseSym, pretty, transposeSym, isChord, heardFits, CHORD_BOOK, pcOf } from '../src/chordsym.js';
 import { parseChord } from '../src/theory.js';
 
 describe('parseSym', () => {
@@ -76,5 +76,10 @@ describe('heardFits', () => {
   it('allows one stray note, not two', () => {
     expect(heardFits(parseSym('C'), pcs('C E G Gb')).ok).toBe(true);
     expect(heardFits(parseSym('C'), pcs('C E G Gb Db')).ok).toBe(false);
+  });
+  it('isChord tells apart two chords that share notes', () => {
+    const c = x => parseSym(x);
+    expect(isChord([48, 52, 55, 60, 64], c('C'), c('Am'))).toBe(true); expect(isChord([45, 52, 57, 60, 64], c('Am'), c('C'))).toBe(true);
+    expect(isChord([45, 52, 57, 60, 64], c('C'), c('Am'))).toBe(false); expect(isChord([40, 47, 52, 55, 59, 64], c('Em'), c('G'))).toBe(true); expect(isChord([43, 47, 50, 55, 59, 67], c('Em'), c('G'))).toBe(false);
   });
 });

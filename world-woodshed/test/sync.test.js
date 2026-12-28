@@ -148,6 +148,10 @@ describe('merge', () => {
     // running here: another copy doesn't replace it
     expect(merge(base({ session: running }), base({ updatedAt: 20, session: Object.assign({}, running, { id: 's2', lastTick: 30 }) })).session.id).toBe('s1');
   });
+  it('joins the tempo of each variation of an exercise', () => {
+    const m = merge(base({ tech: { altpick: { best: 90, bpm: 90, last: 5, v: { 0: { best: 90, bpm: 94, last: 5 } } } } }), base({ tech: { altpick: { best: 70, bpm: 70, last: 9, v: { 0: { best: 70, bpm: 72, last: 2 }, 1: { best: 60, bpm: 64, last: 9 } } } } }));
+    expect(m.tech.altpick.v).toMatchObject({ 0: { best: 90, bpm: 94 }, 1: { best: 60, bpm: 64 } });
+  });
   it('keeps the best technique tempo from both devices', () => {
     const m = merge(base({ tech: { altpick: { best: 120, bpm: 124, last: 5 } } }), base({ tech: { altpick: { best: 100, bpm: 104, last: 9 } } }));
     expect(m.tech.altpick).toMatchObject({ best: 120, bpm: 104, last: 9 });

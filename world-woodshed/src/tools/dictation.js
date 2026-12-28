@@ -6,8 +6,9 @@ import E from '../engine.js';
 import Mic from '../listen.js';
 import { h, tool, pickFor, Fretboard, hooks, covered, isMini, onTouch } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
+import { renderStaff } from '../notation.js';
 import { spell, keyPrefersFlats } from '../theory.js';
-import { DICT_ITEMS, DICT_SOURCES, dictationItems, genMelody, genRhythm, tonicFor, padFor, degOf, degreeForKey } from '../content/dictation.js';
+import { DICT_ITEMS, DICT_SOURCES, dictationItems, genMelody, genRhythm, tonicFor, padFor, degOf, degreeForKey, LENGTHS, checkLengths, dictBars } from '../content/dictation.js';
 import './dictation.css';
 
 export { dictationItems };
@@ -37,7 +38,7 @@ function voicing(tonic, rootSemi, third) {
 }
 
 /* ---------- preferences ---------- */
-const prefs = () => Object.assign({ key: 'cadence', labels: 'num', input: 'pad' }, (E.state.settings || {}).dictation || {});
+const prefs = () => Object.assign({ key: 'cadence', labels: 'num', input: 'pad', rhythm: 'auto' }, (E.state.settings || {}).dictation || {});
 const savePref = p => { try { E.setSetting('dictation', p); } catch (e) { /* settings are a convenience */ } };
 
 /* ---------- picking the item: the engine when it knows the skill, otherwise the same rules locally ---------- */
@@ -87,7 +88,7 @@ tool('dictation', {
     const test = !!ctx.params.test;
     const pref = prefs();
     let item = null, tonic = 60, mel = [], durs = [], entries = [], done = false, result = null, t0 = 0, lastId = null, lastDegs = null, alive = true;
-    let drone = null;
+    let drone = null, lens = null; // lens: the lengths being written, once the notes are done
     const timers = new Set();
     const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); if (alive) fn(); }, Math.max(0, ms)); timers.add(id); };
     const stopDrone = () => { if (drone) { drone.stop(); drone = null; } };
@@ -107,12 +108,15 @@ tool('dictation', {
     });
     const inputSeg = segOf('Answer with', { pad: 'Degrees', frets: 'Fretboard' }, pref.input, v => { pref.input = v; savePref(Object.assign({}, pref)); showInput(); });
 
+    const rhythmSeg = segOf('The rhythm too', { auto: 'Top levels', on: 'Always', off: 'Never' }, pref.rhythm, v => { pref.rhythm = v; savePref(Object.assign({}, pref)); });
+    const asksRhythm = () => !test && (pref.rhythm === 'on' || (pref.rhythm === 'auto' && !!item.rhythm));
+
     /* ----- layout ----- */
     const card = h('div', { class: 'card dict' }); body.append(card);
     const eyebrow = h('span', { class: 'eyebrow' });
     const prompt = h('div', { class: 'prompt' });
     const sub = h('p', { class: 'small muted' });
-    const playBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => play() }, '▶ Play again');
+    const playBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => play(lens ? { melodyOnly: true, click: true } : {}) }, '▶ Play again');
     const melBtn = h('button', { class: 'btn small', type: 'button', onclick: () => play({ melodyOnly: true }) }, 'Melody only');
     const slowBtn = h('button', { class: 'btn small', type: 'button', onclick: () => play({ melodyOnly: true, speed: 0.6 }) }, 'Slower');
     const tonicBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { A.ensure(); A.fresh(); stopDrone(); A.note(tonic, A.now() + 0.03, 0.85, 1.4); muteMic(A.now() + 1.6); } }, 'Tonic');
@@ -132,6 +136,7 @@ tool('dictation', {
     const undoBtn = h('button', { class: 'btn small', type: 'button', onclick: () => undo() }, 'Undo');
     const hintBtn = test ? null : h('button', { class: 'btn small ghost', type: 'button', onclick: () => hint() }, 'First note');
     const giveBtn = h('button', { class: 'btn small ghost', type: 'button', onclick: () => grade(true) }, 'Give up');
+    const lenBox = h('div', { class: 'stack dict-len', hidden: true });
     const out = h('div', { class: 'feedback', hidden: true, 'aria-live': 'polite' });
     card.append(
       h('div', { class: 'stack' }, eyebrow, prompt, sub),
@@ -139,10 +144,10 @@ tool('dictation', {
       hintBox,
       slots,
       h('div', { class: 'dict-opts mn-aside', 'data-name': 'How you answer' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Answer with' }), inputSeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Labels' }), labelSeg)),
-      pad, legend, keysHint, fretBox, mic.el,
+      pad, lenBox, legend, keysHint, fretBox, mic.el,
       h('div', { class: 'row dict-acts' }, isMini() ? null : undoBtn, hintBtn, giveBtn),
       out,
-      h('div', { class: 'dict-opts mn-aside', 'data-name': 'How the key is set' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Set the key with' }), keySeg))
+      h('div', { class: 'dict-opts mn-aside', 'data-name': 'How the key is set' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Set the key with' }), keySeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Write the rhythm too' }), rhythmSeg))
     );
 
     if (isMini()) { playBtn.textContent = '▶ Again'; ctx.dock({ play: playBtn, extra: [undoBtn], mic }); }
@@ -169,6 +174,8 @@ tool('dictation', {
       A.ensure(); A.stopAll(); stopDrone();
       let at = A.now() + 0.08;
       if (!opts.melodyOnly) at = keyIn(at);
+      // for the rhythm: four clicks, then a click on every beat under the melody
+      if (opts.click) { const b = 60 / item.bpm, beats = 4 + Math.ceil(durs.reduce((x, y) => x + y, 0)); for (let i = 0; i < beats; i++) A.hit(i % 4 ? 'click' : 'clickHi', at + i * b, i < 4 ? 0.8 : 0.45); at += 4 * b; }
       let end = playNotes(opts.notes || mel, at, opts.speed || 1);
       if (opts.then) end = playNotes(opts.then, end + 0.9, opts.speed || 1);
       if (drone) { const d = drone; later(() => { d.stop(); if (drone === d) drone = null; }, (end - A.now() + 0.3) * 1000); }
@@ -251,6 +258,7 @@ tool('dictation', {
       if (entries.length === mel.length) grade(false);
     }
     function undo() {
+      if (lens) { if (lens.length) { lens.pop(); drawLens(); } return; }
       if (done || !entries.length) return;
       entries.pop(); renderSlots(); markEntries();
     }
@@ -272,10 +280,32 @@ tool('dictation', {
       const res = mel.map((m, i) => !!entries[i] && entries[i].deg === degOf(m, tonic));
       const right = res.filter(Boolean).length, n = mel.length;
       const ok = !gaveUp && right === n, score = gaveUp ? 0 : right / n;
-      E.record('dictation', item.id, ok, { rt: Math.round(performance.now() - t0), score });
+      result = { res, right, n, ok, gaveUp, score, rt: Math.round(performance.now() - t0) };
+      if (!gaveUp && asksRhythm()) { askLengths(); return; }
+      finish();
+    }
+    const lenName = d => (d === 0.5 ? 'an ' : 'a ') + LENGTHS.find(x => x[0] === d)[1].toLowerCase();
+    /* the second half: how long each note lasts. The notes are shown by now, so only the rhythm is asked. */
+    function askLengths() {
+      lens = []; card.classList.add('lens'); mic.el.hidden = true; pad.hidden = true; fretBox.hidden = true; lenBox.hidden = false; prompt.textContent = 'Now the rhythm';
+      sub.textContent = 'Four clicks, then the melody on the beat. How long is each note? The last one rings.'; renderSlots(); drawLens();
+      play({ melodyOnly: true, click: true });
+    }
+    // the major key whose signature the melody is written in, a minor one's relative
+    const staffKey = () => { const st = DICT_SOURCES[item.src].steps, up = st.includes(3) && !st.includes(4) ? (item.src === 'dorian' ? 10 : 3) : 0; return ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][(tonic + up) % 12]; };
+    function drawLens() {
+      const i = lens.length;
+      lenBox.replaceChildren(h('div', { class: 'cq-staff' }, renderStaff({ bars: dictBars(mel.slice(0, i + 1).map(m => m + 12), lens.concat([1])), key: staffKey(), time: '4/4', width: Math.max(200, Math.min(620, card.clientWidth - 28)), barsPerLine: card.clientWidth < 420 ? 1 : 2, scale: isMini() ? 0.7 : 1, label: 'What you have written so far' }).el),
+        h('div', { class: 'ans-row num' }, LENGTHS.map(([d, name], k) => h('button', { class: 'choice', type: 'button', 'aria-label': name, onclick: () => addLen(d) }, h('b', { text: ['♪', '♩', '♩.', '𝅗𝅥'][k] }), h('span', { text: name })))));
+    }
+    function addLen(d) { lens.push(d); if (lens.length === mel.length - 1) { result.len = checkLengths(durs, lens); result.lens = lens.slice(); lens = null; finish(); } else drawLens(); }
+    function finish() {
+      const L = result.len; let { ok, score } = result;
+      if (L) { score = score * 0.65 + L.right / L.n * 0.35; ok = ok && L.ok; }
+      lens = null; card.classList.remove('lens'); mic.el.hidden = false; lenBox.hidden = true; prompt.textContent = 'Write the melody: ' + mel.length + ' notes';
+      E.record('dictation', item.id, ok, { rt: result.rt, score });
       if (hooks.signal) hooks.signal('dictation:' + item.id, { score });
       ctx.tick(1);
-      result = { res, right, n, ok, gaveUp };
       undoBtn.disabled = true; giveBtn.disabled = true; if (hintBtn) hintBtn.disabled = true;
       renderSlots(); markAnswer(); renderFeedback();
     }
@@ -287,6 +317,9 @@ tool('dictation', {
       out.append(h('b', { text: ok ? 'All ' + n + ' notes right.' : gaveUp ? 'Here it is.' : right + ' of ' + n + ' notes right.' }));
       out.append(h('span', { text: 'The melody: ' + mel.map(m => lab(degOf(m, tonic))).join(' – ') + ' (' + mel.map(m => spell(degOf(m, 0), flats)).join(' ') + ').' }));
       const wrong = res.map((r, i) => (r ? null : i)).filter(i => i !== null && entries[i]);
+      const L = result.len;
+      if (L) { out.className = 'feedback ' + (ok && L.ok ? 'ok' : 'no'); out.append(h('span', { text: L.ok ? 'And the rhythm is right.' : L.right + ' of ' + L.n + ' lengths right: ' + L.res.map((r, i) => (r ? null : 'note ' + (i + 1) + ' lasts ' + lenName(durs[i]) + ', not ' + lenName(result.lens[i]))).filter(Boolean).join('; ') + '.' })); }
+      if (L) out.append(h('div', { class: 'cq-staff' }, renderStaff({ bars: dictBars(mel.map(m => m + 12), durs), key: staffKey(), time: '4/4', width: Math.max(200, Math.min(560, card.clientWidth - 60)), barsPerLine: card.clientWidth < 420 ? 1 : 2, scale: isMini() ? 0.7 : 1, label: 'The melody as written' }).el));
       if (!ok && wrong.length) out.append(h('span', { class: 'small', text: 'Check ' + wrong.map(i => 'note ' + (i + 1) + ' (you wrote ' + lab(entries[i].deg) + ', it was ' + lab(degOf(mel[i], tonic)) + ')').join(', ') + '.' }));
       const yours = entries.map(e => e.m);
       const row = h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: () => play({ melodyOnly: true }) }, 'Hear it'));
@@ -308,7 +341,7 @@ tool('dictation', {
       tonic = tonicFor(item);
       mel = genMelody(item, tonic, lastDegs);
       lastDegs = mel.map(m => degOf(m, tonic));
-      durs = genRhythm(item, mel.length);
+      durs = genRhythm(asksRhythm() ? Object.assign({}, item, { rhythm: true }) : item, mel.length); lens = null; card.classList.remove('lens'); mic.el.hidden = false; lenBox.hidden = true;
       entries = []; done = false; result = null;
       const src = DICT_SOURCES[item.src];
       const minorish = src.steps.includes(3) && !src.steps.includes(4);
@@ -329,6 +362,7 @@ tool('dictation', {
       if (covered() || (tg && /^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName))) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (tg && tg.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return; // the button handles it
+      if (lens) { if (/^[1-4]$/.test(e.key)) addLen(LENGTHS[+e.key - 1][0]); else if (e.key === 'Backspace' && lens.length) { e.preventDefault(); lens.pop(); drawLens(); } else if (e.key === 'r' || e.key === 'R') play({ melodyOnly: true, click: true }); return; }
       if (e.key === 'Backspace') { e.preventDefault(); undo(); return; }
       if (e.key === 'Enter') { if (done) { e.preventDefault(); next(); } return; }
       if (e.key === 'r' || e.key === 'R') { play(); return; }
