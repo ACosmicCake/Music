@@ -72,7 +72,7 @@ describe('two hands', () => {
     const p32 = GYM.find(x => x.id === 'p32');
     expect(handsOf(p32)).toMatchObject({ left: [0, 1], l: 'the beat', r: '3 against 2' });
     expect(handsOf(GYM.find(x => x.id === 'qtrip')).left).toEqual([0, 1, 2, 3]);
-    GYM.forEach(x => expect(!!handsOf(x)).toBe(x.cat === 'poly' || x.cat === 'tuplets'));
+    GYM.forEach(x => expect(!!handsOf(x)).toBe(!x.dz && (x.cat === 'poly' || x.cat === 'tuplets')));
     // the left hand's line is every beat of the bar, inside it
     GYM.filter(handsOf).forEach(x => expect(handsOf(x).left.length).toBe(x.beats));
   });

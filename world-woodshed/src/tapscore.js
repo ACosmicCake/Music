@@ -31,6 +31,26 @@ export function scoreTaps(expected, taps, win) {
   return { errs, hitRate, meanAbs, mean, sd, extra, score };
 }
 
+/* The steady delay between the notes and the taps for them, in seconds: a screen's, a speaker's or a headphone's, which
+   nobody can hear or play away. The middle of the errors, so an uneven hand still shows; each note looks only half way to
+   its neighbours, and there must be a tap for most of the notes. 0 when it can't tell. */
+export function steadyDelay(expected, taps, max = 0.12) {
+  const errs = [];
+  expected.forEach((e, i) => {
+    let reach = max;
+    [expected[i - 1], expected[i + 1]].forEach(o => { if (o) { const gap = Math.abs(o.t - e.t); if (gap > 1e-4) reach = Math.min(reach, gap / 2); } });
+    let best = null;
+    taps.forEach(t => { const d = t - e.t; if (Math.abs(d) <= reach && (best === null || Math.abs(d) < Math.abs(best))) best = d; });
+    if (best !== null) errs.push(best);
+  });
+  if (errs.length < 6 || errs.length < expected.length * 0.6) return 0;
+  errs.sort((a, b) => a - b);
+  const k = errs.length >> 1;
+  return errs.length % 2 ? errs[k] : (errs[k - 1] + errs[k]) / 2;
+}
+/* Said beside a score when a delay was taken off it */
+export const delayText = d => (Math.abs(d) < 0.02 ? '' : 'Your taps came a steady ' + Math.round(Math.abs(d) * 1000) + ' ms ' + (d > 0 ? 'late' : 'early') + '. That is usually the screen or speaker, so it was taken off the score.');
+
 /* The window for a line of notes (positions in beats): under half its closest two notes, 35 to 90 ms */
 export function windowOf(line, beats, beatSecs) {
   const p = line && line.length ? line.slice().sort((a, b) => a - b) : [0, 1];
@@ -61,7 +81,7 @@ export function sixteenthLean(errs, beatSecs) {
       x.k = k;
     });
     if (!ok) continue;
-    const v = rows.map(x => (x.k / 4 - x.e.pos) * beatSecs);
+    const v = rows.map(x => (x.k / 4 - x.e.pos) * (x.e.beatSecs || beatSecs)); // a note may carry its own beat
     const moved = v.filter(a => Math.abs(a) > 1e-3).length;
     if (moved < 6) continue;
     const mv = v.reduce((a, b) => a + b, 0) / v.length, md = rows.reduce((a, x) => a + x.d, 0) / rows.length;

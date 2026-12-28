@@ -12,7 +12,7 @@ import { matchShifted, drumPassed, drumRoundPoints, delayTracker, DRUM_PASS } fr
 import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
-const ROUNDS = GYM.filter(x => x.cat === 'poly').slice().sort((a, b) => a.tier - b.tier);
+const ROUNDS = GYM.filter(x => x.poly).sort((a, b) => a.tier - b.tier);
 const BPMS = [50, 60, 72, 84];
 
 /* The clock: the bar as a circle, the left layer's notes on the inner ring, the right's on the outer, and a hand */

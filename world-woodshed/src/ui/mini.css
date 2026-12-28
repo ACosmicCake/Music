@@ -409,6 +409,7 @@ html.mini-side .tdial { max-height: 72px; }
 html.mini-side .tuner { gap: 2px; }
 html.mini-side .tn-note { font-size: 1.5rem; }
 /* the Rhythm gym: what to play and whether you're alone on one line, the bar, then the pad with the mic beside it */
+@media (max-height: 380px) { html.mini:not(.mini-side) .gym-card .tappad { min-height: 60px; height: 60px; } } /* the words to say stay in sight above the pad */
 html.mini-side .stage > .st-play > .gym-card:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: baseline; align-content: start; }
 html.mini-side .gym-card > :not(.gym-label, .phase) { grid-column: 1 / -1; min-width: 0; }
 html.mini-side .gym-card > .gym-label { grid-area: 1 / 1; font-size: 0.95rem; line-height: 1.15; }

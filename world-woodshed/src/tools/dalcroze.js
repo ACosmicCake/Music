@@ -2,9 +2,9 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, hooks } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
-import { TapPad, tapTime, OffsetChart, describeOffset, tlWidth } from './rhythm.js';
-import { scoreTaps } from '../tapscore.js';
-
+import { TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from './rhythm.js';
+import { scoreTaps, windowOf, withShape, steadyDelay, delayText } from '../tapscore.js';
+import { landings, hardest } from '../polyswitch.js';
 import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
 import { stage } from '../ui/layout.js';
 
@@ -12,6 +12,7 @@ import { stage } from '../ui/layout.js';
    DALCROZE in the Rhythm gym: react at once to music that changes (src/dalcroze.js makes the bars).
    Runs beat by beat, not bar by bar, so a bar can change length (metre on a sign) and every beat can have
    its own length (the tempo glides of Follow me, a held last beat). Taps are judged as soon as they land.
+   It also plays Polyrhythm switch (src/polyswitch.js), whose bars are rounds of a polyrhythm.
    ====================================================== */
 
 /* One bar: the 16ths (or just the beats when the bar isn't four), the click, the app's line, yours and your taps */
@@ -27,17 +28,19 @@ function Timeline() {
     draw(bar, o) {
       beats = bar.beats; two = !!o.two;
       base.innerHTML = ''; marks.innerHTML = '';
-      const sub = beats <= 4 ? 4 : 2;
+      // a polyrhythm's own small notes, numbered when they are few; else sixteenths, or eighths in a long bar
+      const sub = bar.sub || (beats <= 4 ? 4 : 2);
       for (let i = 0; i <= beats * sub; i++) {
         const on = i % sub === 0;
         base.append(s('line', { class: on ? 'gbeat' : 'g16', x1: x(i / sub), x2: x(i / sub), y1: on ? 18 : 30, y2: on ? 78 : 66 }));
       }
-      for (let b = 0; b < beats; b++) (sub === 4 ? ['', 'e', '&', 'a'] : ['', '&']).forEach((l, k) => base.append(s('text', { class: 'gcount', x: x(b + k / sub), y: H - 4 }, k ? l : String(b + 1))));
+      if (bar.sub) for (let i = 0; i < beats * sub; i++) { if (bar.count || i % sub === 0) base.append(s('text', { class: 'gcount' + (i % sub ? '' : ' on'), x: x(i / sub), y: H - 4 }, String(bar.count ? i + 1 : i / sub + 1))); }
+      else for (let b = 0; b < beats; b++) (sub === 4 ? ['', 'e', '&', 'a'] : ['', '&']).forEach((l, k) => base.append(s('text', { class: 'gcount', x: x(b + k / sub), y: H - 4 }, k ? l : String(b + 1))));
       bar.click.forEach(c => marks.append(s('path', { class: 'gclick' + (c.hi ? ' hi' : ''), d: `M${x(c.pos) - 6} 6 L${x(c.pos) + 6} 6 L${x(c.pos)} 15 Z` })));
       if (bar.cue) marks.append(s('rect', { class: 'dz-cue', x: x(bar.cue.at) - 5, y: 2, width: 10, height: 10, rx: 2, transform: `rotate(45 ${x(bar.cue.at)} 7)` }));
       // the app's own line, on top, when it is not yours (a canon, a rhythm to hear before you play it)
       const near = (a, p) => a.some(q => Math.abs(q - p) < 1e-6);
-      const own = (bar.app || bar.guide).filter(p => !near(bar.part, p));
+      const own = (bar.app || bar.guide).filter(p => !near(bar.part, p) && !(two && bar.left && near(bar.left, p)));
       if (own.length) own.forEach(p => marks.append(s('circle', { class: 'dz-app', cx: x(p), cy: 25, r: 4.5 })));
       if (!o.hide) bar.part.forEach(p => marks.append(s('circle', { class: 'gnote' + (near(bar.guide, p) ? '' : ' silent'), cx: x(p), cy: two ? 40 : 48, r: two ? 6 : 7 })));
       if (two && bar.left && !o.hide) bar.left.forEach(p => marks.append(s('circle', { class: 'gnote l' + (near(bar.guide, p) ? '' : ' silent'), cx: x(p), cy: 60, r: 6 })));
@@ -50,12 +53,14 @@ function Timeline() {
   };
 }
 
-/* The exercise page. o: { back() to the list, setStop(fn) so the gym can stop it, TwoPads } */
+/* The exercise page. o: { setStop(fn) so the gym can stop it, TwoPads, mix: { opts(), el, only(change) } for an exercise
+   you build yourself (its choices, their card, and a button after a test for the change that went worst) } */
 export function dalcrozeView(holder, ex, ctx, o) {
   holder.innerHTML = '';
   let bpm = (E.state.settings.gymBpm || {})[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000), stopFn = null;
   const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
   o.setStop(stop);
+  const mix = o.mix || null;
   const card = h('div', { class: 'card gym-card' });
   const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
   const label = h('div', { class: 'prompt gym-label', 'aria-live': 'polite', text: 'Press Practise: a bar of count-in, then go.' });
@@ -66,7 +71,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const testBtn = h('button', { class: 'btn brass' }, 'Test');
   const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
   let ctl = {};
-  const mkOpts = () => { const o = E.state.settings.dzHands || {}; return { every: HANDS_EVERY.includes(o.every) ? o.every : 4, ctl }; };
+  const mkOpts = () => { const o = E.state.settings.dzHands || {}; return Object.assign({ every: HANDS_EVERY.includes(o.every) ? o.every : 4, ctl }, mix ? mix.opts() : {}, { two: twoOn() }); };
   const asked = h('span', { class: 'small muted', 'aria-live': 'polite' });
   const ask = (key, text) => () => { if (running !== 'practice') return; ctl[key] = true; asked.textContent = text; };
   const ctlBtns = ex.rhythmCtl ? h('span', { class: 'row', hidden: true },
@@ -75,20 +80,26 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); tempoText(bpmLbl, bpm); const m = Object.assign({}, E.state.settings.gymBpm || {}); m[ex.id] = bpm; E.setSetting('gymBpm', m); };
   const twoOn = () => ex.hands === 'need' || (ex.hands === 'may' && !!E.state.settings.gymHands);
   const labels = ex.handLabels || { l: 'left hand', r: 'right hand' };
+  const sign = mix ? 'The diamond is the bell before a change.' : 'The diamond is the sign (“hop!”).';
   const howTxt = () => (twoOn()
-    ? 'Top row: your right hand (' + labels.r + '); bottom row: your left hand (' + labels.l + '). Filled: the app plays it with you. Hollow: on your own. Lines are your taps, green when on time. The diamond is the sign (“hop!”).'
-    : 'Filled circles: the app plays it with you. Hollow: on your own. Small dots on top: the app’s line, not yours. Lines are your notes, green when on time. The diamond is the sign (“hop!”). Tap the pad or the space bar, or switch on the mic and play.');
+    ? 'Top row: your right hand (' + labels.r + '); bottom row: your left hand (' + labels.l + '). Filled: the app plays it with you. Hollow: on your own. Lines are your taps, green when on time. ' + sign
+    : 'Filled circles: the app plays it with you. Hollow: on your own. ' + (mix ? 'Triangles: the click. ' : '') + 'Small dots on top: the app’s line, not yours. Lines are your notes, green when on time. ' + sign + ' Tap the pad or the space bar, or switch on the mic and play.');
   const how = h('p', { class: 'small muted', text: howTxt() });
+  const say = h('div', { class: 'gym-say', hidden: true });
+  const saying = bar => { say.hidden = !(bar && bar.say); say.replaceChildren(...(bar && bar.say ? bar.say.map(w => h(w.on ? 'b' : 'span', { text: w.t + ' ' })) : [])); };
   const handsBox = ex.hands === 'may' ? h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: twoOn() ? true : null, onchange: e => {
     E.setSetting('gymHands', e.target.checked); how.textContent = howTxt();
     if (running) go(running);
   } }), 'Two hands: left taps ' + labels.l + ', right ' + labels.r) : '';
-  card.append(label, tl.el, status, stats,
+  card.append(label, tl.el, mix ? say : '', status, stats,
     ctlBtns || '', padHolder, result, handsBox,
     ex.rhythmCtl ? rhythmRow() : '');
-  holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how] }));
+  holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how], side: mix ? mix.el : null }));
   ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
-  tl.draw(ex.make(run, mkOpts())(0), { two: twoOn(), hide: ex.hide });
+  const preview = () => { const b = ex.make(run, mkOpts())(0); tl.draw(b, { two: twoOn(), hide: ex.hide }); if (mix) { label.textContent = b.label; saying(b); } };
+  preview();
+  // a choice changed: a run in progress starts over with it
+  if (mix) mix.changed = () => { if (running) go(running); else preview(); };
 
   /* Walk and clap: how often a new rhythm comes (settings.dzHands.every, in bars; 0 keeps one), and while practising
      Hear it again and New rhythm now, which turn the next bar into a listening bar (ctl, read as the bar is made) */
@@ -109,11 +120,15 @@ export function dalcrozeView(holder, ex, ctx, o) {
   function go(mode) {
     stop(); result.innerHTML = ''; A.ensure(); run++;
     ctl = {};
-    const two = twoOn(), barFn = ex.make(run, mkOpts()), B = Beats(barFn, () => bpm);
+    const T = mode === 'test' && ex.test ? ex.test(mkOpts()) : { bars: ex.testBars, opts: mkOpts() };
+    if (mix) { ctl.miss = {}; ctl.back = {}; T.opts.ctl = mode === 'test' ? {} : ctl; }
+    const two = twoOn(), barFn = ex.make(run, T.opts), B = Beats(barFn, () => bpm);
     // the window from a copy of the run, so looking ahead doesn't make bars before Hear it again can change them
     const w = windowFor(ex.make(run, Object.assign(mkOpts(), { ctl: {} })), bpm, two);
-    const total = mode === 'test' ? B.count(ex.testBars) : 0;
-    const lat = (E.state.settings.latencyMs || 0) / 1000;
+    const total = mode === 'test' ? B.count(T.bars) : 0;
+    const lat = (E.state.settings.latencyMs || 0) / 1000, unit = mix ? 'round' : 'bar';
+    let shift = 0; // the steady delay learned as you play
+    const landed = [];
     const expected = [], taps = [], tapsBy = { l: [], r: [] };
     let cur = null, beatHeard = 0, rafId = 0;
     const onTap = (hand, ev) => {
@@ -121,7 +136,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
       taps.push(t);
       if (hand) tapsBy[hand].push(t);
       if (!cur) return;
-      const ok = expected.some(e => (!hand || e.hand === hand) && Math.abs(e.t - t) <= w);
+      const ok = expected.some(e => (!hand || e.hand === hand) && Math.abs(e.t + shift - t) <= (e.w || w));
       const pos = cur.j + (t - beatHeard) / cur.dur;
       if (pos >= -0.2 && pos <= cur.bar.beats) tl.tap(Math.max(0, pos), ok, hand);
     };
@@ -136,7 +151,9 @@ export function dalcrozeView(holder, ex, ctx, o) {
         if (bar.cue && bar.cue.sound && Math.floor(bar.cue.at) === x.j) A.hit(bar.cue.sound, t, bar.cue.sound === 'low' ? 1 : 0.85);
         bar.guide.filter(p => inBeat(x, p)).forEach(p => A.hit('clave', t + (p - x.j) * d, 0.75));
         (bar.extra || []).filter(e => inBeat(x, e.pos)).forEach(e => A.hit(e.voice, t + (e.pos - x.j) * d, e.vel));
-        beatNotes(x, two).forEach(e => expected.push(Object.assign({ t: t + e.off }, e)));
+        if (mix && x.k >= 0 && feel16On() && x.bar.help === 2) for (let q = 0; q < bar.sub; q++) A.hit('hat', t + q * d / bar.sub, q ? 0.09 : 0.14);
+        const own = mix && x.k >= 0 ? { r: windowOf(bar.part, bar.beats, d), l: windowOf(bar.left, bar.beats, d) } : null;
+        beatNotes(x, two).forEach(e => expected.push(Object.assign({ t: t + e.off, bar: x.k, beatSecs: d, w: own ? own[e.hand] : undefined }, e)));
       },
       onVisual: i => {
         const x = B.beat(i);
@@ -145,9 +162,11 @@ export function dalcrozeView(holder, ex, ctx, o) {
           tl.draw(x.bar, { two, hide: ex.hide });
           const hd = x.bar.hands || (x.k < 0 && barFn(0).hands);
           if (two && pad.pads && hd) { pad.pads.l.textContent = 'Left: ' + hd.l; pad.pads.r.textContent = 'Right: ' + hd.r; }
+          if (mix && x.k > 0) review(x.k - 1);
           label.textContent = x.bar.label; label.classList.remove('cue');
+          if (mix) saying(x.k < 0 ? barFn(0) : x.bar);
           if (ex.rhythmCtl && x.bar.app) asked.textContent = '';
-          status.textContent = x.k < 0 ? 'Count-in' : (mode === 'test' ? 'Test · bar ' + (x.k + 1) + ' of ' + ex.testBars : 'Bar ' + (x.k + 1)) + (ex.id.startsWith('dz-follow') ? ' · ♩ = ' + Math.round(60 / x.dur) : '');
+          status.textContent = x.k < 0 ? 'Count-in' : (mode === 'test' ? 'Test · ' + unit + ' ' + (x.k + 1) + ' of ' + T.bars : unit[0].toUpperCase() + unit.slice(1) + ' ' + (x.k + 1) + (mix ? ' · ' + ['only beat 1', 'the beat only', 'with the guide'][x.bar.help] : '')) + (ex.id.startsWith('dz-follow') ? ' · ♩ = ' + Math.round(60 / x.dur) : '');
           status.className = 'phase' + (x.k >= 0 && !x.bar.guide.length ? ' ghost' : '');
           if (mode !== 'test') liveStats();
         }
@@ -155,16 +174,36 @@ export function dalcrozeView(holder, ex, ctx, o) {
       },
       onEnd: () => finish()
     });
+    // each hand's notes with the taps for them, the steady delay taken off
+    const judged = list => (two ? ['r', 'l'] : ['r']).map(hd => {
+      const exp = list.filter(e => e.hand === hd), tp = two ? tapsBy[hd] : taps, off = steadyDelay(exp, tp);
+      return { hd, exp, off, taps: off ? tp.map(t => t - off) : tp };
+    });
+    // a round that came in on a change: did it land? A miss brings help back and, shuffled, that change more often
+    function review(k) {
+      const bar = barFn(k);
+      if (!bar.change || landed.some(q => q.k === k)) return;
+      const errs = [].concat(...(two ? ['r', 'l'] : ['r']).map(hd => scoreTaps(expected.filter(e => e.k === k && e.hand === hd), (two ? tapsBy[hd] : taps).map(t => t - shift), w).errs));
+      const got = landings(errs, barFn)[0];
+      if (!got) return;
+      landed.push(got);
+      if (!ctl.miss) return;
+      ctl.miss[got.change] = Math.max(0, (ctl.miss[got.change] || 0) + (got.ok ? -1 : 1));
+      ctl.back[bar.key] = Math.max(0, Math.min(2, (ctl.back[bar.key] || 0) + (got.ok ? -1 : 1)));
+    }
     function liveStats() {
       const now = A.now(), recent = expected.filter(e => e.t > now - 6 * 4 * 60 / bpm && e.t < now - 0.1);
       if (!recent.length) { stats.textContent = ''; return; }
+      const J = judged(recent);
+      shift = J[0].off || (J[1] && J[1].off) || 0;
+      const tail = landed.length ? ' · changes landed ' + landed.filter(q => q.ok).length + '/' + landed.length : '';
       if (two) {
-        const pct = hd => Math.round(scoreTaps(recent.filter(e => e.hand === hd), tapsBy[hd], w).hitRate * 100) + '%';
-        stats.textContent = 'Last bars on time: left ' + pct('l') + ' · right ' + pct('r');
+        const pct = hd => Math.round((q => scoreTaps(q.exp, q.taps, w))(J.find(q => q.hd === hd)).hitRate * 100) + '%';
+        stats.textContent = 'Last ' + unit + 's on time: left ' + pct('l') + ' · right ' + pct('r') + tail;
         return;
       }
-      const r = scoreTaps(recent, taps, w), sw = switchesCaught(r.errs);
-      stats.textContent = 'Last bars: ' + Math.round(r.hitRate * 100) + '% on time · ±' + Math.round(r.meanAbs * 1000) + ' ms' + (sw.of ? ' · changes caught ' + sw.caught + '/' + sw.of : '');
+      const r = scoreTaps(J[0].exp, J[0].taps, w), sw = mix ? { of: 0 } : switchesCaught(r.errs);
+      stats.textContent = 'Last ' + unit + 's: ' + Math.round(r.hitRate * 100) + '% on time · ±' + Math.round(r.meanAbs * 1000) + ' ms' + (sw.of ? ' · changes caught ' + sw.caught + '/' + sw.of : tail);
     }
     const tick = () => { if (cur) tl.head(cur.j + (A.heard() - beatHeard) / cur.dur); rafId = requestAnimationFrame(tick); };
     loop.start(); rafId = requestAnimationFrame(tick); ctx.setActive(true);
@@ -176,20 +215,28 @@ export function dalcrozeView(holder, ex, ctx, o) {
 
     function finish() {
       if (mode !== 'test') return;
-      const by = hd => { const exp = expected.filter(e => e.hand === hd); return { res: scoreTaps(exp, two ? tapsBy[hd] : taps, w), alone: scoreTaps(exp.filter(e => e.ghost), two ? tapsBy[hd] : taps, w) }; };
+      const J = judged(expected.filter(e => e.k >= 0)), sc = (list, tp) => (mix ? withShape(scoreTaps(list, tp, w), 60 / bpm) : scoreTaps(list, tp, w));
+      const by = hd => { const q = J.find(z => z.hd === hd); return { off: q.off, res: sc(q.exp, q.taps), alone: scoreTaps(q.exp.filter(e => e.ghost), q.taps, w) }; };
       const R = by('r'), L = two ? by('l') : null;
-      const score = L ? (L.res.score + R.res.score) / 2 : R.res.score, ok = score >= 0.7;
-      const sw = switchesCaught(R.res.errs.concat(L ? L.res.errs : []));
+      const all = R.res.errs.concat(L ? L.res.errs : []), play = L ? (L.res.score + R.res.score) / 2 : R.res.score;
+      const lands = mix ? landings(all, barFn) : [], worst = hardest(lands), only = worst && mix.only(worst.change);
+      const sw = mix ? { caught: lands.filter(q => q.ok).length, of: lands.length } : switchesCaught(all);
+      // going back and forth is the point of a switch, so the changes are a third of its score
+      const score = mix && sw.of ? (play * 2 + sw.caught / sw.of) / 3 : play, ok = score >= 0.7;
       E.record('tuplets', ex.id, ok, { score });
       if (hooks.signal) hooks.signal('gym:' + ex.id, { score });
       ctx.tick(1);
       stop();
       const line = (name, x) => h('span', { class: 'small', text: name + Math.round(x.res.hitRate * 100) + '% on time (' + Math.round(x.alone.hitRate * 100) + '% on your own) · ±' + Math.round(x.res.sd * 1000) + ' ms. ' + (x.res.hitRate ? describeOffset(x.res.mean * 1000) : '') + (x.res.extra ? ' ' + x.res.extra + ' extra notes.' : '') });
       result.append(h('div', { class: 'feedback ' + (ok ? 'ok' : 'no') },
-        h('div', { class: 'spread' }, h('b', { text: 'Score ' + Math.round(score * 100) + '%' }), h('span', { class: 'mono small', text: sw.of ? 'Changes caught ' + sw.caught + ' of ' + sw.of : L ? 'Left ' + Math.round(L.res.score * 100) + '% · right ' + Math.round(R.res.score * 100) + '%' : '' })),
+        h('div', { class: 'spread' }, h('b', { text: 'Score ' + Math.round(score * 100) + '%' }), h('span', { class: 'mono small', text: sw.of ? 'Changes ' + (mix ? 'landed ' : 'caught ') + sw.caught + ' of ' + sw.of : L ? 'Left ' + Math.round(L.res.score * 100) + '% · right ' + Math.round(R.res.score * 100) + '%' : '' })),
         L ? line('Right hand (' + labels.r + '): ', R) : line('', R), L ? line('Left hand (' + labels.l + '): ', L) : '',
-        sw.of ? h('span', { class: 'small muted', text: 'A change is caught when every note of its first beat is on time.' }) : ''),
-      OffsetChart(R.res.errs.concat(L ? L.res.errs : []), w),
+        R.res.sixteenths || (L && L.res.sixteenths) ? h('span', { class: 'small', text: 'Some of it came out as sixteenths, not as the polyrhythm: slow down and count the small notes on the grid.' }) : '',
+        delayText(R.off || (L ? L.off : 0)) ? h('span', { class: 'small muted', text: delayText(R.off || L.off) }) : '',
+        sw.of ? h('span', { class: 'small muted', text: mix ? 'A change lands when its whole first round is on time (one slip is fine in a round of five notes or more). Changes are a third of the score.' : 'A change is caught when every note of its first beat is on time.' }) : '',
+        worst ? h('span', { class: 'small', text: 'Hardest change: ' + worst.change + ', missed ' + worst.missed + ' of ' + worst.of + '.' }) : ''),
+      only ? h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: only }, 'Practise ' + worst.change)) : '',
+      OffsetChart(all, Math.max(w, ...all.map(q => q.e.w || 0))),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => go('test') }, 'Try again'),
         ok && score >= 0.85 ? h('button', { class: 'btn small brass', onclick: () => { setBpm(bpm + 4); go('test'); } }, '+4 bpm and again') : ''));
     }
