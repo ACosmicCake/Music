@@ -13,6 +13,7 @@ import { isNative, shareBlob } from '../native.js';
 import E from '../engine.js';
 import { entryPage } from './library.js';
 import { Ring, ROLL_SECS, TAKE_SECS, encode, clipName, fileName, clock } from '../recorder.js';
+import { Player } from './player.js';
 import './recorder.css';
 
 export const ROLL_KEY = 'ww-rolling-rec';
@@ -191,10 +192,9 @@ export function bootRecorder() {
 
 /* ---------- Record a take ---------- */
 // kept outside the page, so a take survives leaving the tool and coming back
-const T = { state: 'idle', ring: null, unsub: null, level: 0, blob: null, url: '', ext: '', title: '', at: 0, savedId: null, why: '' };
+const T = { state: 'idle', ring: null, unsub: null, level: 0, blob: null, ext: '', title: '', at: 0, savedId: null, why: '' };
 function dropTake() {
-  if (T.url) URL.revokeObjectURL(T.url);
-  Object.assign(T, { state: 'idle', ring: null, blob: null, url: '', ext: '', title: '', savedId: null, why: '' });
+  Object.assign(T, { state: 'idle', ring: null, blob: null, ext: '', title: '', savedId: null, why: '' });
 }
 async function startTake() {
   dropTake();
@@ -225,7 +225,7 @@ async function stopTake() {
   T.state = 'encoding'; onTake();
   try {
     const { blob, ext } = await encode(snap);
-    T.blob = blob; T.ext = ext; T.url = URL.createObjectURL(blob);
+    T.blob = blob; T.ext = ext;
     T.title = clipName('take', new Date(T.at)); T.state = 'ready';
   } catch (e) { console.error(e); dropTake(); T.why = 'Could not make the recording' + (e && e.message ? ': ' + e.message : ''); }
   onTake();
@@ -246,10 +246,11 @@ tool('recorder', {
   desc: 'Record yourself playing, listen back, then keep it in Songs or delete it. On a laptop the app can also keep the last 20 minutes all the time, so a good improvisation can be saved after you played it.',
   render(body) {
     const card = h('div', { class: 'card stack rec-take' });
-    let tick = null, confirmDel = false;
+    let tick = null, confirmDel = false, player = null, of = null; // of: the take the player is for
     function draw() {
       card.innerHTML = '';
       clearInterval(tick); tick = null;
+      if (player && of !== T.blob) { player.stop(); player = null; }
       if (T.state === 'idle' || T.state === 'starting') {
         card.append(h('p', { text: 'Play something, then listen back. Keep the take in Songs, or delete it and try again.' }),
           h('div', { class: 'row' }, h('button', { class: 'btn brass rec-go', disabled: T.state === 'starting' ? true : null, onclick: async () => { T.why = ''; const p = startTake(); draw(); await p; draw(); } }, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), T.state === 'starting' ? 'Opening the mic…' : 'Record')));
@@ -269,7 +270,9 @@ tool('recorder', {
         card.append(h('p', { text: 'Getting it ready to play…' }));
       } else {
         const name = h('input', { type: 'text', class: 'rec-name', value: T.title, 'aria-label': 'Name', maxlength: '120', disabled: T.state !== 'ready' ? true : null });
-        card.append(h('audio', { controls: true, src: T.url, preload: 'metadata', class: 'rec-audio' }));
+        // the same player through every redraw, so keeping a take while it plays doesn't cut it off
+        if (!player) { const blob = of = T.blob; player = Player({ load: () => blob, name: 'the take', open: true }); }
+        card.append(player.btn, player.bar);
         if (T.state === 'saved') {
           card.append(h('p', null, 'Kept in Songs as ', h('b', { text: T.title }), '.'),
             h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { dropTake(); draw(); } }, 'Record another'), h('button', { class: 'btn small', onclick: () => entryPage(T.savedId) }, 'Open it in Songs')));
@@ -292,6 +295,6 @@ tool('recorder', {
       body.append(h('div', { class: 'card stack' }, h('span', { class: 'eyebrow', text: 'The last 20 minutes' }), roll.el));
     }
     // a take goes on when this closes, with its time and Stop in the bar above the tabs; then it waits here
-    return () => { takeFns.delete(draw); clearInterval(tick); if (roll) roll.cleanup(); };
+    return () => { takeFns.delete(draw); clearInterval(tick); if (player) player.stop(); if (roll) roll.cleanup(); };
   }
 });

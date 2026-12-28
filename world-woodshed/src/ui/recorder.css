@@ -17,5 +17,4 @@
 .rec-time { font-size: 1.6rem; }
 .rec-meter { height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
 .rec-fill { display: block; height: 100%; width: 0; background: var(--patina); transition: width 0.1s linear; }
-.rec-audio { width: 100%; }
 .rec-take p { margin: 0; }
