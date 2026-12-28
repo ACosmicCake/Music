@@ -15,10 +15,14 @@
      altered and extended dominants are often thought of (A over C7 is C13♭9);
    - over the bass: a slash chord's bass note low with three of the chord's tones above.
 
+   Every shape carries its fingering (`fingers`, `barre`) and how hard it is to hold (`effort`), from src/hand.js,
+   and one that a hand can't hold without a strain is left out, whatever family it is from.
+
    For chords of five or more notes, the four played are chosen as a pianist or guitarist would: the 3rd and
    7th, then the tensions that name the chord (altered ones first), then the 5th, then the root. */
 import { voicings } from './voicings.js';
 import { pcOf } from './chordsym.js';
+import { fingering, handAt, change, effort, HARD } from './hand.js';
 
 const MAXF = 15, SPAN = 3; // SPAN: the most frets between the lowest and highest fretted notes
 const DEG = { 0: 'R', 2: '2', 3: '♭3', 4: '3', 5: '4', 6: '♭5', 7: '5', 8: '♯5', 9: '6', 10: '♭7', 11: '7', 13: '♭9', 14: '9', 15: '♯9', 17: '11', 18: '♯11', 20: '♭13', 21: '13' };
@@ -110,7 +114,9 @@ function shapeOf(c, fam, notes, tuning, extra = {}) {
   notes.forEach(n => { frets[n.s] = n.f; });
   const fretted = notes.filter(n => n.f > 0).map(n => n.f);
   const list = notes.map(n => ({ s: n.s, f: n.f, midi: n.midi, deg: degOf(c, n.t), root: pcOf(n.t) === 0 && extra.bassPc == null }));
+  const hold = fingering(frets) || { fingers: null, effort: Infinity, barre: null };
   return Object.assign({
+    fingers: hold.fingers, effort: hold.effort, barre: hold.barre, hand: hold.fingers ? handAt(frets, hold.fingers) : null,
     fam, frets, notes: list, midis: notes.map(n => n.midi),
     pos: fretted.length ? Math.min(...fretted) : 0, top: list[list.length - 1].deg, bottom: list[0].deg,
     strings: notes.map(n => n.s), order: list.map(n => n.deg).join(' ')
@@ -118,14 +124,14 @@ function shapeOf(c, fam, notes, tuning, extra = {}) {
 }
 const spanOf = ns => ns[ns.length - 1].midi - ns[0].midi;
 const sortShapes = list => list.sort((a, b) => a.strings[0] - b.strings[0] || a.strings[a.strings.length - 1] - b.strings[b.strings.length - 1] || a.pos - b.pos);
-/* the same frets twice (two tones of one pitch class): keep one */
-const unique = list => { const seen = new Set(); return list.filter(x => { const k = x.frets.join(','); if (seen.has(k)) return false; seen.add(k); return true; }); };
-/* a few per string set, spread up the neck */
+/* only what a hand can hold, and the same frets twice (two tones of one pitch class) once */
+const unique = list => { const seen = new Set(); return list.filter(x => { if (x.effort > HARD) return false; const k = x.frets.join(','); if (seen.has(k)) return false; seen.add(k); return true; }); };
+/* a few per string set, spread up the neck: the easiest to hold from each stretch of it */
 function thin(list, per) {
   const by = new Map();
   list.forEach(x => { const k = x.strings.join(); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
   const out = [];
-  by.forEach(xs => { xs.sort((a, b) => a.pos - b.pos); if (xs.length <= per) out.push(...xs); else for (let i = 0; i < per; i++) out.push(xs[Math.round(i * (xs.length - 1) / (per - 1))]); });
+  by.forEach(xs => { xs.sort((a, b) => a.pos - b.pos); if (xs.length <= per) out.push(...xs); else for (let i = 0; i < per; i++) out.push(xs.slice(Math.floor(i * xs.length / per), Math.floor((i + 1) * xs.length / per)).reduce((a, b) => (b.effort < a.effort ? b : a))); });
   return out;
 }
 
@@ -182,11 +188,13 @@ export function shapesFor(c, tuning) {
   return out;
 }
 
-/* Full grips from voicings.js: the root and up to four more of the chord's notes */
+/* Full grips from voicings.js: the root and up to four more of the chord's notes. The easiest to hold comes
+   first, even when it leaves the 5th out: C6 is x32210 and C7 x32310, as everyone plays them. */
 function grips(c, tuning) {
   const four = fourTones(c);
   const iv = new Set(c.iv.length <= 4 ? c.iv : [0].concat(four || c.iv.slice(1, 5)));
-  const list = voicings(c.root, [...iv], tuning);
+  const list = voicings(c.root, [...iv], tuning).filter(v => effort(v.frets) <= HARD)
+    .map(v => ({ ...v, rank: v.cost - v.omitted * 17 + effort(v.frets) * 0.5 })).sort((a, b) => a.rank - b.rank);
   const seen = new Set(), out = [];
   for (const v of list) {
     if (out.length >= 6) break;
@@ -206,6 +214,8 @@ function overBass(c, tuning) {
   const { g3, s7, fifth, colours } = partsOf(c);
   const want = [g3, s7].concat(colours, [fifth, 0]).filter(x => x !== null && pcOf(c.root + x) !== c.bass);
   const top = []; for (const x of want) if (top.length < 3 && !top.some(y => pcOf(y) === pcOf(x))) top.push(x);
+  // a triad over its own 3rd or 5th (F/A) has two other notes: the bass note comes again above them
+  if (top.length === 2) top.push(...c.iv.filter(x => pcOf(c.root + x) === c.bass).slice(0, 1));
   if (top.length < 3) return [];
   const tones = [pcOf(c.bass - c.root)].concat(top);
   const out = [];
@@ -241,14 +251,53 @@ function upper(c, tuning) {
   return thin(sortShapes(unique(out)), 3).slice(0, 9);
 }
 
-/* The shape nearest a fret (to keep the hand still through a chart), from the families given */
-export function nearestShape(c, tuning, near, fams = ['grip', 'drop2', 'shell']) {
-  const all = shapesFor(c, tuning);
-  let best = null, bc = Infinity;
-  fams.forEach((f, i) => (all[f] || []).forEach(x => {
-    const fr = x.frets.filter(v => v > 0), mid = fr.length ? (Math.min(...fr) + Math.max(...fr)) / 2 : 1;
-    const cost = (near == null ? mid * 0.3 : Math.abs(mid - near)) + i * 0.8;
-    if (cost < bc) { bc = cost; best = x; }
-  }));
-  return best;
+/* One shape per chord for a chart, chosen together: each falls under the hand, and the changes between them
+   are small, the quick ones most of all (the cheapest path through the chart, not the nearest next step).
+   chords: [{ c, beats }] as played (c from parseSym, or null for none); shapesOf(c): its shapes, as shapesFor gives
+   them; fams: families to choose from, the ones wanted most first; pull: how much the order of fams counts. */
+export function planShapes(chords, shapesOf, fams, pull = 0.5) {
+  const cands = new Map(), full = fams[0] === 'grip';
+  const candidates = c => {
+    if (!cands.has(c.sym)) {
+      const all = shapesOf(c), out = [];
+      const list = all.slash ? ['slash'] : fams; // a slash chord's bass note is part of the chord
+      list.forEach((f, i) => (all[f] || []).forEach(x => out.push({ x, own: own(x, full) + i * pull })));
+      if (!out.length) Object.values(all).forEach(l => l.forEach(x => out.push({ x, own: own(x, full) })));
+      cands.set(c.sym, out.sort((a, b) => a.own - b.own).slice(0, 24));
+    }
+    return cands.get(c.sym);
+  };
+  let prev = null;
+  const steps = chords.map(({ c, beats }) => {
+    const list = c ? candidates(c) : [];
+    if (!list.length) return null;
+    const rush = Math.min(2, Math.max(0.6, 3 / (prev ? prev.beats : 4)));
+    const cur = { beats, at: list.map(({ x, own: o }) => {
+      let cost = o, from = -1;
+      if (prev) {
+        let bc = Infinity;
+        prev.at.forEach((p, i) => {
+          const v = p.cost + change(p.x, x) * rush + Math.abs(topOf(p.x) - topOf(x)) * 0.06;
+          if (v < bc) { bc = v; from = i; }
+        });
+        cost += bc;
+      }
+      return { x, cost, from };
+    }) };
+    prev = cur;
+    return cur;
+  });
+  const out = new Array(chords.length).fill(null);
+  let k = -1;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    if (!steps[i]) continue;
+    const { at } = steps[i];
+    if (k < 0) k = at.reduce((b, p, j) => (p.cost < at[b].cost ? j : b), 0);
+    out[i] = at[k].x; k = at[k].from;
+  }
+  return out;
 }
+const topOf = x => x.midis[x.midis.length - 1];
+/* A shape by itself: the effort, a hand far from the middle of the neck, a chord all on the low strings (muddy).
+   Where full grips are wanted, one with few strings is thin; otherwise shapes that move are, not open strings. */
+const own = (x, full) => x.effort + (full ? Math.max(0, 5 - x.strings.length) * 0.8 : x.frets.filter(f => f === 0).length * 0.5) + (x.hand > 7 ? (x.hand - 7) * 0.25 : 0) + (x.strings[x.strings.length - 1] < 4 ? 1.5 : 0);

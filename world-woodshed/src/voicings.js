@@ -99,7 +99,7 @@ export function voicings(root, iv, tuning, opts = {}) {
   return found
     .map(v => ({ ...v, cost: cost(v.frets, v.lo, v.hi, v.missing, opts.near) }))
     .sort((a, b) => a.cost - b.cost)
-    .map(v => shape(v.frets, tuning, v.missing));
+    .map(v => ({ ...shape(v.frets, tuning, v.missing), cost: v.cost }));
 }
 
 /* The played strings are one block with at most one muted string inside it */
