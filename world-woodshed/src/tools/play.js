@@ -5,7 +5,7 @@ import { guitarMidis, voicing } from '../voicings.js';
 import { ChordEar } from '../chordid.js';
 import { isChord, parseSym } from '../chordsym.js';
 import { chordBox } from '../ui/chordbox.js';
-import { h, rand, choice, shuffle, pc, noteName, toast, bar, regionName, TOOLS, tool, openTool, pickFor, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go, isMini } from '../ui/core.js';
+import { h, choice, shuffle, toast, bar, regionName, TOOLS, tool, openTool, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import { withStar } from '../ui/favs.js';
@@ -13,6 +13,7 @@ import { TapPad } from './rhythm.js';
 import { parseChord, flatName, prettySym } from '../theory.js';
 import TN from '../mytunes.js';
 import { Band } from '../band.js';
+import { Landings, landingTones } from '../landing.js';
 import { techniquePage } from './learn.js';
 import Mic from '../listen.js';
 import { MicToggle, TimingMeter } from '../ui/mic.js';
@@ -36,97 +37,6 @@ function transposeChord(c, k) {
   if (!k) return c;
   return parseChord(ROOT_NAMES[(c.root + k) % 12] + c.sym.replace(/^[A-G][#b]?/, '')) || c;
 }
-tool('callresp', {
-  quiet: true, tab: 'play', skill: 'callresp', title: 'Call & response', eyebrow: 'Play · ear to hands',
-  desc: 'Hear a short phrase, then play it back on your guitar (the mic listens) or by tapping the fretboard. Any octave counts.',
-  render(body, ctx) {
-    const card = h('div', { class: 'card' }); body.append(card);
-    let item, lick = [], played = [], done = false, tonic, sc, autoT = null;
-    const prompt = h('div', { class: 'prompt' }), sub = h('p', { class: 'small muted cr-sub' });
-    const slots = h('div', { class: 'row mono cr-slots' });
-    const fbk = h('div', { class: 'feedback', hidden: true });
-    const add = (si, f, heard) => {
-      A.ensure();
-      const m = E.STRINGS[si].midi + f;
-      if (!heard) A.note(m, A.now() + 0.01, 0.8, 1.0);
-      if (done) return;
-      played.push({ m, si, f });
-      fb.mark(played.map(p => ({ s: p.si, f: p.f, kind: 'tone', label: noteName(p.m) })));
-      renderSlots();
-      if (played.length === lick.length) check(false);
-    };
-    const fb = Fretboard({ onTap: (si, f) => add(si, f, false) });
-    // Played on the guitar: place each heard note near the previous one on the neck
-    let micOff = null;
-    const placeNote = m => {
-      const prev = played.length ? played[played.length - 1] : { si: 2, f: 5 };
-      let best = null;
-      E.STRINGS.forEach((st, si) => { const f = m - st.midi; if (f >= 0 && f <= 12) { const cost = Math.abs(f - prev.f) + Math.abs(si - prev.si) * 1.5; if (!best || cost < best.cost) best = { si, f, cost }; } });
-      return best;
-    };
-    const mic = MicToggle({ label: 'Answer by playing', onLabel: 'Listening: play it back', hint: 'Play after the phrase ends. Any octave counts.',
-      onOn: () => { micOff = Mic.on('note', ev => { const p = placeNote(Math.round(ev.midi)); if (p) add(p.si, p.f, true); }); },
-      onOff: () => { if (micOff) micOff(); micOff = null; } });
-    const playBtn = h('button', { class: 'btn primary' }, '▶ Play phrase');
-    const undoBtn = h('button', { class: 'btn small' }, 'Undo');
-    const giveBtn = h('button', { class: 'btn small ghost' }, 'Show answer');
-    card.append(prompt, sub, isMini() ? '' : h('div', { class: 'row' }, playBtn, undoBtn, giveBtn), mic.el, slots, fb.el, fbk);
-    if (isMini()) { giveBtn.classList.add('mn-act'); card.append(giveBtn); ctx.dock({ play: playBtn, extra: [undoBtn], mic }); playBtn.textContent = '▶ Phrase'; }
-    function renderSlots() {
-      slots.innerHTML = '';
-      lick.forEach((m, i) => slots.append(h('span', { class: 'chip', text: played[i] ? noteName(played[i].m) : '·' })));
-    }
-    function playLick() {
-      A.ensure(); A.fresh();
-      const at = A.now() + 0.05;
-      A.strum([tonic - 12, tonic - 5, tonic, tonic + (sc.steps.includes(3) && !sc.steps.includes(4) ? 3 : 4)], at, 0.4, 0.02, 0.9);
-      lick.forEach((m, i) => A.note(m, at + 1.1 + i * 0.42, 0.85, 0.8));
-      // don't mistake the app's own phrase for your answer
-      Mic.muteUntil(at + 1.1 + lick.length * 0.42 + 0.6 + Mic.latencyMs() / 1000);
-    }
-    function gen() {
-      item = pickFor('callresp', ctx);
-      const li = D.LICK_ITEMS.find(x => x.id === item.id);
-      sc = D.SCALES.find(x => x.id === li.scale);
-      tonic = rand(52, 59);
-      const poolN = [];
-      [-12, 0, 12].forEach(o => sc.steps.forEach(st => { const m = tonic + o + st; if (m >= tonic - 5 && m <= tonic + 16) poolN.push(m); }));
-      poolN.sort((a, b) => a - b);
-      let idx = poolN.indexOf(choice([tonic, tonic + sc.steps[Math.min(2, sc.steps.length - 1)]]));
-      if (idx < 0) idx = poolN.indexOf(tonic);
-      lick = [poolN[idx]];
-      for (let i = 1; i < li.len; i++) {
-        const mv = choice([-2, -1, -1, 1, 1, 2, 1, -1, 3, -3]);
-        idx = Math.max(0, Math.min(poolN.length - 1, idx + mv));
-        if (poolN[idx] === lick[lick.length - 1]) idx = Math.max(0, Math.min(poolN.length - 1, idx + (idx > 0 ? -1 : 1)));
-        lick.push(poolN[idx]);
-      }
-      played = []; done = false; fbk.hidden = true; fb.clear();
-      prompt.textContent = 'Play it back: ' + li.len + ' notes';
-      sub.textContent = sc.name + ' in ' + noteName(tonic) + '. A chord sets the key first.';
-      renderSlots();
-      clearTimeout(autoT); autoT = setTimeout(playLick, 150);
-    }
-    function check(gaveUp) {
-      done = true;
-      let match = 0; lick.forEach((m, i) => { if (played[i] && pc(played[i].m) === pc(m)) match++; });
-      const ok = !gaveUp && match === lick.length;
-      E.record('callresp', item.id, ok, { score: gaveUp ? 0 : match / lick.length });
-      ctx.tick(1);
-      // show answer positions near the first played or around fret 5
-      const ans = lick.map(m => { let best = null; E.STRINGS.forEach((st, si) => { const f = m - st.midi; if (f >= 0 && f <= 12) { const cost = Math.abs(f - 5) + si * 0.1; if (!best || cost < best.cost) best = { s: si, f, cost }; } }); return best; }).filter(Boolean);
-      fb.mark(ans.map((a, i) => ({ s: a.s, f: a.f, kind: played[i] && pc(played[i].m) === pc(lick[i]) ? 'good' : 'g3', label: String(i + 1) })));
-      fbk.hidden = false; fbk.className = 'feedback ' + (ok ? 'ok' : 'no'); fbk.innerHTML = '';
-      fbk.append(h('b', { text: ok ? 'Spot on.' : gaveUp ? 'Here it is.' : match + ' of ' + lick.length + ' notes right.' }), h('span', { text: 'The phrase: ' + lick.map(noteName).join(' – ') + '. Numbers on the neck show one way to play it.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: playLick }, 'Hear again'), h('button', { class: 'btn primary small', onclick: gen }, 'Next →')));
-    }
-    playBtn.onclick = () => { A.ensure(); playLick(); };
-    undoBtn.onclick = () => { if (done) return; played.pop(); fb.mark(played.map(p => ({ s: p.si, f: p.f, kind: 'tone', label: noteName(p.m) }))); renderSlots(); };
-    giveBtn.onclick = () => { if (!done) check(true); };
-    gen();
-    return () => { clearTimeout(autoT); mic.cleanup(); };
-  }
-});
 
 /* ---- Chords for repertoire ---- */
 
@@ -141,12 +51,13 @@ tool('repertoire', {
     const tuneCard = h('div', { class: 'section' });
     body.append(listCard, tuneCard);
     let band = null, drillCleanup = null, stopTune = null, notesCleanup = null;
+    let stopMic = null;
     function stopLoop() { if (band) { band.stop(); if (stopTune) stopTune(); } band = null; ctx.setActive(false); }
     const dropNotes = () => { if (notesCleanup) { notesCleanup(); notesCleanup = null; } };
     function showList() {
       ctx.dock(null); ctx.head(null);
       stopLoop(); if (drillCleanup) { drillCleanup(); drillCleanup = null; } dropNotes();
-      tuneCard.innerHTML = ''; listCard.innerHTML = '';
+      if (stopMic) stopMic(); tuneCard.innerHTML = ''; listCard.innerHTML = '';
       const tile = t => {
         const st = E.skillState('repertoire').items[t.id];
         return h('button', { class: 'tile', onclick: () => openTune(t) }, h('span', { class: 't-title', text: t.name }), h('span', { class: 't-desc', text: (t.region ? regionName(t.region) + ' · ' : '') + D.GROOVES[t.groove].name + ' · ' + (t.note || t.bars.length + ' bars') }), h('span', { class: 't-meter', text: st ? Math.round(st.ema * 100) + '%' : '' }));
@@ -250,7 +161,7 @@ tool('repertoire', {
     }
     function openTune(t, replace) {
       ctx.showItem({ tune: t.id }, replace); if (t.group) openFold('tunes:' + t.group);
-      tune = t; listCard.innerHTML = ''; tuneCard.innerHTML = ''; dropNotes();
+      if (stopMic) stopMic(); tune = t; listCard.innerHTML = ''; tuneCard.innerHTML = ''; dropNotes();
       const g = D.GROOVES[t.groove];
       const engine = t.groove === 'swing' ? 'swing' : t.groove === 'bossa' ? 'bossa' : 'pattern';
       let bpm = keptBpm('tuneBpm', t.id, t.bpm, 40, 300), blind = false; // the tempo you left it at
@@ -311,7 +222,7 @@ tool('repertoire', {
       const nowLbl = h('div', { class: 'prompt' });
       const where = h('p', { class: 'mono small muted', text: (t.form ? 'Form ' + formName(t.form) + ' · ' : '') + bars.length + ' bars' });
       const legend = h('p', { class: 'small muted' });
-      const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2) });
+      const fb = Fretboard({ onTap: (si, f) => { A.note(E.STRINGS[si].midi + f, A.now() + 0.01, 0.8, 1.2);  if (band && land) { land.note(A.heard(), E.STRINGS[si].midi + f); } } });
       const tempo = h('input', { type: 'range', min: 40, max: 300, value: bpm, id: 'tune-tempo', 'aria-label': 'Tempo' });
       const tempoLbl = h('span', { class: 'mono small' }); tempoText(tempoLbl, bpm);
       const writtenBtn = h('button', { class: 'btn small ghost', style: { justifySelf: 'start' }, onclick: () => { tempo.value = t.bpm; tempo.oninput(); keepBpm(); } }, 'Back to ' + t.bpm + ' bpm, as written');
@@ -323,7 +234,7 @@ tool('repertoire', {
       const drillBtn = h('button', { class: 'btn brass' }, 'Drill guide tones');
       const drillHolder = h('div');
       const seg = (opts, cur, on) => h('div', { class: 'seg' }, opts.map(([k, lbl]) => h('button', { 'aria-pressed': k === cur ? 'true' : 'false', onclick: e => { [...e.target.parentNode.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); on(k); } }, lbl)));
-      const whoSeg = seg(Object.entries(WHO).map(([k, v]) => [k, v[0]]), pref.who, k => { savePref({ who: k }); if (band) band.set({ parts: WHO[k][1] }); });
+      const whoSeg = seg(Object.entries(WHO).map(([k, v]) => [k, v[0]]), pref.who, k => { savePref({ who: k }); if (band) band.set({ parts: partsNow() }); });
       const compSeg = engine === 'pattern' ? null : seg([['piano', 'Piano'], ['guitar', 'Guitar']], pref.comp, k => { savePref({ comp: k }); whoSeg.children[2].textContent = 'Bass & ' + (k === 'guitar' ? 'guitar' : 'piano'); if (band) band.set({ comp: k }); });
       const feelSeg = engine === 'swing' ? seg([['walk', 'Walking'], ['two', 'Two-feel']], pref.feel, k => { savePref({ feel: k }); if (band) band.set({ feel: k }); }) : null;
       const tally = h('span', { class: 'small mono' });
@@ -364,6 +275,26 @@ tool('repertoire', {
         tally,
         TOOLS.formgame && !ctx.block && !t.mine && t.form && new Set(t.form.map(f => f[0].replace(/\d+$/, ''))).size > 1
           ? h('button', { class: 'btn small ghost mn-act', onclick: () => { stopLoop(); openTool('formgame', { params: { tune: t.id }, returnTab: 'skills' }); } }, '🎮 Play as a game: Lost in the Form') : null);
+      /* Landing on the changes: with the mic on (or tapping the neck), each new chord met on its 3rd or 7th gets a ✓ (src/landing.js).
+         Through speakers the chords and the melody would be heard as yours, so they rest while the mic listens. */
+      let land = null, micOff = null;
+      const alone = () => mic.on && !pref.phones;
+      const partsNow = () => Object.assign({}, WHO[pref.who][1], alone() ? { comp: false } : null);
+      const landLine = h('p', { class: 'small', role: 'status' });
+      const mic = MicToggle({ label: 'Check my landing notes', onLabel: 'Listening for the 3rd and 7th', hint: 'Solo over the band. A chord you reach on its 3rd or 7th gets a ✓.',
+        onOn: () => { micOff = Mic.on('note', ev => { if (!band || ev.own || (alone() && ev.midi < 51.5) || !land) return; land.note(ev.t - Mic.latencyMs() / 1000, ev.midi); }); if (band) band.set({ parts: partsNow(), melodyOn: pref.melOn !== false && !alone() }); },
+        onOff: () => { if (micOff) micOff(); micOff = null; if (band) band.set({ parts: partsNow(), melodyOn: pref.melOn !== false }); } });
+      stopMic = () => { if (micOff) micOff(); micOff = null; };
+      const settleLandings = now => {
+        if (!land) return;
+        land.settle(now).forEach(v => {  const el = barEls[v.bar]; if (el && v.played) el.classList.toggle('landed', v.ok); });
+        if (land.n) landLine.textContent = 'Landed on ' + land.hits + ' of the ' + land.n + ' change' + (land.n === 1 ? '' : 's') + ' you played over.';
+      };
+      const landCard = h('div', { class: 'card stack', 'data-name': 'Landing notes' }, h('h3', { text: 'Land on the changes' }),
+        h('p', { class: 'small', text: 'As each chord arrives, play its 3rd or its 7th, on the beat or just before it. Those two notes say which chord it is, so your line is heard moving with the band. Rest whenever you like: only the changes you play over count.' }),
+        landLine,
+        h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: pref.phones ? true : null, onchange: e => { savePref({ phones: e.target.checked }); if (band) band.set({ parts: partsNow(), melodyOn: pref.melOn !== false && !alone() }); } }), 'I’m wearing headphones'),
+        h('p', { class: 'small muted', text: 'On speakers the chords and the melody rest while the mic listens, so it hears only you. No mic? Tap your notes on the neck.' }));
       const setUp = h('div', { class: 'card stack' }, h('h3', { text: 'Options' }),
         h('div', { class: 'stack' }, h('span', { class: 'spread' }, h('label', { class: 'eyebrow', for: 'tune-tempo', text: 'Tempo' }), h('span', { class: 'row' }, tapButton(v => { bpm = Math.max(+tempo.min, Math.min(+tempo.max, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); keepBpm(); }, { min: 40, max: 300 }))), tempo, writtenBtn),
         band_);
@@ -375,8 +306,8 @@ tool('repertoire', {
         h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: () => editTune(t) }, t.mine ? 'Edit this tune' : 'Make your own version'),
           t.song && E.getSong(t.song) ? h('button', { class: 'btn small ghost', onclick: () => openTool('transcribe', { params: { song: t.song }, returnTab: 'library' }) }, 'Open the song in Transcribe') : null));
       const notesHolder = h('div');
-      tuneCard.append(stage({ play: [card, drillHolder], side: [h('div', { class: 'card' }, h('h3', { text: 'Practise it' }), shed), checkCard, setUp, notesHolder] }));
-      ctx.dock({ play: playBtn, options: setUp, focus: nowRow, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = +tempo.value + d; tempo.dispatchEvent(new Event('input')); tempo.dispatchEvent(new Event('change')); } } });
+      tuneCard.append(stage({ play: [card, drillHolder], side: [h('div', { class: 'card' }, h('h3', { text: 'Practise it' }), shed), landCard, checkCard, setUp, notesHolder] }));
+      ctx.dock({ play: playBtn, mic, options: setUp, focus: nowRow, tempo: { label: tempoLbl, unit: '', nudge: d => { tempo.value = +tempo.value + d; tempo.dispatchEvent(new Event('input')); tempo.dispatchEvent(new Event('change')); } } });
       if (!t.mine) notesCleanup = drawWhenLoaded(loadTuneNotes, notesHolder, () => { drawMelody(); if (!t.harmony) return; if (tune === t) head(); // its scales are known now
         rnRows = chartNumerals(t.harmony); drawChart(); highlight(curBar); notesHolder.append(harmonyCard(t.harmony)); });
       else drawMelody();
@@ -390,7 +321,7 @@ tool('repertoire', {
         if (t.melody) { const p = parseMel(t.melody.mel); return p.notes.length ? { notes: p.notes, key: t.melody.key } : null; }
         return null;
       }
-      const melForBand = () => (mel ? { notes: mel.notes, shift: shiftFor, on: pref.melOn !== false } : { notes: [], on: false });
+      const melForBand = () => (mel ? { notes: mel.notes, shift: shiftFor, on: pref.melOn !== false && !alone() } : { notes: [], on: false });
       function drawStaff() {
         staffHolder.innerHTML = ''; staff = null; staffAt = [];
         if (!mel || pref.melShow === false) return;
@@ -422,7 +353,7 @@ tool('repertoire', {
         if (band) band.set({ melody: melForBand() });
         if (!mel) { staffHolder.innerHTML = ''; staff = null; melBox.append(addMelody()); return; }
         const hear = h('button', { class: 'btn small', 'aria-pressed': String(pref.melOn !== false) }, 'Hear the melody');
-        hear.onclick = () => { savePref({ melOn: pref.melOn === false }); hear.setAttribute('aria-pressed', String(pref.melOn !== false)); if (band) band.set({ melodyOn: pref.melOn !== false }); };
+        hear.onclick = () => { savePref({ melOn: pref.melOn === false }); hear.setAttribute('aria-pressed', String(pref.melOn !== false)); if (band) band.set({ melodyOn: pref.melOn !== false && !alone() }); };
         const show = h('button', { class: 'btn small ghost', 'aria-pressed': String(pref.melShow !== false) }, pref.melShow !== false ? 'Hide notes' : 'Show notes');
         show.onclick = () => { savePref({ melShow: pref.melShow === false }); show.setAttribute('aria-pressed', String(pref.melShow !== false)); show.textContent = pref.melShow !== false ? 'Hide notes' : 'Show notes'; drawStaff(); };
         const about = mel.own ? 'Your melody' + (mel.label ? ', from ' + mel.label : '') + '.' : 'An original melody written for this app over these changes, since ' + t.name + ' is a progression rather than a song.';
@@ -531,11 +462,13 @@ tool('repertoire', {
       }
       function report() {
         // your own tunes are not in the planner's catalogue, so only the presets report to it
-        if (!t.mine && checks >= 3 && hooks.signal) hooks.signal('tune:' + t.id, { score: right / checks });
+        if (t.mine || !hooks.signal) return;
+        if (checks >= 3) hooks.signal('tune:' + t.id, { score: right / checks });
+        if (land && land.n >= 8) hooks.signal('tune:' + t.id, { micAcc: land.hits / land.n, micN: land.n });
       }
       function play() {
         band = Band({
-          bars, barsFor, range, groove: g, grooveId: t.groove, bpm: () => bpm, parts: WHO[pref.who][1], comp: pref.comp, feel: pref.feel, countIn: pref.countIn, melody: melForBand(),
+          bars, barsFor, range, groove: g, grooveId: t.groove, bpm: () => bpm, parts: partsNow(), comp: pref.comp, feel: pref.feel, countIn: pref.countIn, melody: melForBand(),
           onCount: n => { nowLbl.textContent = n; },
           onChorus: () => { if (ramp) { bpm = Math.min(+tempo.max, bpm + ramp); setTimeout(() => { tempo.value = bpm; tempoText(tempoLbl, bpm); }, 0); } },
           onBeat: ({ bar: bi, beat, chorus, chord }) => {
@@ -550,16 +483,21 @@ tool('repertoire', {
                 else if (askAt >= 0 && bi !== askAt && (bi - askAt + bars.length) % bars.length > 2) { askAt = -1; nowLbl.textContent = 'Listen…'; }
               }
             }
+            const bar0 = band && band.barAt(A.heard() + 0.05), bt = band ? band.beatDur() : 0.5, tNow = bar0 && bar0.bi === bi ? bar0.t + beat * bt : A.heard();
+            settleLandings(tNow - 0.25); // the mic names a note up to a quarter second after it sounds
+            if (land && (!landChord || chord.sym !== landChord.sym)) land.change({ t: tNow, beat: bt, bar: bi, tones: landingTones(chord) });
+            landChord = chord;
             followMelody(bi, beat);
             if (!check && (beat === 0 || chord !== lastChord)) { if (chord !== lastChord) showChord(chord); lastChord = chord; }
           }
         });
-        let lastChord = null;
+        let lastChord = null, landChord = null;
+        land = Landings(); landLine.textContent = '';
         shownCh = 0; drawChart();
         band.start();
         playBtn.textContent = '■ Stop'; ctx.setActive(true); ctx.timeSkill = 'repertoire';
       }
-      stopTune = () => { report(); checks = 0; right = 0; };
+      stopTune = () => { settleLandings(A.heard()); report(); checks = 0; right = 0; land = null; };
       playBtn.onclick = () => { if (band) { stopLoop(); playBtn.textContent = '▶ Play changes'; } else play(); };
       tempo.oninput = () => { bpm = +tempo.value; tempoText(tempoLbl, bpm); };
       blindBtn.onclick = () => { blind = !blind; blindBtn.setAttribute('aria-pressed', String(blind)); blindBtn.textContent = blind ? 'Show chord names' : 'Hide chord names'; drawChart(); highlight(curBar); showChord(check ? null : barsFor(shownCh)[curBar][0]); };
@@ -589,7 +527,7 @@ tool('repertoire', {
       });
     }
     if (ctx.params.draft) editTune(null, ctx.params.draft); else if (tune) openTune(tune); else showList();
-    return () => { stopLoop(); if (drillCleanup) drillCleanup(); dropNotes(); };
+    return () => { stopLoop(); if (stopMic) stopMic(); if (drillCleanup) drillCleanup(); dropNotes(); };
   }
 });
 

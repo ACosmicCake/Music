@@ -109,6 +109,7 @@ export function quizPage(body, ctx, skill) {
     if (ans) ans.cleanup();
     ans = Steps(Q.steps(q), answer);
     ansBox.replaceChildren(ans.el);
+    if (Q.sub) ansBox.prepend(h('p', { class: 'small muted', text: Q.sub(q) }));
     hearBtn.disabled = q.ask === 'write'; nextBtn.disabled = true;
     paintHint();
     mark = Q.draw(staff, q, false);
@@ -127,7 +128,7 @@ export function quizPage(body, ctx, skill) {
     mark = Q.draw(staff, q, true); if (mark) mark(ok);
     hearBtn.disabled = false; nextBtn.disabled = false;
     fb.hidden = false; fb.className = 'feedback ' + (ok ? 'ok' : 'no');
-    fb.replaceChildren(h('b', { text: ok ? 'Correct.' : 'Not quite.' }), h('span', { text: Q.why(q) }));
+    fb.replaceChildren(h('b', { text: ok ? 'Correct.' : 'Not quite.' }), h('span', { text: Q.why(q, got) }));
     drawSetup();
     nextBtn.focus({ preventScroll: true });
   }

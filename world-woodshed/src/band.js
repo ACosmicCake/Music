@@ -345,7 +345,7 @@ const GROOVE_KIT = { son: { kit: 'congas', region: 'cuba' }, son23: { kit: 'cong
 export function Band(o) {
   // o: { bars: [[chord]], barsFor(chorus)?, range: [firstBar, lastBar]?, groove, grooveId, bpm(), parts: {drums, comp, bass},
   //      comp: 'piano'|'guitar', feel: 'walk'|'two', countIn, onBeat, onCount, onChorus(chorus),
-  //      melody: { notes: [{ s, e, midi }] (quarters from bar 1, sounding), shift(chorus) semitones, on } }
+  //      melody: { notes: [{ s, e, midi }] (quarters from bar 1, sounding), notesFor(chorus)? (each pass its own), shift(chorus) semitones, on } }
   // barsFor gives each pass its own chords (e.g. a new key every chorus); range loops a section of the form.
   // The melody plays on the guitar sound, its eighths swung with the band; set({ melodyOn }) mutes it.
   const g = o.groove, gid = o.grooveId;
@@ -541,6 +541,7 @@ export function Band(o) {
       steps: (hi - lo + 1) * BPB, stepDur: beatDur,
       onStep: (i, t, cycle) => {
         const bi = lo + Math.floor(i / BPB), beat = i % BPB;
+        if (i === 0 && o.melody && o.melody.notesFor) { o.melody.notes = o.melody.notesFor(cycle); indexMelody(); }
         if (i === 0) { bars = barsOf(cycle); if (cycle > 0 && o.onChorus) o.onChorus(cycle); }
         if (beat === 0) {
           barPlan = planBar(bi, cycle);

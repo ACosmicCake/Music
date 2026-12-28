@@ -9,14 +9,14 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, tapButton, toast } from '../ui/core.js';
+import { h, tool, tapButton, toast, pickFor } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { MicToggle } from '../ui/mic.js';
 import { keepAwake } from '../native.js';
 import { parseChord } from '../theory.js';
 import { Band } from '../band.js';
 import { parseSym, pretty, heardFits, rootSpelling, pcOf } from '../chordsym.js';
-import { STYLES, LEVELS, LENGTHS, makeChart, playOrder, parseOwnChart, fromBars, transposeChart, seeded, keyPrefersFlats } from '../chartgen.js';
+import { STYLES, LEVELS, LENGTHS, makeChart, playOrder, parseOwnChart, fromBars, transposeChart, seeded, keyPrefersFlats, keepReading, pastReadings } from '../chartgen.js';
 import { playable } from '../mytunes.js';
 import { ChordEar } from '../chordid.js';
 import { planShapes as planChart } from '../chordshapes.js';
@@ -39,7 +39,17 @@ tool('chartread', {
     const saved = E.state.settings.chartRead || {};
     const st = Object.assign({ src: 'new', style: 'jazz', level: 2, length: 'medium', density: 'two', pushes: false, key: 'any', seed: 1, own: OWN_EXAMPLE, tune: 'autumn', shift: 0,
       backing: 'band', groove: 'auto', piano: false, bpm: null, hint: true, hintFam: 'auto', loop: false }, saved);
+    // from the plan: the style and level due, on a new chart
+    if (ctx.params && ctx.params.auto) { const [style, level] = pickFor('chartread', ctx).id.split(':'); Object.assign(st, { src: 'new', style, level: +level, seed: (Math.random() * 1e9) | 0, bpm: null }); }
     const persist = () => E.setSetting('chartRead', Object.assign({}, st));
+    /* readings are kept: heard by the mic, or how you say it went. A new chart's count in the Chord charts skill. */
+    const readingId = () => (st.src === 'new' ? st.style + ':' + st.level : st.src === 'tune' ? 'tune:' + st.tune : 'own');
+    function keep(score, right, of) {
+      const id = readingId();
+      if (st.src === 'new') E.record('chartread', id, score >= 0.8, { score });
+      if (of) { st.log = keepReading(st.log, { t: Date.now(), id, right, of, bpm }); persist(); }
+      ctx.tick(1);
+    }
     let chart = null, order = [], errors = [];
     // beats in a bar: four, but three for a waltz and two (of a dotted quarter) for a zamba in 6/8
     const bpb = () => (chart && chart.bpb) || 4;
@@ -276,6 +286,7 @@ tool('chartread', {
     }
     function newPass(cycle) {
       judgeUntil(Infinity);
+      if (running.cycle >= 0 && running.checked >= 4) keep(running.right / running.checked, running.right, running.checked);
       if (running.cycle >= 0 && running.checked) running.last = running.right + ' of ' + running.checked;
       running.cycle = cycle; running.right = 0; running.checked = 0; running.judged = new Set();
       running.heard = new Map();
@@ -366,10 +377,16 @@ tool('chartread', {
       }
       drawPlay();
     }
+    // no mic: you say how the reading went
+    function askHow() {
+      const box = h('span', { class: 'row cr-how' }, h('span', { text: 'How did it go?' }), [['Every chord', 1], ['Most of them', 0.75], ['I got lost', 0.3]].map(([t, v]) => h('button', { class: 'btn small', type: 'button', onclick: () => { keep(v); box.replaceChildren(h('span', { text: 'Noted: ' + t.toLowerCase() + '.' })); } }, t)));
+      return box;
+    }
     function stop(finished) {
       if (!running) return;
-      judgeUntil(Infinity);
-      const r = running;
+      // stopped early: only the chords that went by count
+      judgeUntil(finished ? Infinity : running.beat);
+      const r = running, before = pastReadings(st.log, readingId());
       running = null;
       try { r.stopFn && r.stopFn(); } catch (e) { console.error(e); }
       ctx.setActive(false); keepAwake(false, 'chartread-run');
@@ -377,8 +394,8 @@ tool('chartread', {
       barEls.forEach(el => el && el.classList.remove('on'));
       chordEls.forEach(list => list && list.forEach(el => el.classList.remove('on')));
       curSlot = -1; drawNow(-1);
-      if (r.checked) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = (finished ? 'Done. ' : 'Stopped. ') + 'Chords heard right: ' + r.right + ' of ' + r.checked + '. The ✗ chords are marked on the chart.'; }
-      else if (finished) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = 'Done. ' + (st.src === 'new' ? 'Another one? Press ↻ New.' : 'Play it again, or faster.'); }
+      if (r.checked) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = (finished ? 'Done. ' : 'Stopped. ') + 'Chords heard right: ' + r.right + ' of ' + r.checked + '. The ✗ chords are marked on the chart. ' + before; if (r.checked >= 4) keep(r.right / r.checked, r.right, r.checked); }
+      else if (finished) { resultEl.dataset.final = '1'; resultEl.hidden = false; resultEl.textContent = 'Done. ' + (st.src === 'new' ? 'Another one? Press ↻ New.' : 'Play it again, or faster.'); if (!mic.on) resultEl.append(' ', askHow()); }
       drawPlay();
     }
 

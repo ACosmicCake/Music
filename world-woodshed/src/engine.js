@@ -7,6 +7,9 @@ import { noteNameItems } from './content/notenames.js';
 import { intervalItems, chordItems, jobItems } from './content/composing.js';
 import { minorDegreeItems, changeItems, inversionItems } from './content/changes.js';
 import { nearbyItems, spotDegreeItems } from './content/neckdrills.js';
+import { finishItems } from './content/respond.js';
+import { spellItems } from './content/spell.js';
+import { chartItems } from './chartgen.js';
 import { rhythmDictItems } from './content/rhythmdict.js';
 import { numeralItems, lineItems, motifItems, phraseItems, nokeyItems } from './content/composing2.js';
 import { cleanStudy } from './studystate.js';
@@ -49,18 +52,22 @@ const SKILLS = {
   neckname: { name: 'Name this spot', cat: 'play', tool: 'spot', after: ['fretboard', 2], qpm: 10 },
   nearby: { name: 'Chord tones nearby', cat: 'play', tool: 'nearby', after: ['fretboard', 2], qpm: 8 },
   callresp: { name: 'Call & response', cat: 'play', tool: 'callresp', qpm: 4 },
+  finish: { name: 'Finish the phrase', cat: 'play', tool: 'finish', after: ['callresp', 2], qpm: 2 },
   repertoire: { name: 'Repertoire', cat: 'play', tool: 'repertoire', qpm: 6 },
   technique: { name: 'Technique', cat: 'tech', tool: 'technique', qpm: 1 },
   reading: { name: 'Sight-reading', cat: 'play', tool: 'sightread', qpm: 4 },
   notenames: { name: 'Note names', cat: 'play', tool: 'notenames', qpm: 10 },
   ivnames: { name: 'Interval names', cat: 'play', tool: 'ivnames', qpm: 5 },
-  chordread: { name: 'Chords as written', cat: 'play', tool: 'chordread', qpm: 3 },
-  notejob: { name: 'What a note is doing', cat: 'play', tool: 'notejob', qpm: 3 },
-  numeral: { name: 'Name the numeral', cat: 'play', tool: 'numeral', qpm: 3 },
-  lines: { name: 'Line against line', cat: 'play', tool: 'lines', qpm: 3 },
-  motif: { name: 'Motif detective', cat: 'play', tool: 'motif', qpm: 3 },
-  phrasemap: { name: 'Phrase map', cat: 'play', tool: 'phrasemap', qpm: 2 },
-  nokey: { name: 'Without a key', cat: 'play', tool: 'nokey', qpm: 3 },
+  chordread: { name: 'Chords as written', cat: 'play', tool: 'chordread', after: ['ivnames', 2], qpm: 3 },
+  notejob: { name: 'What a note is doing', cat: 'play', tool: 'notejob', after: ['chordread', 2], qpm: 3 },
+  numeral: { name: 'Name the numeral', cat: 'play', tool: 'numeral', after: ['chordread', 2], qpm: 3 },
+  lines: { name: 'Line against line', cat: 'play', tool: 'lines', after: ['ivnames', 3], qpm: 3 },
+  motif: { name: 'Motif detective', cat: 'play', tool: 'motif', after: ['ivnames', 2], qpm: 3 },
+  phrasemap: { name: 'Phrase map', cat: 'play', tool: 'phrasemap', after: ['numeral', 2], qpm: 2 },
+  nokey: { name: 'Without a key', cat: 'play', tool: 'nokey', after: ['motif', 3], qpm: 3 },
+  spell: { name: 'Spell it', cat: 'know', tool: 'spell', qpm: 5 },
+  theory: { name: 'Lesson questions', cat: 'know', tool: 'theoryquiz', qpm: 3 },
+  chartread: { name: 'Chord charts', cat: 'play', tool: 'chartread', qpm: 1 },
   atlas: { name: 'World knowledge', cat: 'know', tool: 'atlasquiz', qpm: 6 }
 };
 const CAT_NAMES = { ear: 'Ear', rhythm: 'Rhythm', play: 'Fretboard, reading & repertoire', tech: 'Technique', know: 'Knowledge' };
@@ -155,6 +162,10 @@ function universe(skill) {
     case 'neckname': list = universe('fretboard').map(x => ({ id: x.id, label: x.label + ', by sight', tier: x.tier })).concat(spotDegreeItems()); break;
     case 'nearby': list = nearbyItems(); break;
     case 'singplay': list = D.DEGREES.map(d => ({ id: d.id, label: 'Sing and find ' + d.id, tier: d.tier })); break;
+    case 'finish': list = finishItems(); break;
+    case 'spell': list = spellItems(); break;
+    case 'theory': list = D.LESSONS.flatMap(l => Array.from({ length: l.questions || 0 }, (_, i) => ({ id: l.id + ':' + i, label: l.title + ', question ' + (i + 1), tier: 1 }))); break;
+    case 'chartread': list = chartItems(); break;
     case 'callresp': list = D.LICK_ITEMS.map(l => ({ id: l.id, label: scaleName(l.scale) + ', ' + l.len + ' notes', tier: l.tier })); break;
     case 'repertoire': list = D.TUNES.map((t, i) => ({ id: t.id, label: t.name, tier: t.group === 'Jazz standards' ? Math.min(5, 1 + Math.floor(i / 3)) : 2 })); break;
     case 'technique': list = D.EXERCISES.map(e => ({ id: e.id, label: e.name, tier: 1 })); break;

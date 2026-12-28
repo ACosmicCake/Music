@@ -391,6 +391,18 @@ function earPick(ctx, exclude) {
   }).sort((a, b) => b.p - a.p)[0];
 }
 
+/* The other trainers, by group: one joins a session of 20 minutes or more, two (from different groups) from an hour. The one that
+   needs it most comes first: little of it mastered, long since the last time, answers due. A trainer waits for the skill it
+   builds on (E.ready), and the lesson questions for something to be due. */
+const TRAINERS = [['callresp', 'finish', 'singplay'], ['rhythmId', 'rhythmDict', 'clock'], ['notenames', 'chartread'], ['neckname', 'nearby'], ['spell', 'theory'], ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']];
+export function trainerPick(not = new Set()) {
+  const doneToday = new Set((today().sessions || []).flatMap(s => s.types || []));
+  return TRAINERS.flatMap((g, i) => g.filter(k => !not.has(i) && E.ready(k) && (k !== 'theory' || E.dueCount(k) >= 3)).map(k => {
+    const m = E.mastery(k), due = E.dueCount(k), days = E.daysSince(k);
+    return { k, group: i, m, due, p: (1 - m / 100) * 0.7 + Math.min(days, 14) / 14 * 0.8 + Math.min(due, 10) / 10 * 0.6 - (doneToday.has(E.SKILLS[k].tool) ? 1 : 0) + Math.random() * 0.3 };
+  })).sort((a, b) => b.p - a.p)[0];
+}
+
 /* Build a session for the minutes the player has now. Returns blocks ready for the session runner. */
 export function planSession(minutes) {
   minutes = Math.max(5, Math.round(minutes));
@@ -479,6 +491,12 @@ export function planSession(minutes) {
   if (rerun && (used.has(rerun.id) || nBlocks - blocks.length < 2)) rerun = null; // the rerun only when a core block still fits
   const room = nBlocks - blocks.length - (rerun ? 1 : 0);
   cands.slice(0, Math.max(1, room)).forEach(c => add(c[0], c[1], c[2]));
+  // the trainers come on top of the block count, a few minutes each, so they take nobody's place
+  if (minutes >= 20) {
+    const not = new Set(TRAINERS.flatMap((g, i) => blocks.some(b => (b.ear && g.includes(b.ear.k)) || (b.spec && g.some(k => E.SKILLS[k].tool === (b.spec.tool || b.spec.type)))) ? [i] : []));
+    const t1 = trainerPick(not), t2 = t1 && minutes >= 60 ? trainerPick(new Set([...not, t1.group])) : null;
+    [t1, t2].filter(Boolean).forEach(t => add('trainer', 0.09, { trainer: t }));
+  }
   if (rerun) add('rerun', 0.07, { item: rerun, why: 'Before sleep: a few minutes on today’s new ' + KIND_NAME[rerun.kind] + '. Sleep helps lock in what you practised today.' });
 
   // order: warm-up, then new material while fresh, then alternate kinds, study at the end
@@ -529,6 +547,7 @@ function toBlock(b) {
       break;
     }
     case 'ear': Object.assign(out, { type: E.SKILLS[b.ear.k].tool, params: Object.assign({}, E.SKILLS[b.ear.k].params), reason: 'Ear: ' + Math.round(b.ear.m) + '% mastered' + (b.ear.due >= 3 ? ', ' + b.ear.due + ' items due' : '') + '. Missed items come back sooner.' }); break;
+    case 'trainer': { const k = b.trainer.k, s = E.SKILLS[k]; Object.assign(out, { type: s.tool, params: Object.assign({}, s.params, k === 'chartread' ? { auto: true } : {}), reason: s.name + ': ' + Math.round(b.trainer.m) + '% mastered' + (b.trainer.due >= 3 ? ', ' + b.trainer.due + ' due' : '') + '. The plan goes round these trainers, the one that needs it most first.' }); break; }
     case 'reading': {
       // rotate note reading, rhythm and melody; extra note drills when many notes are due
       const recent = Object.values(cur().days).flatMap(d => d.sessions || []).flatMap(x => x.types || []).filter(t => t === 'sightread').length;
@@ -607,6 +626,7 @@ export function alternatives(b, usedIds = []) {
   // the weakest area not in this session's block type
   const areas = [];
   const ear = earPick(ctx, new Set()); if (ear && !EAR_TOOLS.includes(b.type)) areas.push({ m: ear.m, block: toBlock({ kind: 'ear', ear, minutes }), title: 'Ear: ' + E.SKILLS[ear.k].name });
+  const tr = trainerPick(); if (tr && E.SKILLS[tr.k].tool !== b.type) areas.push({ m: tr.m, block: toBlock({ kind: 'trainer', trainer: tr, minutes }), title: E.SKILLS[tr.k].name });
   if (b.type !== 'gym') areas.push({ m: E.mastery('tuplets'), block: toBlock({ kind: 'gym', minutes }), title: 'Rhythm gym' });
   if (b.type !== 'sightread' && E.SKILLS.reading) areas.push({ m: E.mastery('reading'), block: toBlock({ kind: 'reading', minutes }), title: 'Sight-reading' });
   if (b.type !== 'fretboard') areas.push({ m: E.mastery('fretboard'), block: toBlock({ kind: 'fret', minutes }), title: 'Fretboard notes' });
@@ -652,4 +672,4 @@ export function dueAt(t = Date.now()) {
     .sort((a, b) => b.overdue - a.overdue);
 }
 
-export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, context, planSession, warmDetails, arpDetails, changeDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };
+export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, context, planSession, trainerPick, warmDetails, arpDetails, changeDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };

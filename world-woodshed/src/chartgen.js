@@ -25,7 +25,19 @@ export const LEVELS = [
   { id: 3, name: 'Jazz colours', about: '9, 11, 13, 6/9, sus' },
   { id: 4, name: 'Altered and extended', about: '7alt, 7♯9, 7♭9♯11, 13♭9…' }
 ];
+/* what the Chord charts skill keeps count of: a style at a level, `jazz:2` */
+export const chartItems = () => LEVELS.flatMap(l => STYLES.map(s => ({ id: s.id + ':' + l.id, label: s.name + ' charts, ' + l.name.toLowerCase(), tier: l.id })));
 export const LENGTHS = [{ id: 'short', name: 'Short', bars: 8 }, { id: 'medium', name: '16 bars', bars: 16 }, { id: 'long', name: 'Full form', bars: 32 }];
+
+/* One reading kept: { t, id, name, right, of, bpm }, newest first, at most `cap`; and the line that says how it went before */
+export const LOG_CAP = 40;
+export const keepReading = (log, x, cap = LOG_CAP) => [x].concat(Array.isArray(log) ? log : []).slice(0, cap);
+export function pastReadings(log, id) {
+  const l = (Array.isArray(log) ? log : []).filter(x => x && x.id === id && x.of > 0);
+  if (!l.length) return '';
+  const say = x => x.right + ' of ' + x.of + ' at ' + x.bpm + ' bpm', best = l.slice().sort((a, b) => b.right / b.of - a.right / a.of || b.bpm - a.bpm)[0];
+  return 'Last time: ' + say(l[0]) + (best !== l[0] ? '. Best: ' + say(best) : '') + '.';
+}
 
 /* A small seeded random source, so tests and replays can repeat a chart */
 export function seeded(seed) {

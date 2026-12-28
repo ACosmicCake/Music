@@ -27,12 +27,12 @@ export const SKILL_PAGES = [
   ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmdict', 'rhythmid', 'clock', 'metronome'], ['tightrope', 'twodrums', 'parrot'], ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], ['rhythm']],
   ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp', 'changes']],
   ['hands', 'Hands', ['technique', 'fretboard', 'spot', 'nearby', 'tuner', 'away', 'frets'], ['firefly'], ['fretboard', 'neckname', 'nearby', 'technique'], ['tech']],
-  ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'notenames'], []],
+  ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'chartread', 'notenames'], []],
   ['compose', 'Composing', ['study', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], [], ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], []],
-  ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp'], ['tune', 'drill', 'phrase']],
-  ['theory', 'Theory', [], [], [], ['lesson']]
+  ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'finish', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp', 'finish'], ['tune', 'drill', 'phrase']],
+  ['theory', 'Theory', ['spell', 'theoryquiz'], [], ['spell', 'theory'], ['lesson']]
 ];
-export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'spot', 'nearby', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'spot', 'nearby', 'sightread', 'notenames', 'chartread', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
 /* a skill with many tools shows them in groups, the last one in the right column of a laptop */
 const GROUPS = { compose: [['Take a score apart', ['study']], ['Write', ['motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars']], ['Read what is written', ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']]] };
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);
@@ -139,16 +139,15 @@ export function skillPage(id) {
   const up = id === 'techniques' ? ['← Hands', () => upTab('skills', 'hands')] : ['← Skills', () => upTab('skills')];
   view.append(h('div', { class: 'pagehead' }, h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: up[1] }, up[0])), h('h1', { text: p ? p[1] : TITLES[id] })));
   if (id === 'techniques') { techniqueIndex(); focusView(); return; }
-  if (id === 'theory') { theoryIndex(); focusView(); return; }
   if (id === 'favs') { view.append(favSection()); focusView(); return; }
   const star = () => repaintStars(view), tiles = ids => h('div', { class: 'tools' }, ids.map(x => toolTile(x, { returnTab: 'skills', star })));
   if (id === 'games') { view.append(clubCard({ where: 'games' }), tiles(GAMES.filter(fits))); focusView(); return; }
   const sec = (name, ...kids) => h('section', { class: 'stack tool-group' }, h('h2', { class: 'eyebrow', text: name }), ...kids);
   const due = dueFor(p), games = p[3].filter(fits), tools = p[2].filter(fits), lessons = lessonsFor(p);
+  if (id === 'theory') { view.append(...[dueCard(due), sec('Practise', tiles(tools))].filter(Boolean)); theoryIndex(); focusView(); return; }
   const group = ([name, ids]) => { const t = ids.filter(fits); return t.length ? sec(name, tiles(t)) : null; };
   cols([
-    due.length ? h('section', { class: 'card stack' }, h('b', { text: due.reduce((a, x) => a + x.n, 0) + ' due for review' }),
-      h('div', { class: 'row' }, due.slice(0, 3).map((x, i) => h('button', { class: 'btn small' + (i ? '' : ' brass'), onclick: x.open }, (i ? '' : 'Review: ') + x.name + (x.one && x.n > 1 ? ' and ' + (x.n - 1) + ' more' : x.one ? '' : ' (' + x.n + ')'))))) : null,
+    dueCard(due),
     ...(GROUPS[id] ? GROUPS[id].slice(0, -1).map(group) : [tools.length ? sec('Practise', tiles(tools)) : null])
   ], [
     GROUPS[id] ? group(GROUPS[id][GROUPS[id].length - 1]) : null,
@@ -159,6 +158,9 @@ export function skillPage(id) {
   if (id === 'scales') { const box = h('div', { class: 'section', id: 'scale-library' }, h('h2', { text: 'Every scale' })); view.append(box); scalesIndex(box); }
   focusView();
 }
+/* what is due, with a button that starts the review */
+const dueCard = due => (due.length ? h('section', { class: 'card stack' }, h('b', { text: due.reduce((a, x) => a + x.n, 0) + ' due for review' }),
+  h('div', { class: 'row' }, due.slice(0, 3).map((x, i) => h('button', { class: 'btn small' + (i ? '' : ' brass'), onclick: x.open }, (i ? '' : 'Review: ') + x.name + (x.one && x.n > 1 ? ' and ' + (x.n - 1) + ' more' : x.one ? '' : ' (' + x.n + ')'))))) : null);
 /* the lessons that practise in this skill's tools, the ones to do first */
 function lessonsFor(p) {
   const own = new Set(p[2]);

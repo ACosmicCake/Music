@@ -161,6 +161,7 @@ html.mini .qz-ctrl { flex-wrap: nowrap; }
 html.mini .qz-ctrl > .btn { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 2px 6px; line-height: 1.1; }
 html.mini .quiz > .choices { flex: 0 1 auto; min-height: 0; grid-auto-rows: minmax(36px, 96px); align-content: start; }
 html.mini .quiz > .choices.many:not(.wide) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.mini .quiz.answered > .choices.wide { grid-auto-rows: minmax(36px, auto); }
 html.mini .quiz .choice { min-height: 0; padding: 2px 4px; align-content: center; }
 /* the answer takes the place of the question, so the grid stays where it is */
 html.mini .quiz > .feedback { order: -1; }
