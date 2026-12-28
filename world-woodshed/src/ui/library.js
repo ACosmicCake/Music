@@ -59,6 +59,17 @@ function reportAdd(r) {
 
 /* ---------- reading the notes of a PDF or of photos (src/ui/recognize.js, loaded the first time) ---------- */
 /* a score the app read from a page or a photo (its notes can be fixed in the score viewer) */
+/* a new song from files picked elsewhere (Guided score study): its score, the notes of a PDF or photos read first → its file, or null */
+export async function songFromFiles(files) {
+  const first = files[0], id = await L.addToLibrary({ title: first.name.replace(/\.[^.]+$/, ''), status: 'want', files });
+  let e = L.getEntry(id), f = e && e.files.find(x => L.READABLE_MELODY.test(x.name));
+  if (!f && e && e.files.some(x => x.kind === 'pdf' || x.kind === 'image')) {
+    toast('Reading the notes. This takes a moment…');
+    const pdf = e.files.find(x => x.kind === 'pdf'), r = await readNotes(id, pdf ? pdf.id : null);
+    e = L.getEntry(id); f = r && !r.empty && e ? e.files.find(isReading) : null;
+  }
+  return { entry: id, file: f ? f.id : null };
+}
 export const isReading = f => !!f && f.kind === 'musicxml' && f.name.endsWith(READ_SUFFIX);
 /* the file Sight-reading reads for an entry: its own score (exact) before the notes the app read from a page */
 const sightFile = (e, have) => {
@@ -541,6 +552,7 @@ function fileRow(entry, f, local, redraw, fetch) {
     // a PDF or the photos of a page: Sight-read the notes the app read from it, reading them first if it hasn't
     if (TOOLS.sightread && (f.kind === 'pdf' || (f.kind === 'image' && i <= 0))) acts.append(h('button', { class: 'btn small', onclick: ev => sightReadPage(entry, f, ev.currentTarget) }, 'Sight-read it'));
     if (L.READABLE_MELODY.test(f.name) && TOOLS.sightread) acts.append(h('button', { class: 'btn small', onclick: () => openTool('sightread', { returnTab: 'library', params: { mode: 'scores', entry: entry.id, file: f.id } }) }, 'Sight-read it'));
+    if (/\.(musicxml|xml|mxl)$/i.test(f.name) && TOOLS.study) acts.append(h('button', { class: 'btn small', onclick: () => openTool('study', { returnTab: 'library', params: { starter: '-', entry: entry.id, file: f.id } }) }, 'Study it'));
     if (f.kind === 'audio') { const p = takePlayer(entry, f, 'btn small brass'); acts.append(p.btn); row.append(p.bar); }
     if (f.kind === 'audio' && TOOLS.transcribe) acts.append(h('button', { class: 'btn small', onclick: withFile(got => openTool('transcribe', { returnTab: 'library', params: { file: got.blob instanceof File ? got.blob : new File([got.blob], got.name, { type: got.type }), entry: Songs.isTake(entry) ? undefined : entry.id } })) }, 'Transcribe'));
     acts.append(h('button', { class: 'btn small', onclick: withFile(async got => { if (await share(got, '') === 'downloaded' && f.kind === 'audio' && Songs.isTake(entry)) Saved.markSaved([f.id]); }) }, isNative() ? 'Share' : 'Share or save'));

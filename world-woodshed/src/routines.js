@@ -40,6 +40,10 @@ export const BLOCKS = {
   drone: { name: 'Drone improvisation', cat: 'ear', tool: 'drone', skill: 'scales', minutes: 10, fields: ['scale', 'tonic'], desc: 'Improvise in a raga, maqam or mode over a tanpura drone.' },
   sightread: { name: 'Sight-reading', cat: 'fret', tool: 'sightread', skill: 'reading', minutes: 8, fields: [], desc: 'Read notes, rhythms and melodies from the staff, level by level.' },
   notenames: { name: 'Note names', cat: 'fret', tool: 'notenames', skill: 'notenames', minutes: 6, fields: [], desc: 'Name notes and chords on the treble, bass and grand staff.' },
+  study: { name: 'Guided score study', cat: 'study', tool: 'study', skill: 'compose', minutes: 15, fields: [], desc: 'Take a score you like apart yourself, a passage at a time.' },
+  ivnames: { name: 'Interval names', cat: 'study', tool: 'ivnames', skill: 'ivnames', minutes: 5, fields: [], desc: 'Name how far apart two written notes are, or write the other note.' },
+  chordread: { name: 'Chords as written', cat: 'study', tool: 'chordread', skill: 'chordread', minutes: 5, fields: [], desc: 'Name chords the way composers write them: broken up, spread out, turned over.' },
+  notejob: { name: 'What is this note doing?', cat: 'study', tool: 'notejob', skill: 'notejob', minutes: 5, fields: [], desc: 'Chord tone, passing note, suspension: name what a marked note does.' },
   fretboard: { name: 'Fretboard notes', cat: 'fret', tool: 'fretboard', skill: 'fretboard', minutes: 6, fields: [], desc: 'Find any note on any string, fast.' },
   explorer: { name: 'Chords & scales on the neck', cat: 'fret', tool: 'explorer', skill: 'fretboard', minutes: 8, fields: [], desc: 'Map a scale or chord across the whole neck and play through it.' },
   drill: { name: 'Style drill', cat: 'music', tool: 'drill', skill: null, minutes: 10, fields: ['drill'], desc: 'An exercise from one of the styles: a backing loop, rotating variations and a tempo ladder.' },
@@ -64,7 +68,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',

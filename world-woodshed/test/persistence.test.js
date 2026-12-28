@@ -281,7 +281,7 @@ describe('loading a save from every past format', () => {
     expect(E.state.club).toEqual(saved.club);
     expect(E.state.myRhythms).toEqual({});
   });
-  it('schema 16 (current): your own rhythms and their deletions load as saved', async () => {
+  it('schema 16: your own rhythms and their deletions load as saved, with no scores studied yet', async () => {
     const saved = JSON.parse(fixture(16));
     localStorage.setItem(LS_KEY, fixture(16));
     const E = await boot();
@@ -289,6 +289,17 @@ describe('loading a save from every past format', () => {
     expect(E.state.myRhythms).toEqual(saved.myRhythms);
     expect(E.state.tomb['rhythm:rgone']).toBe(saved.tomb['rhythm:rgone']);
     expect(E.state.myScales).toEqual(saved.myScales);
+    expect(E.state.studies).toEqual({});
+  });
+  it('schema 17 (current): the scores you study and their deletions load as saved', async () => {
+    const saved = JSON.parse(fixture(17));
+    localStorage.setItem(LS_KEY, fixture(17));
+    const E = await boot();
+    expect(E.state.schema).toBe(SCHEMA);
+    expect(E.state.studies).toEqual(saved.studies);
+    expect(E.getStudy('s:wiegenlied')).toEqual(saved.studies['s:wiegenlied']);
+    expect(E.state.tomb['study:s:gone']).toBe(saved.tomb['study:s:gone']);
+    expect(E.state.myRhythms).toEqual(saved.myRhythms);
   });
   it('schema 11 gets empty setting times', async () => {
     localStorage.setItem(LS_KEY, fixture(11));

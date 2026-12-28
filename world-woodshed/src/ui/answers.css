@@ -1,0 +1,48 @@
+/* Answers one step at a time (src/ui/answers.js), and the Composing quizzes' page */
+.ans { display: grid; gap: 8px; }
+.ans-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; flex-wrap: wrap; }
+.ans-said { display: flex; gap: 6px; flex-wrap: wrap; }
+.ans-said .chip { pointer-events: auto; }
+.ans-said .chip.right { background: var(--good-soft); border-color: var(--good); color: var(--ink); opacity: 1; }
+.ans-said .chip.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--ink); opacity: 1; }
+.ans-row { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); }
+.ans-row .choice { min-height: 54px; padding: 6px 4px; }
+.ans-row .choice span { font-size: 0.72rem; line-height: 1.15; }
+.ans-row.many { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+.ans-row.num { grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); }
+.ans-row.letters { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ans-row.letters .ans-acc { grid-column: 1 / -1; justify-self: start; }
+.ans-row .choice { min-width: 0; }
+.ans-row.long .choice b { font-size: 0.86rem; }
+.cq-head { align-items: flex-start; flex-wrap: nowrap; }
+.cq-head .row { flex: none; }
+.cq-staff { display: grid; justify-items: center; overflow-x: auto; min-height: 120px; }
+.cq-hints { display: grid; gap: 6px; }
+.cq-hints p { margin: 0; padding: 8px 10px; background: var(--sunk); border-radius: 10px; }
+.st-grand { display: grid; justify-items: start; border-left: 3px solid currentColor; padding-left: 3px; width: fit-content; margin-inline: auto; }
+.st-grand svg { margin-inline: 0; }
+.st-grand svg + svg { margin-top: -26px; }
+html.compact .ans { gap: 4px; }
+html.compact .ans-top { min-height: 0; }
+html.compact .ans-row { grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 4px; }
+html.compact .ans-row.many, html.compact .ans-row.num { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.compact .ans-row .choice { min-height: 38px; padding: 2px; font-size: 0.84rem; }
+html.compact .ans-row .choice span { font-size: 0.6rem; }
+html.compact .ans-row.long .choice { min-height: 31px; }
+html.compact .ans-row.long .choice b { font-size: 0.74rem; }
+html.compact .cq-head .btn { min-height: 28px; padding: 2px 10px; font-size: 0.8rem; }
+html.compact .cq-staff { min-height: 96px; }
+html.compact .ans-label:empty { display: none; }
+html.compact .cq-card { gap: 6px; }
+html.compact .cq-head .prompt { font-size: 0.95rem; }
+html.compact .cq-head .muted { display: none; }
+/* on its side: the notes at the left, the answers beside them */
+html.mini.mini-side .card.stack.cq-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+html.mini.mini-side .cq-card > :not(.cq-staff) { grid-column: 2; }
+html.mini.mini-side .cq-card > .cq-staff { grid-column: 1; grid-row: 1 / span 4; }
+html.mini.mini-side .cq-staff svg { max-width: 100%; height: auto; }
+html.mini.mini-side .cq-head .prompt { display: none; }
+html.mini.mini-side .ans-row .choice { min-height: 30px; }
+html.mini.mini-side .ans-row.long { grid-template-columns: 1fr 1fr; }
+html.mini.mini-side .ans-row.long .choice b { font-size: 0.62rem; }
+html.mini.mini-side .cq-head { justify-content: flex-end; }

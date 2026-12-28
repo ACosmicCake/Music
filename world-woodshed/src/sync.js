@@ -5,11 +5,12 @@
      without losing practice done on either. Items keep the newer record; lists are joined; practice time is
      kept per device so the same day practised on two devices adds up instead of being counted twice. */
 
-export const SCHEMA = 16;
+export const SCHEMA = 17;
 // Settings that belong to one device (audio and mic latency, screen layout and text size differ per phone and laptop) never sync.
 // So does the session length last chosen here: the phone's ride and the desk's evening session are different times.
 export const DEVICE_SETTINGS = ['latencyMs', 'micLatencyMs', 'micHeardMs', 'micSensitivity', 'micOn', 'display', 'textSize', 'audioOutput', 'lastMinutes', 'lastRide', 'reminder', 'readingClickVol', 'readingZoom', 'scenes3d'];
 
+import { mergeStudies } from './studystate.js';
 import { mergeLinks } from './songs.js';
 import { mergeGames } from './games.js';
 import { mergeClub, clean as cleanClub } from './club.js';
@@ -125,6 +126,11 @@ const MIGRATIONS = {
   // 15 → 16: your own rhythms (Rhythm atlas → Your rhythms, src/myrhythms.js), by id
   16(s) {
     if (!isObj(s.myRhythms)) s.myRhythms = {};
+    return s;
+  },
+  // 16 → 17: scores you study (Composing → Guided score study, src/studystate.js), by id
+  17(s) {
+    if (!isObj(s.studies)) s.studies = {};
     return s;
   }
 };
@@ -351,6 +357,7 @@ export function merge(local, remote) {
     tunes: dropDeleted(byKey(a.tunes, b.tunes), tomb, 'tune:'),
     myScales: dropDeleted(byKey(a.myScales, b.myScales), tomb, 'scale:'),
     myRhythms: dropDeleted(byKey(a.myRhythms, b.myRhythms), tomb, 'rhythm:'),
+    studies: dropDeleted(mergeStudies(a.studies, b.studies), tomb, 'study:'),
     melodies: dropDeleted(byKey(a.melodies, b.melodies), tomb, 'mel:'),
     library: dropDeleted(mergeLibrary(a.library, b.library, tomb), tomb, 'lib:'),
     routines: mergeList(a.routines, b.routines, r => r.id).filter(r => !tomb['routine:' + r.id] || stamp(r) > tomb['routine:' + r.id]),
@@ -400,7 +407,7 @@ const stable = x => {
   return x === undefined ? 'null' : JSON.stringify(x);
 };
 export function digest(s) {
-  const pick = { skills: s.skills, hdev: s.hdev, tech: s.tech, scaleTime: s.scaleTime, cur: s.cur, readLib: s.readLib, tunes: s.tunes, myScales: s.myScales, myRhythms: s.myRhythms, melodies: s.melodies, songs: s.songs, library: s.library, journal: (s.journal || []).length,
+  const pick = { skills: s.skills, hdev: s.hdev, tech: s.tech, scaleTime: s.scaleTime, cur: s.cur, readLib: s.readLib, tunes: s.tunes, myScales: s.myScales, myRhythms: s.myRhythms, studies: s.studies, melodies: s.melodies, songs: s.songs, library: s.library, journal: (s.journal || []).length,
     routines: s.routines, settings: s.settings, lessons: s.lessons, heard: s.heard, records: s.records, games: s.games, club: s.club, anchors: s.anchors, tomb: s.tomb, placementDone: !!s.placementDone, resetAt: s.resetAt || 0 };
   const str = stable(pick);
   let h = 2166136261;

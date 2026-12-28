@@ -7,7 +7,7 @@
             spell?: '#'|'b' (how to spell a chromatic note), tup?: 3 (a triplet: two thirds of the written length),
             chord?: [writtenMidi…] (every pitch sounding together on one stem; midi is then the highest),
             slash?: true (a rhythm slash on the middle line: play the chord named above), acc?: true (accent >),
-            stac?: true (staccato dot) }
+            stac?: true (staccato dot), as?: { [midi]: [letter from C, alteration] } (that pitch exactly as a score spells it) }
    Consecutive triplet notes form a group as long as two of the shortest written value in it (three eighths,
    a quarter and an eighth, three quarters…), and get a 3 over the beam or a bracket.
    A bar holding a single whole rest is a full-bar rest in any meter. */
@@ -198,7 +198,7 @@ export function renderStaff(opts) {
 
   /* 1. flatten, spell, decide accidentals, measure */
   const items = [];
-  const barInfo = bars.map((bar, bi) => {
+  const measure = (bars, bass, items) => bars.map((bar, bi) => {
     const state = {};
     let onset = 0;
     const full = bar.length === 1 && bar[0].midi == null && bar[0].dur === 'w';
@@ -212,7 +212,7 @@ export function renderStaff(opts) {
         const prevP = prev && !prev.rest && prev.n.tie ? pitchesOf(prev.n) : [];
         // the heads of a chord, lowest first; a single note is a chord of one
         it.heads = pitchesOf(n).map(m => {
-          const sp = spell(m, key, n.spell);
+          const sp = n.as && n.as[m] ? mkSpell(m, n.as[m][0], n.as[m][1]) : spell(m, key, n.spell);
           if (bass) sp.pos = sp.step - CLEF_BASE.bass;
           const hd = { midi: m, sp, pos: sp.pos };
           const cur = sp.step in state ? state[sp.step] : keyAlt[LETTERS.indexOf(sp.letter)];
@@ -249,12 +249,32 @@ export function renderStaff(opts) {
     const timeL = changes(bi) ? timeW(tsOf(bi)) : 0;
     return { list, spring, min: LEFT + RIGHT + repL + repR + timeL + spring + lead, full, repL, repR, timeL, ts: tsOf(bi) };
   });
+  const barInfo = measure(bars, bass, items);
+  // two staves together (renderGrand): one set of columns for both, so what sounds together stands in line
+  if (opts.partner) {
+    const other = measure(opts.partner.bars, opts.partner.clef === 'bass', []);
+    barInfo.forEach((b, bi) => {
+      const o = other[bi], at = new Map();
+      (o ? [b, o] : [b]).forEach(x => x.list.forEach(it => {
+        if (it.full) return;
+        const k = Math.round(it.onset * 960), c = at.get(k) || { on: it.onset, lead: 0, extra: 0 };
+        c.lead = Math.max(c.lead, it.lead); c.extra = Math.max(c.extra, it.space - SPACE(it.q));
+        at.set(k, c);
+      }));
+      const cols = [...at.values()].sort((x, y) => x.on - y.on);
+      if (!cols.length) return;
+      const barQ = Math.max(b.ts.barQ, ...[b, o].filter(Boolean).flatMap(x => x.list.map(it => it.onset + it.q)));
+      cols.forEach((c, i) => { c.space = SPACE((i + 1 < cols.length ? cols[i + 1].on : barQ) - c.on) + c.extra; });
+      b.cols = cols; b.spring = cols.reduce((a, c) => a + c.space, 0);
+      b.min = LEFT + RIGHT + b.repL + b.repR + b.timeL + b.spring + cols.reduce((a, c) => a + c.lead, 0);
+    });
+  }
 
   /* 2. systems: the fewest lines that fit, with bars spread evenly */
   const wideTime = String(ts.num).length > 1 || String(ts.den).length > 1; // 12/8 needs room for two digits
   const header = first => 4 + 32 + (nKey ? nKey * 8 + 6 : 0) + (first && opts.showTime !== false ? 24 + (wideTime ? 12 : 0) : 0);
   function pack(W) {
-    for (let n = Math.ceil(bars.length / maxPer) || 1; n <= Math.max(1, bars.length); n++) {
+    for (let n = opts.single ? 1 : Math.ceil(bars.length / maxPer) || 1; n <= Math.max(1, bars.length); n++) {
       const sizes = []; let left = bars.length;
       for (let k = 0; k < n; k++) { const sz = Math.ceil(left / (n - k)); sizes.push(sz); left -= sz; }
       let start = 0, ok = true; const sys = [];
@@ -264,7 +284,7 @@ export function renderStaff(opts) {
         if (need > W) ok = false;
         sys.push({ bars: bs, first: start, need }); start += sz;
       });
-      if (ok || n === Math.max(1, bars.length)) return sys;
+      if (ok || opts.single || n === Math.max(1, bars.length)) return sys;
     }
     return [];
   }
@@ -290,7 +310,10 @@ export function renderStaff(opts) {
       b.x0 = x;
       const k = 1 + extra / springs;
       let cx = x + LEFT + b.repL + b.timeL;
-      b.list.forEach(it => {
+      if (b.cols) {
+        b.cols.forEach(c => { cx += c.lead; c.x = cx + 6; cx += c.space * k; });
+        b.list.forEach(it => { it.x = (b.cols.find(c => Math.abs(c.on - it.onset) < 1e-3) || b.cols[0]).x; it.sys = si; });
+      } else b.list.forEach(it => {
         cx += it.lead;
         it.x = cx + 6; it.sys = si;
         cx += it.space * k;
@@ -632,4 +655,49 @@ export function renderStaff(opts) {
       cur.style.transform = `translate(${f1(p.x)}px, ${f1(p.y)}px)`;
     }
   };
+}
+
+/* The grand staff of piano music: a treble staff over a bass staff, joined at the left, what sounds together in line.
+   opts as renderStaff's, with `treble` and `bass` in place of `bars` (bars as many in each) and no `clef`; one line of
+   music. → { el, top, bot }, the two staves as renderStaff gives them. */
+export function renderGrand(opts) {
+  const n = Math.max(opts.treble.length, opts.bass.length), base = Object.assign({ barsPerLine: n }, opts, { single: true }); // never broken over two lines: it shrinks instead
+  const top = renderStaff(Object.assign({}, base, { bars: opts.treble, clef: 'treble', partner: { bars: opts.bass, clef: 'bass' } }));
+  const bot = renderStaff(Object.assign({}, base, { bars: opts.bass, clef: 'bass', chords: null, label: '', partner: { bars: opts.treble, clef: 'treble' } }));
+  bot.el.setAttribute('aria-hidden', 'true');
+  const el = document.createElement('div');
+  el.className = 'st-grand';
+  el.append(top.el, bot.el);
+  return { el, top, bot };
+}
+
+/* Notes with their own letters and signs ({ s, e, midi, L, alter }, in quarters; several with one start are a chord) as
+   bars for renderStaff: split at bar lines and into written values with ties, rests in the gaps. `of` on each head gives
+   the notes it writes, to mark them. pickup: the length of a short first bar. */
+const VALUES = [[4, 'w'], [3, 'h', 1], [2, 'h'], [1.5, 'q', 1], [1, 'q'], [0.75, '8', 1], [0.5, '8'], [0.25, '16']];
+export function writeBars(notes, nBars, barQ = 4) {
+  const at = new Map(), out = Array.from({ length: nBars }, () => []);
+  notes.forEach(n => { const k = Math.round(n.s * 48); (at.get(k) || at.set(k, []).get(k)).push(n); });
+  const spans = [...at.values()].map(g => ({ g, s: g[0].s, e: Math.min(...g.map(n => n.e)) })).sort((a, b) => a.s - b.s);
+  spans.forEach((x, i) => { if (spans[i + 1]) x.e = Math.min(x.e, spans[i + 1].s); });
+  const put = (s, e, g) => {
+    while (s < e - 1e-6) {
+      const bi = Math.floor(s / barQ + 1e-6);
+      if (bi >= nBars) return;
+      const stop = Math.min(e, (bi + 1) * barQ), beat = s - bi * barQ;
+      // a value that starts on a beat may last several; one off the beat runs to the next beat, or over it whole
+      let v = VALUES.find(q => q[0] <= stop - s + 1e-6 && (q[0] <= 1 ? Math.floor(beat + 1e-6) === Math.floor(beat + q[0] - 1e-6) || Math.abs(beat * 2 - Math.round(beat * 2)) < 1e-6 && q[0] === 1 : Math.abs(beat - Math.round(beat)) < 1e-6));
+      if (!v) v = VALUES[VALUES.length - 1];
+      const m = { midi: g ? Math.max(...g.map(n => n.midi)) : null, dur: v[1] };
+      if (v[2]) m.dot = true;
+      if (g) { m.as = Object.fromEntries(g.map(n => [n.midi, [n.L, n.alter]])); m.of = g; if (g.length > 1) m.chord = [...new Set(g.map(n => n.midi))]; }
+      s += v[0];
+      if (g && s < e - 1e-6) m.tie = true;
+      out[bi].push(m);
+    }
+  };
+  let t = 0;
+  spans.forEach(x => { if (x.s > t + 1e-6) put(t, x.s, null); put(x.s, x.e, x.g); t = Math.max(t, x.e); });
+  if (t < nBars * barQ - 1e-6) put(t, nBars * barQ, null);
+  return out.map(b => (b.length && b.every(n => n.midi == null) ? [{ midi: null, dur: 'w' }] : b));
 }
