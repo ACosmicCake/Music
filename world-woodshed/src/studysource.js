@@ -2,7 +2,7 @@
    of your songs. Gives MusicXML and the score as data (src/score.js). */
 import { unzipMxl } from './melody.js';
 import { parseMidi, midiToDraft } from './midiread.js';
-import { toMusicXML } from './notate.js';
+import { toMusicXML, cleanDraft } from './notate.js';
 import { readScore } from './score.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -18,7 +18,7 @@ export async function xmlOf(name, blob) {
   const n = String(name).toLowerCase();
   if (n.endsWith('.mxl')) return unzipMxl(await blob.arrayBuffer());
   if (/\.midi?$/.test(n)) return toMusicXML(midiToDraft(parseMidi(new Uint8Array(await blob.arrayBuffer()))));
-  if (n.endsWith('.json')) return toMusicXML(JSON.parse(await blob.text()));
+  if (n.endsWith('.json')) { const v = JSON.parse(await blob.text()); return toMusicXML(cleanDraft(v && v.draft ? v.draft : v)); }
   return blob.text();
 }
 export async function openSource(src, getFile) {

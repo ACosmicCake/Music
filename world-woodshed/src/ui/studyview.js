@@ -7,7 +7,7 @@ const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const COLORS = { ask: [176, 110, 20], good: [31, 122, 77], bad: [178, 58, 44], with: [47, 103, 98] };
 const TPQ = 960;
 
-/* mount(el, xml, { staves, all, nums }) → Promise of { show(from, to, scale, line: all on one line) → Promise, paint([{ notes, as }]), frame(bars | null), heard(bar | -1),
+/* mount(el, xml, { staves, all, nums }) → Promise of { show(from, to, scale, line: all on one line, only: one staff by its number) → Promise, paint([{ notes, as }]), frame(bars | null), heard(bar | -1),
    resize(), destroy() }. staves: [{ part, staff }] in the order of the score's staves (src/score.js), the ones to draw; all: every
    staff; nums: the bar numbers as printed. */
 export async function mount(el, xml, { staves, all, nums }) {
@@ -54,6 +54,7 @@ export async function mount(el, xml, { staves, all, nums }) {
     styled.forEach(x => { x.style = undefined; }); styled = [];
     list.forEach(({ notes, as }) => { const c = new M.Color(...COLORS[as], 255); notes.flatMap(headsOf).forEach(x => { x.style = new M.NoteStyle(); x.style.colors.set(M.NoteSubElement.StandardNotationNoteHead, c); x.style.colors.set(M.NoteSubElement.StandardNotationAccidentals, c); styled.push(x); }); });
   }
+  let shownOnly = null;
   function boxOf(i) { const l = api.boundsLookup, b = l && l.findMasterBarByIndex(i); return b ? b.visualBounds : null; }
   function place(cls, b) { const d = document.createElement('div'); d.className = cls; Object.assign(d.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); over.append(d); return d; }
   function placeFrame() {
@@ -64,14 +65,16 @@ export async function mount(el, xml, { staves, all, nums }) {
     if (framed) framed.forEach(i => { const b = boxOf(i); if (b) place('sv-frame', b); });
   }
   return {
-    async show(from, to, scale, line) {
+    async show(from, to, scale, line, only = null) {
       if (dead) return;
       failed = null; cutTies(from);
+      const st = only === null ? null : all[only], mine = st ? score.tracks[st.part] : null, k = st ? Math.max(0, (parseInt(st.staff, 10) || 1) - 1) : 0;
+      tracks.forEach(t => t.staves.forEach((x, i) => { x.showStandardNotation = !mine || (t === mine && i === k); }));
       api.settings.display.startBar = from + 1; api.settings.display.barCount = to - from;
       if (scale) api.settings.display.scale = scale;
       api.settings.display.layoutMode = line ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
       api.updateSettings();
-      const d = drawn(); api.render(); await d;
+      const d = drawn(); if (only === shownOnly) api.render(); else { shownOnly = only; api.renderTracks(mine ? [mine] : tracks); } await d;
       if (failed) throw failed;
     },
     paint, frame(bars) { framed = bars; placeFrame(); const f = over.querySelector('.sv-frame'); if (f) el.scrollLeft = Math.max(0, f.offsetLeft - 60); },

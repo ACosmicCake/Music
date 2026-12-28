@@ -1,7 +1,8 @@
 /* World Woodshed — the Composing quizzes: Interval names, Chords as composers write them, What is this note doing?
    Questions from src/content/composing.js, drawn on the staff at written pitch, answered a step at a time
    (src/ui/answers.js) with hints that say a little more each time (src/explain.js). Every answer goes into its own
-   skill (ivnames, chordread, notejob), so what you miss comes back; Guided score study sends its misses here too. */
+   skill (ivnames, chordread, notejob), so what you miss comes back; Guided score study sends its misses here too. The
+   quizzes about how music works (src/tools/composing2.js) add themselves to QUIZZES and use the same page. */
 import A from '../audio.js';
 import E from '../engine.js';
 import { h, tool, TOOLS, covered } from '../ui/core.js';
@@ -14,13 +15,13 @@ import { noteName } from '../score.js';
 import { an, intervalHints, intervalWhy, INTERVAL_USE, chordHints, chordWhy, jobHints, jobWhy } from '../explain.js';
 
 const cap = t => t[0].toUpperCase() + t.slice(1);
-const at = (notes, s, e) => notes.map(n => Object.assign({}, n, { s, e }));
-const seqOf = parts => { let t = 0; return parts.flatMap(p => { const x = at(p.notes, t, t + p.q); t += p.q; return x; }); };
-const widthOf = box => Math.max(200, Math.min(box.clientWidth || 320, 640));
+export const at = (notes, s, e) => notes.map(n => Object.assign({}, n, { s, e }));
+export const seqOf = parts => { let t = 0; return parts.flatMap(p => { const x = at(p.notes, t, t + p.q); t += p.q; return x; }); };
+export const widthOf = box => Math.max(200, Math.min(box.clientWidth || 320, 640));
 
 /* What each quiz is made of: make(id), draw(box, q) → mark(ok), steps(q), right(q) (the answer's id per step),
    ok(q, got), hints(q), why(q), hear(q) */
-const QUIZZES = {
+export const QUIZZES = {
   ivnames: {
     levels: IV_LEVELS, make: intervalCard,
     prompt: q => (q.ask === 'write' ? 'Write the note ' + an(QUALITY[q.iv.q] + ' ' + NUMBER[q.iv.num]) + (q.dir > 0 ? ' above this one' : ' below this one') : q.ask === 'number' ? 'What is the number of this interval?' : 'What interval is this?'),
@@ -75,7 +76,7 @@ const tierOf = (skill, id) => (E.universe(skill).find(x => x.id === id) || { tie
 const qualsFor = q => { const t = tierOf('chordread', q.id), base = ['maj', 'min']; return t <= 3 ? base.concat('dim', 'aug') : base.concat('dim', '7', 'maj7', 'm7', 'm7b5', 'dim7'); };
 
 /* The page every one of them shares */
-function quizPage(body, ctx, skill) {
+export function quizPage(body, ctx, skill) {
   const Q = QUIZZES[skill], levels = Q.levels;
   let level = (E.state.settings.composeLevel || {})[skill] || 0; // 0: everything open, mixed
   if (ctx.params && ctx.params.level) level = ctx.params.level;
@@ -138,12 +139,12 @@ function quizPage(body, ctx, skill) {
   window.addEventListener('resize', onResize);
   return () => { document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); clearTimeout(rsz); if (ans) ans.cleanup(); };
 }
-const HELP = {
+export const HELP = {
   ivnames: 'Always the number first: count letters, both ends included, and leave the signs out. Then the quality: compare the half steps with the major or perfect one. Notes are at written pitch, as in piano music, not an octave up as for guitar.',
   chordread: 'Collect the different notes, then stack them in thirds. The bottom of that stack is the root, whatever the composer put lowest. Notes are at written pitch.',
   notejob: 'First ask if the note is in the chord. If not, look at both sides of it: how the line gets there and how it leaves. That gives every one of these its name.'
 };
-const EYEBROW = 'Composing · reading what is written';
+export const EYEBROW = 'Composing · reading what is written';
 tool('ivnames', { tab: 'skills', skill: 'ivnames', title: 'Interval names', eyebrow: EYEBROW, desc: 'Two notes on the staff: name how far apart they are, or write the note that is a given distance away.', render: (body, ctx) => quizPage(body, ctx, 'ivnames') });
 tool('chordread', { tab: 'skills', skill: 'chordread', title: 'Chords as written', eyebrow: EYEBROW, desc: 'Name a chord the way composers write it: broken up, spread over two staves, turned over, or with a note left out.', render: (body, ctx) => quizPage(body, ctx, 'chordread') });
 tool('notejob', { tab: 'skills', skill: 'notejob', title: 'What is this note doing?', eyebrow: EYEBROW, desc: 'One note of a melody is marked: is it part of the chord, passing through, held over from before, or something else?', render: (body, ctx) => quizPage(body, ctx, 'notejob') });
