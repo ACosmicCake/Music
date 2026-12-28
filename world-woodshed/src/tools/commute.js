@@ -202,8 +202,16 @@ tool('commute', {
       const sub = h('div', { class: 'pk-sub' });
       const left = h('button', { class: 'pk-half pk-miss', 'aria-label': 'Missed it' }, h('span', { text: '✗ missed' }));
       const right = h('button', { class: 'pk-half pk-got', 'aria-label': 'Got it' }, h('span', { text: '✓ got it' }));
+      // Pause stops where it is: nothing is played, spoken or marked until Resume, which asks the same question again
+      // (or, once its answer is out, waits for the grade again)
+      function setPaused(on) {
+        if (r.paused === on) return;
+        r.paused = on; pauseBtn.textContent = on ? '▶ Resume' : '❚❚ Pause';
+        if (on) { r.broke = true; A.fresh(); stopSpeaking(); sub.textContent = 'Paused'; }
+        if (r.wake) r.wake();
+      }
       const stopBtn = h('button', { class: 'pk-stop', onclick: () => stopHf() }, '■ Stop');
-      const pauseBtn = h('button', { class: 'pk-stop', onclick: () => { r.paused = !r.paused; if (r.paused) A.fresh(); pauseBtn.textContent = r.paused ? '▶ Resume' : '❚❚ Pause'; if (!r.paused && r.wake) r.wake(); } }, '❚❚ Pause');
+      const pauseBtn = h('button', { class: 'pk-stop', onclick: () => setPaused(!r.paused) }, '❚❚ Pause');
       scr.append(h('div', { class: 'pk-top' }, status, h('div', { class: 'row' }, pauseBtn, stopBtn)), h('div', { class: 'pk-mid' }, big, sub), h('div', { class: 'pk-halves' }, left, right));
       document.body.append(scr);
       keepAwake(true, 'handsfree');
@@ -217,8 +225,8 @@ tool('commute', {
           navigator.mediaSession.metadata = new MediaMetadata({ title: 'Hands-free ear training', artist: 'World Woodshed' });
           navigator.mediaSession.setActionHandler('nexttrack', () => grade(true));
           navigator.mediaSession.setActionHandler('previoustrack', () => grade(false));
-          navigator.mediaSession.setActionHandler('pause', () => { r.paused = true; A.fresh(); pauseBtn.textContent = '▶ Resume'; });
-          navigator.mediaSession.setActionHandler('play', () => { r.paused = false; pauseBtn.textContent = '❚❚ Pause'; if (r.wake) r.wake(); });
+          navigator.mediaSession.setActionHandler('pause', () => setPaused(true));
+          navigator.mediaSession.setActionHandler('play', () => setPaused(false));
         } catch (e) { /* not supported */ }
       }
       r.cleanup = () => {
@@ -228,27 +236,37 @@ tool('commute', {
       };
       const sleep = s => new Promise(res => { const id = setTimeout(res, s * 1000); r.wake = () => { clearTimeout(id); res(); }; });
       const waitWhilePaused = async () => { const t0 = Date.now(); while (r.alive && r.paused) await sleep(60); r.pausedFor += Date.now() - t0; };
+      // waits s seconds; false when Pause broke in (it then waits for Resume)
+      const rest = async s => { if (!r.broke) await sleep(s); return !(await resumed()); };
+      const resumed = async () => { if (!r.broke) return false; await waitWhilePaused(); r.broke = false; return true; };
       ctx.setActive(true);
       (async () => {
         let i = 0;
         while (r.alive) {
-          await waitWhilePaused(); if (!r.alive) break;
+          await resumed(); if (!r.alive) break;
           if (pref.stopAfter && Date.now() - r.started - r.pausedFor > pref.stopAfter * 60000) { stopHf(); break; }
           const q = question(skills[i++ % skills.length]);
           if (!q) { stopHf(); break; }
           status.textContent = r.n + ' answered · ' + r.got + ' right';
-          big.textContent = q.prompt; sub.textContent = 'Listen…';
-          A.fresh();
-          const len = q.play();
-          await sleep(len); if (!r.alive) break;
-          if (pref.twice) { await sleep(0.6); if (!r.alive) break; await sleep(q.play()); if (!r.alive) break; }
-          sub.textContent = 'Answer in your head';
-          await sleep(pref.wait); if (!r.alive) break;
+          const asked = async () => {
+            big.textContent = q.prompt; sub.textContent = 'Listen…';
+            A.fresh();
+            if (!(await rest(q.play())) || !r.alive) return false;
+            if (pref.twice && (!(await rest(0.6)) || !r.alive || !(await rest(q.play())) || !r.alive)) return false;
+            sub.textContent = 'Answer in your head';
+            return rest(pref.wait);
+          };
+          while (r.alive && !(await asked()));
+          if (!r.alive) break;
           big.textContent = q.answer; sub.textContent = 'Right half: got it · left half: missed';
-          if (pref.voice && !(await speak(q.say))) A.hit('clickHi', A.now() + 0.02, 0.4);
+          if (pref.voice && !(await speak(q.say)) && !r.paused) A.hit('clickHi', A.now() + 0.02, 0.4);
           if (!pref.voice) A.hit('clickHi', A.now() + 0.02, 0.4);
           // a few seconds to grade; no grade means no record, and it moves on
-          const ok = await new Promise(res => { r.grade = res; setTimeout(() => { if (r.grade === res) { r.grade = null; res(null); } }, 5000); });
+          let ok;
+          do {
+            if (!r.paused) sub.textContent = 'Right half: got it · left half: missed';
+            ok = await new Promise(res => { r.grade = res; sleep(5).then(() => { if (r.grade === res) { r.grade = null; res(null); } }); });
+          } while (r.alive && ok === null && await resumed());
           if (!r.alive) break;
           if (ok !== null) {
             E.record(q.skill, q.id, ok);

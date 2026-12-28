@@ -151,11 +151,11 @@ function toRows(bars, tonic, minor, level, rng, o = {}) {
     return row(syms);
   });
 }
-function row(syms) {
+function row(syms, bpb = 4) {
   const merged = syms.filter((s, i) => i === 0 || s !== syms[i - 1]).slice(0, 4);
   // three chords: the first takes half the bar (two beats, then one and one)
-  if (merged.length === 3) return { chords: [{ sym: merged[0], at: 0, beats: 2, push: false }, { sym: merged[1], at: 2, beats: 1, push: false }, { sym: merged[2], at: 3, beats: 1, push: false }] };
-  const n = merged.length, beats = 4 / n;
+  if (merged.length === 3 && bpb === 4) return { chords: [{ sym: merged[0], at: 0, beats: 2, push: false }, { sym: merged[1], at: 2, beats: 1, push: false }, { sym: merged[2], at: 3, beats: 1, push: false }] };
+  const n = merged.length, beats = bpb / n;
   return { chords: merged.map((sym, i) => ({ sym, at: i * beats, beats, push: false })) };
 }
 
@@ -276,7 +276,7 @@ function freeBars(n, level, rng, density) {
     if (density !== 'one' && rng() < (density === 'four' ? 0.6 : 0.35)) { for (let i = 0; i + 1 < bars.length; i += 2) { bars[i] = bars[i].concat(bars[i + 1]); bars[i + 1] = null; } }
     out.push(...bars.filter(Boolean));
   }
-  return out.slice(0, n).map(row);
+  return out.slice(0, n).map(r => row(r));
 }
 function freeChart(o, rng) {
   const ch = emptyChart();
@@ -337,10 +337,11 @@ export function transposeChart(ch, k, flats) {
   return Object.assign({}, ch, { bars: ch.bars.map(b => ({ chords: b.chords.map(c => Object.assign({}, c, { sym: move(c.sym) })) })) });
 }
 
-/* A chart from bars of symbols ('Dm7 G7') and a form ([[label, bars]]), e.g. a Repertoire tune */
-export function fromBars(bars, form, title) {
+/* A chart from bars of symbols ('Dm7 G7') and a form ([[label, bars]]), e.g. a Repertoire tune, with bpb beats in a bar */
+export function fromBars(bars, form, title, bpb = 4) {
   const ch = emptyChart();
-  ch.bars = bars.map(b => row(String(b).split(/\s+/).filter(Boolean)));
+  ch.bpb = bpb;
+  ch.bars = bars.map(b => row(String(b).split(/\s+/).filter(Boolean), bpb));
   let at = 0; (form || []).forEach(([label, n]) => { ch.sections.push({ at, label }); at += n; });
   ch.title = title || 'Chart'; ch.key = null; ch.style = 'tune'; ch.level = 0;
   return ch;

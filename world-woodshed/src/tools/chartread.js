@@ -27,6 +27,7 @@ import './chartread.css';
 import { stage } from '../ui/layout.js';
 
 const GROOVE_IDS = ['swing', 'bossa', 'funk', 'rock', 'shuffle', 'son', 'reggae', 'bolero'];
+const beatsOf = id => { const g = D.GROOVES[id]; return g ? Math.round(g.steps / g.spb) || 4 : 4; };
 const DENSITY = [['one', '1 a bar'], ['two', 'Up to 2'], ['four', 'Up to 4']];
 const HINT_FAMS = [['auto', 'Best for the chart'], ['grip', 'Full grips'], ['shell', 'Shells'], ['drop2', 'Drop 2'], ['drop3', 'Drop 3'], ['rootless', 'Rootless']];
 const OWN_EXAMPLE = '[A] |: Dm9 | G13 | Cmaj9 | A7alt :|\n[B] Fm7 >Bb13 | Ebmaj7#11 | Dm7b5 | G7b9#11 |';
@@ -40,6 +41,10 @@ tool('chartread', {
       backing: 'band', groove: 'auto', piano: false, bpm: null, hint: true, hintFam: 'auto', loop: false }, saved);
     const persist = () => E.setSetting('chartRead', Object.assign({}, st));
     let chart = null, order = [], errors = [];
+    // beats in a bar: four, but three for a waltz and two (of a dotted quarter) for a zamba in 6/8
+    const bpb = () => (chart && chart.bpb) || 4;
+    // the groove picked, if it has the chart's bar; otherwise the chart's own
+    const grooveOf = () => (st.groove !== 'auto' && D.GROOVES[st.groove] && beatsOf(st.groove) === bpb() ? st.groove : D.GROOVES[chart.groove] ? chart.groove : 'swing');
     let running = null; // { stop, t0, bd, slots, ... }
     let bpm = st.bpm || 100;
 
@@ -51,7 +56,7 @@ tool('chartread', {
       } else if (st.src === 'tune') {
         const t = tuneList().find(x => x.id === st.tune) || tuneList()[0];
         st.tune = t.id;
-        chart = fromBars(t.bars, t.form, t.name);
+        chart = fromBars(t.bars, t.form, t.name, beatsOf(t.groove));
         if (st.shift) chart = transposeChart(chart, st.shift);
         chart.bpm = t.bpm; chart.groove = t.groove;
       } else {
@@ -80,8 +85,8 @@ tool('chartread', {
     /* the chords as played: { k (played bar), bar (written), j, sym, start, end } in beats from the first downbeat */
     function slotsOf() {
       const out = [];
-      order.forEach((b, k) => chart.bars[b].chords.forEach((c, j) => out.push({ k, bar: b, j, sym: c.sym, start: k * 4 + c.at - (c.push && (k || c.at) ? 0.5 : 0) })));
-      out.forEach((s, i) => { s.end = i + 1 < out.length ? out[i + 1].start : order.length * 4; });
+      order.forEach((b, k) => chart.bars[b].chords.forEach((c, j) => out.push({ k, bar: b, j, sym: c.sym, start: k * bpb() + c.at - (c.push && (k || c.at) ? 0.5 : 0) })));
+      out.forEach((s, i) => { s.end = i + 1 < out.length ? out[i + 1].start : order.length * bpb(); });
       return out;
     }
 
@@ -155,7 +160,7 @@ tool('chartread', {
         keepAwake(true, 'chartread');
         ear = ChordEar(Mic.sampleRate || A.ensure().sampleRate, { onChord: heard });
         const a = Mic.on('block', (buf, t0) => ear && ear.push(buf, t0));
-        const b = Mic.on('onset', ev => { lastOnset = ev.t; if (ear) ear.strum(ev.t); });
+        const b = Mic.on('onset', ev => { if (ev.own) return; lastOnset = ev.t; if (ear) ear.strum(ev.t); });
         earOff = () => { a(); b(); };
       },
       onOff: () => { keepAwake(false, 'chartread'); if (earOff) earOff(); earOff = null; ear = null; } });
@@ -167,8 +172,8 @@ tool('chartread', {
       tempoText(tempoLbl, bpm);
       const tap = tapButton(v => { if (running) return; bpm = Math.max(40, Math.min(260, v)); tempo.value = bpm; tempoText(tempoLbl, bpm); st.bpm = bpm; persist(); }, { min: 40, max: 260 });
       const grooveSel = h('select', { 'aria-label': 'Groove', disabled: !!running, onchange: () => { st.groove = grooveSel.value; persist(); } },
-        h('option', { value: 'auto', text: 'Groove: ' + ((D.GROOVES[chart.groove] || D.GROOVES.swing).name) }), GROOVE_IDS.filter(g => D.GROOVES[g]).map(g => h('option', { value: g, text: D.GROOVES[g].name })));
-      grooveSel.value = st.groove;
+        h('option', { value: 'auto', text: 'Groove: ' + ((D.GROOVES[chart.groove] || D.GROOVES.swing).name) }), GROOVE_IDS.filter(g => D.GROOVES[g] && beatsOf(g) === bpb()).map(g => h('option', { value: g, text: D.GROOVES[g].name })));
+      grooveSel.value = [...grooveSel.options].some(o => o.value === st.groove) ? st.groove : 'auto';
       const famSel = h('select', { 'aria-label': 'Shapes to show', onchange: () => { st.hintFam = famSel.value; persist(); shapePlan = null; drawNow(curSlot); } }, HINT_FAMS.map(([k, t]) => h('option', { value: k, text: t })));
       famSel.value = st.hintFam;
       const toggle = (label, key, after) => h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: !!st[key], onchange: e => { st[key] = e.target.checked; persist(); if (after) after(); } }), label);
@@ -260,7 +265,7 @@ tool('chartread', {
     function onBeat(i, cycle) {
       if (!running) return;
       if (cycle !== running.cycle) { newPass(cycle); }
-      const k = Math.floor(i / 4), beat = i % 4;
+      const k = Math.floor(i / bpb()), beat = i % bpb();
       running.beat = i;
       highlight(k, beat);
       const slots = running.slots;
@@ -318,7 +323,7 @@ tool('chartread', {
       A.ensure(); A.fresh();
       delete resultEl.dataset.final;
       const slots = slotsOf();
-      const bd = 60 / bpm, cycleLen = order.length * 4;
+      const bd = 60 / bpm, cycleLen = order.length * bpb();
       running = { slots, bd, cycleLen, cycle: -1, t0: null, right: 0, checked: 0, judged: new Set(), heard: new Map(), beat: -1 };
       if (st.hint && !shapePlan) planShapes();
       curSlot = -1; drawNow(-1);
@@ -326,28 +331,29 @@ tool('chartread', {
       keepAwake(true, 'chartread-run');
       const countLbl = n => { nowEl.dataset.count = n; nowEl.classList.add('counting'); };
       if (st.backing === 'band') {
-        const gid = st.groove !== 'auto' && D.GROOVES[st.groove] ? st.groove : (D.GROOVES[chart.groove] ? chart.groove : 'swing');
+        const gid = grooveOf();
         // the band shares a bar evenly among its chords: a bar of 2 + 1 + 1 beats goes to it as four quarters
-        const bars = order.map(b => chart.bars[b].chords.flatMap(c => Array(chart.bars[b].chords.length === 3 ? c.beats : 1).fill(c.sym)).map(sym => parseChord(sym)));
+        const bars = order.map(b => chart.bars[b].chords.flatMap(c => Array(bpb() === 4 && chart.bars[b].chords.length === 3 ? c.beats : 1).fill(c.sym)).map(sym => parseChord(sym)));
         const band = Band({ bars, groove: D.GROOVES[gid], grooveId: gid, bpm: () => bpm, parts: { drums: true, bass: true, comp: !!st.piano }, comp: 'piano', feel: gid === 'swing' ? 'walk' : 'two', countIn: true,
           onCount: n => countLbl(n),
           onChorus: () => { if (!st.loop) setTimeout(() => stop(true), 0); },
-          onBeat: ({ bar, beat, chorus }) => { nowEl.classList.remove('counting'); onBeat(bar * 4 + beat, chorus); } });
+          onBeat: ({ bar, beat, chorus }) => { nowEl.classList.remove('counting'); onBeat(bar * bpb() + beat, chorus); } });
         running.band = band;
         running.t0 = band.start();
         running.stopFn = () => band.stop();
       } else {
         const t = A.now() + 0.12;
-        for (let i = 0; i < 4; i++) {
-          A.hit(i === 0 ? 'clickHi' : 'click', t + i * bd, 1);
-          A.later(() => countLbl(String(i + 1)), Math.max(0, (t + i * bd - A.now()) * 1000));
+        const count = bpb() === 2 ? 4 : bpb(); // a bar counts you in, two when the bar has only two beats
+        for (let i = 0; i < count; i++) {
+          A.hit(i % bpb() === 0 ? 'clickHi' : 'click', t + i * bd, 1);
+          A.later(() => countLbl(String(i % bpb() + 1)), Math.max(0, (t + i * bd - A.now()) * 1000));
         }
         // Loop is read as each pass ends, so switching it while playing counts from that pass
         const loop = A.Loop({ steps: cycleLen, stepDur: () => bd,
           onStep: (i, when, cycle) => {
             if (running && running.endCycle == null && i === 0 && cycle > 0 && !st.loop) running.endCycle = cycle;
             if (running && running.endCycle != null && cycle >= running.endCycle) return;
-            A.hit(i % 4 === 0 ? 'clickHi' : 'click', when, i % 4 === 0 ? 1 : 0.75);
+            A.hit(i % bpb() === 0 ? 'clickHi' : 'click', when, i % bpb() === 0 ? 1 : 0.75);
           },
           onVisual: (i, cycle) => {
             if (running && running.endCycle != null && cycle >= running.endCycle) { stop(true); return; }
@@ -355,7 +361,7 @@ tool('chartread', {
           },
           onEnd: () => { if (running && running.loop === loop) stop(true); } });
         running.loop = loop;
-        running.t0 = loop.start(t + 4 * bd);
+        running.t0 = loop.start(t + count * bd);
         running.stopFn = () => loop.stop();
       }
       drawPlay();

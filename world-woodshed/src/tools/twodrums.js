@@ -5,7 +5,7 @@
    comes again. After the last one the run goes round again 8 bpm faster. Rules in src/games.js. */
 import A from '../audio.js';
 import E from '../engine.js';
-import { h, s, tool, hooks } from '../ui/core.js';
+import { h, s, tool, hooks, covered } from '../ui/core.js';
 import { tapTime } from './rhythm.js';
 import { GYM } from '../content/gym.js';
 import { matchShifted, drumPassed, drumRoundPoints, delayTracker, DRUM_PASS } from '../games.js';
@@ -92,7 +92,7 @@ tool('twodrums', {
       };
       Object.entries(pads).forEach(([side, el]) => el.addEventListener('pointerdown', ev => { ev.preventDefault(); tap(side, ev); }));
       const onKey = ev => {
-        if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName))) return;
+        if (ev.repeat || covered() || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName))) return;
         const side = ev.code === 'KeyF' || ev.code === 'ArrowLeft' ? 'l' : ev.code === 'KeyJ' || ev.code === 'ArrowRight' ? 'r' : null;
         if (side) { ev.preventDefault(); tap(side, ev); }
       };

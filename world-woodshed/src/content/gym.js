@@ -1,7 +1,8 @@
 /* World Woodshed — Rhythm gym exercises: tuplets, polyrhythms, the 16th-note grid, displaced clicks, echo, Dalcroze.
    Each exercise (but the Dalcroze ones, which make their own bars) gives, per bar, where the player's notes fall (in beats from the bar start), what the click
-   plays, and which bars are guided (the app plays the part) or silent. No imports: the engine reads it too. */
-const SYL = { 1: ['ta'], 2: ['ta', 'ka'], 3: ['ta', 'ki', 'ta'], 4: ['ta', 'ka', 'di', 'mi'], 5: ['ta', 'di', 'ki', 'na', 'tom'], 6: ['ta', 'ka', 'di', 'mi', 'ta', 'ka'], 7: ['ta', 'ki', 'ta', 'ta', 'ka', 'di', 'mi'] };
+   plays, and which bars are guided (the app plays the part) or silent. The engine reads it too, so it imports plain functions only. */
+// the Rhythm atlas's counting syllables, and konnakol for the divisions it has none for
+const SYL = { ...SUBS, 5: ['ta', 'di', 'ki', 'na', 'tom'], 7: ['ta', 'ki', 'ta', 'ta', 'ka', 'di', 'mi'] };
 const NAME = { 1: 'quarters', 2: 'eighths', 3: 'triplets', 4: 'sixteenths', 5: 'quintuplets', 6: 'sextuplets', 7: 'septuplets' };
 const perBeat = (n, beats) => { const o = []; for (let b = 0; b < beats; b++) for (let k = 0; k < n; k++) o.push(b + k / n); return o; };
 const overSpan = (n, span, beats) => { const o = []; for (let b0 = 0; b0 < beats; b0 += span) for (let k = 0; k < n; k++) o.push(b0 + k * span / n); return o; };
@@ -9,20 +10,22 @@ export const beatsClick = beats => Array.from({ length: beats }, (_, b) => ({ po
 const sixteenths = (idx, beats = 4) => idx.filter(i => i < beats * 4).map(i => i / 4);
 
 import { DALCROZE } from '../dalcroze.js';
+import { gridOf } from '../tapscore.js';
+import { SUBS } from '../syllables.js';
 
 export const GYM = [];
 const add = (cat, x) => GYM.push(Object.assign({ cat, beats: 4, bpm: [50, 100], plan: [true, true, false, false] }, x));
 
 // --- subdivisions and tuplets
-add('tuplets', { id: 'ladder', tier: 1, name: 'Subdivision ladder: 1 to 7 per beat', bpm: [50, 80], plan: [true, false],
+add('tuplets', { id: 'ladder', tier: 1, name: 'Subdivision ladder: 1 to 7 per beat', bpm: [50, 80], plan: [true, false], testBars: 14,
   desc: 'Change gear every two bars: quarters, eighths, triplets, sixteenths, quintuplets, sextuplets, septuplets, and back down. Say the syllables.',
   pattern: bar => { const seq = [1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2]; const n = seq[Math.floor(bar / 2) % seq.length]; return perBeat(n, 4); },
   label: bar => { const seq = [1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2]; const n = seq[Math.floor(bar / 2) % seq.length]; return n + ' per beat (' + NAME[n] + '): ' + SYL[n].join('-'); } });
 [[3, 1], [5, 3], [6, 2], [7, 4]].forEach(([n, tier]) => add('tuplets', { id: 'tup' + n, tier, name: NAME[n][0].toUpperCase() + NAME[n].slice(1) + ': ' + n + ' per beat against quarters',
   desc: n + ' even notes in every beat while the click plays quarters. Feel where they fall against the 16ths. Say ' + SYL[n].join('-') + '.', pattern: () => perBeat(n, 4), label: () => SYL[n].join('-') + ' on every beat' }));
-add('tuplets', { id: 'trip8v16', tier: 2, name: 'Switch: triplets ↔ sixteenths every bar', plan: [true, false],
-  desc: 'One bar of triplets, one bar of sixteenths. The hardest part is the change at the bar line.', pattern: bar => perBeat(bar % 2 ? 4 : 3, 4), label: bar => (bar % 2 ? 'Sixteenths: ta-ka-di-mi' : 'Triplets: ta-ki-ta') });
-add('tuplets', { id: 'qtrip', tier: 2, name: 'Quarter-note triplets: 3 over 2 beats', desc: 'Three even notes across every two beats. The middle one falls exactly between the 16th grid’s “a” of beat 1 and the “e” of beat 2.', pattern: () => overSpan(3, 2, 4), label: () => '3 in the time of 2 beats' });
+add('tuplets', { id: 'trip8v16', tier: 2, name: 'Switch: triplets ↔ sixteenths every bar',
+  desc: 'One bar of triplets, one bar of sixteenths. The hardest part is the change at the bar line.', pattern: bar => perBeat(bar % 2 ? 4 : 3, 4), label: bar => (bar % 2 ? 'Sixteenths: ta-ka-di-mi' : 'Triplets: ta-ki-da') });
+add('tuplets', { id: 'qtrip', tier: 2, name: 'Quarter-note triplets: 3 over 2 beats', desc: 'Three even notes across every two beats. The second comes two thirds of the way through beat 1, just before the “a”; the third a third of the way into beat 2, just after the “e”.', pattern: () => overSpan(3, 2, 4), label: () => '3 in the time of 2 beats' });
 add('tuplets', { id: 'htrip', tier: 3, name: 'Half-note triplets: 3 over 4 beats', desc: 'Three even notes across the whole bar. Feel the quarter-note triplets first, then play every other one.', pattern: () => overSpan(3, 4, 4), label: () => '3 in the time of 4 beats' });
 add('tuplets', { id: 'q5over2', tier: 4, name: 'Five over two beats', desc: 'Five even notes across two beats. Count the 16th-note quintuplets (10 per 2 beats) and play every other one.', pattern: () => overSpan(5, 2, 4), label: () => '5 in the time of 2 beats' });
 add('tuplets', { id: 'q5over4', tier: 5, name: 'Quarter-note quintuplets: 5 over 4 beats', desc: 'Five even notes across the bar. A favourite of modern jazz and progressive rock.', pattern: () => overSpan(5, 4, 4), label: () => '5 in the time of 4 beats' });
@@ -37,11 +40,11 @@ export const FEEL_GROUPS = { even: 'Even notes', across: 'Across the beat', groo
 export const FEELS = {
   hn: { group: 'even', name: 'Half notes', short: 'Halves', say: 'on 1 and 3', pos: [0, 2] },
   q: { group: 'even', name: 'Quarters', short: 'Quarters', say: 'ta', pos: perBeat(1, 4) },
-  e: { group: 'even', name: 'Eighths', short: 'Eighths', say: 'ta-ka', pos: perBeat(2, 4) },
-  t: { group: 'even', name: 'Triplets', short: 'Triplets', say: 'ta-ki-ta', pos: perBeat(3, 4) },
+  e: { group: 'even', name: 'Eighths', short: 'Eighths', say: 'ta-di', pos: perBeat(2, 4) },
+  t: { group: 'even', name: 'Triplets', short: 'Triplets', say: 'ta-ki-da', pos: perBeat(3, 4) },
   s: { group: 'even', name: 'Sixteenths', short: '16ths', say: 'ta-ka-di-mi', pos: perBeat(4, 4) },
   q5: { group: 'even', name: 'Quintuplets', short: '5s', say: 'ta-di-ki-na-tom', pos: perBeat(5, 4) },
-  x6: { group: 'even', name: 'Sextuplets', short: '6s', say: 'ta-ka-di-mi-ta-ka', pos: perBeat(6, 4) },
+  x6: { group: 'even', name: 'Sextuplets', short: '6s', say: 'ta-va-ki-di-da-ma', pos: perBeat(6, 4) },
   dq: { group: 'across', name: 'Dotted quarters', short: 'Dotted ¼s', say: 'every 3rd eighth, across the bar line; home on 1 every 3 bars', at: running(6) },
   d8: { group: 'across', name: 'Dotted eighths', short: 'Dotted 8ths', say: 'every 3rd sixteenth, across the beat; home on 1 every 3 beats', at: running(3) },
   q3: { group: 'across', name: '3 against 2 (quarter-note triplets)', short: '3:2', say: '3 even notes across every 2 beats', pos: overSpan(3, 2, 4) },
@@ -50,7 +53,7 @@ export const FEELS = {
   sw: { group: 'groove', name: 'Swing eighths', short: 'Swing', say: 'ta – ta (the 1st and 3rd of each triplet)', pos: perBeat(3, 4).filter((_, i) => i % 3 !== 1) },
   off: { group: 'groove', name: 'Off-beat eighths', short: 'Off-beats', say: 'only the “&”: 1 & 2 & 3 & 4 &', pos: [0.5, 1.5, 2.5, 3.5] },
   t332: { group: 'groove', name: '3 + 3 + 2 (tresillo)', short: '3+3+2', say: 'eighths grouped 3, 3, 2: on 1, the & of 2, and 4', pos: [0, 1.5, 3] },
-  gal: { group: 'groove', name: 'Gallop (8th and two 16ths)', short: 'Gallop', say: 'ta – ka-di on every beat', pos: sixteenths([0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15]) }
+  gal: { group: 'groove', name: 'Gallop (8th and two 16ths)', short: 'Gallop', say: 'ta – di-mi on every beat', pos: sixteenths([0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15]) }
 };
 export const feelPos = (f, b) => (f.at ? f.at(b) : f.pos);
 export const SEGS = [1, 2, 4];
@@ -106,15 +109,15 @@ add('feel', {
 
 // --- the 16th-note grid
 const POS = { e: [1], and: [2], a: [3], ea: [1, 3], ena: [1, 2, 3], one_a: [0, 3], one_e: [0, 1] };
-[['and', 'Only the “&”', 1], ['e', 'Only the “e”', 2], ['a', 'Only the “a”', 2], ['ea', 'The “e” and the “a”', 3], ['one_a', 'Gallop: 1 and “a”', 2], ['one_e', 'Reverse gallop: 1 and “e”', 3], ['ena', 'Everything but the beat', 3]].forEach(([k, nm, tier]) => add('grid16', {
+[['and', 'Only the “&”', 1], ['e', 'Only the “e”', 2], ['a', 'Only the “a”', 2], ['ea', 'The “e” and the “a”', 3], ['one_a', 'Dotted: 1 and “a”', 2], ['one_e', 'Snap: 1 and “e”', 3], ['ena', 'Everything but the beat', 3]].forEach(([k, nm, tier]) => add('grid16', {
   id: 'pos-' + k, tier, name: nm + ' of every beat', desc: 'Sixteenths: 1 e & a. Play only ' + nm.toLowerCase().replace('only ', '') + ' while the click marks the beat. It trains you to place notes anywhere in the 16th grid, not only on the beat.',
   pattern: () => { const o = []; for (let b = 0; b < 4; b++) POS[k].forEach(i => o.push(b + i / 4)); return o; }, label: () => nm }));
-add('grid16', { id: 'moving16', tier: 2, name: 'The moving sixteenth', plan: [true, false], desc: 'One note per beat that moves through the beat: on 1 for a bar, then on the e, the &, the a. Say “1 e & a” and only play the moving one.',
+add('grid16', { id: 'moving16', tier: 2, name: 'The moving sixteenth', plan: [true, false], testBars: 8, desc: 'One note per beat that moves through the beat: on 1 for a bar, then on the e, the &, the a. Say “1 e & a” and only play the moving one.',
   pattern: bar => { const i = Math.floor(bar / 2) % 4; return [0, 1, 2, 3].map(b => b + i / 4); }, label: bar => 'On the ' + ['beat', '“e”', '“&”', '“a”'][Math.floor(bar / 2) % 4] });
 add('grid16', { id: 'g332', tier: 2, name: '3+3+2 in sixteenths (tresillo, twice a bar)', desc: 'Accents grouped 3+3+2 over sixteenths, twice per bar. The same shape as tresillo, at double speed: the root of reggaeton, dembow and much funk.', pattern: () => sixteenths([0, 3, 6, 8, 11, 14]), label: () => '3 + 3 + 2 | 3 + 3 + 2' });
 [[3, 3, 'over three bars'], [5, 4, 'over five bars'], [7, 5, 'over seven bars']].forEach(([g, tier, over]) => add('grid16', {
   id: 'group' + g, tier, name: 'Groups of ' + g + ' over sixteenths', plan: [true, true, false, false], cycleBars: g,
-  desc: 'Accent every ' + g + 'th sixteenth while the 16ths run on. The accent drifts across the beat and comes home ' + over + '. A konnakol and progressive rock classic.',
+  desc: 'Accent every ' + g + (g === 3 ? 'rd' : 'th') + ' sixteenth while the 16ths run on. The accent drifts across the beat and comes home ' + over + '. A konnakol and progressive rock classic.',
   pattern: bar => { const o = []; for (let i = 0; i < 16; i++) if ((bar * 16 + i) % g === 0) o.push(i / 4); return o; }, label: bar => 'Group of ' + g + ' · bar ' + (bar % g + 1) + ' of ' + g }));
 
 // --- displaced click: the click moves off the beat, you keep the beat
@@ -123,7 +126,7 @@ add('grid16', { id: 'g332', tier: 2, name: '3+3+2 in sixteenths (tresillo, twice
   desc: 'The click sounds on ' + nm + ' of every beat. Hear it as off-beat and play the beats themselves. If the click starts to feel like the beat, slow down.',
   click: () => [0, 1, 2, 3].map(b => ({ pos: b + off, hi: false })), countIn: true, pattern: () => [0, 1, 2, 3], label: () => 'Click on ' + nm }));
 add('displace', { id: 'disp-24', tier: 1, name: 'Click on 2 and 4 only', desc: 'The click plays only the backbeat, like a hi-hat in jazz or a snare in rock. Play all four beats and let 2 and 4 sit in the click.', click: () => [{ pos: 1, hi: false }, { pos: 3, hi: false }], countIn: true, pattern: () => [0, 1, 2, 3], label: () => 'Backbeat click' });
-add('displace', { id: 'disp-bar', tier: 3, name: 'One click per two bars', plan: [true, true, true, true], desc: 'The click only sounds on beat 1 of every other bar. Play every beat in between and land with it.', click: bar => (bar % 2 ? [] : [{ pos: 0, hi: true }]), countIn: true, pattern: () => [0, 1, 2, 3], label: bar => (bar % 2 ? 'No click this bar' : 'Click on 1') });
+add('displace', { id: 'disp-bar', tier: 3, name: 'One click per two bars', plan: [true, true, false, false, false, false], desc: 'The click only sounds on beat 1 of every other bar. Play every beat in between and land with it. The app plays the beats with you for two bars, then leaves you alone for four.', click: bar => (bar % 2 ? [] : [{ pos: 0, hi: true }]), countIn: true, pattern: () => [0, 1, 2, 3], label: bar => (bar % 2 ? 'No click this bar' : 'Click on 1') });
 
 // --- echo: hear a bar, play it back
 const seeded = seed => () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -136,10 +139,26 @@ function randomBar(rng, tier) {
   return o;
 }
 [[2, 'Echo: sixteenth rhythms'], [4, 'Echo: syncopated sixteenths']].forEach(([tier, nm]) => add('echo', {
-  id: 'echo' + tier, tier, name: nm, plan: [true, false], bpm: [60, 100],
+  id: 'echo' + tier, tier, name: nm, plan: [true, false], testBars: 8, hear: true, bpm: [60, 100],
   desc: 'The app plays a one-bar rhythm on the 16th grid; you play it straight back in the next bar. A new rhythm every two bars. Hearing, remembering and placing 16ths in one exercise.',
   pattern: (bar, run) => randomBar(seeded(1000 * run + Math.floor(bar / 2) * 7 + 3), tier), label: bar => (bar % 2 ? 'Your turn: play it back' : 'Listen…') }));
 
+/* What a test plays: how many bars, which are guided, and the choices it runs with. Most take eight bars with less and
+   less help. An exercise whose bars differ goes through all of it instead, on its own plan: the ladder all the way to
+   seven, echo four rhythms (each heard, then played back), Feel changes every feel in the mix, two bars each. */
+export function testOf(ex, opts) {
+  if (ex.feels) {
+    const o = feelOpts(opts), n = o.seq.length * 2;
+    const own = Object.assign({}, o, { seg: Math.min(2, o.seg) });
+    return { bars: n * Math.ceil(8 / n), guided: k => ex.guided(k, own), opts: own };
+  }
+  if (ex.testBars) return { bars: ex.testBars, guided: k => ex.plan[k % ex.plan.length], opts };
+  const plan = [true, true, false, false, true, false, false, false];
+  return { bars: plan.length, guided: k => plan[k], opts };
+}
+/* The soft small notes under an exercise: how many to a beat. They follow the line itself (six under 3 against 2, not
+   eight sixteenths), and there are none under a displaced click, where they would give the beat away. */
+export const pulseOf = (ex, pattern) => (ex.cat === 'displace' ? 0 : ex.poly ? ex.poly[0] : gridOf(pattern));
 /* Two hands: in polyrhythms and tuplets your part runs against the beat, so the player may tap each line with its own hand:
    the left keeps the beat (what the click plays), the right plays the part. Null for exercises that are one line. */
 export function handsOf(ex) {

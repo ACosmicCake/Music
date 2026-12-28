@@ -106,6 +106,8 @@ export function tapButton(onBpm, o = {}) {
   b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); hit(); } });
   return b;
 }
+/* A screen with no mouse: keyboard hints are left out there */
+export const onTouch = () => !!window.matchMedia && window.matchMedia('(hover: none)').matches;
 /* A window over the page (a sheet, the search, a score): the keys are for it, not for the tool underneath */
 export const covered = () => !!document.querySelector('.sheet-back, .lib-viewer');
 /* A tempo you can also type: a tap on box puts a number field in the place of shown (the element with the number,

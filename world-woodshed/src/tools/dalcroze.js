@@ -2,7 +2,8 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, hooks } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
-import { TapPad, tapTime, scoreTaps, OffsetChart, describeOffset } from './rhythm.js';
+import { TapPad, tapTime, OffsetChart, describeOffset, tlWidth } from './rhythm.js';
+import { scoreTaps } from '../tapscore.js';
 
 import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
 import { stage } from '../ui/layout.js';
@@ -15,7 +16,7 @@ import { stage } from '../ui/layout.js';
 
 /* One bar: the 16ths (or just the beats when the bar isn't four), the click, the app's line, yours and your taps */
 function Timeline() {
-  const W = 640, H = 96, pad = 12;
+  const W = tlWidth(), H = 96, pad = 12;
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'gym-tl dz-tl', role: 'img', 'aria-label': 'One bar: beats, click, the app’s notes, your notes and your taps' });
   const base = s('g'), marks = s('g'), head = s('line', { class: 'gym-head', x1: pad, x2: pad, y1: 4, y2: H - 4 });
   svg.append(base, marks, head);
@@ -55,7 +56,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   let bpm = (E.state.settings.gymBpm || {})[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000), stopFn = null;
   const stop = () => { if (stopFn) stopFn(); stopFn = null; ctx.setActive(false); };
   o.setStop(stop);
-  const card = h('div', { class: 'card' });
+  const card = h('div', { class: 'card gym-card' });
   const bpmLbl = h('b', { class: 'mono' }); tempoText(bpmLbl, bpm);
   const label = h('div', { class: 'prompt gym-label', 'aria-live': 'polite', text: 'Press Practise: a bar of count-in, then go.' });
   const status = h('div', { class: 'phase', role: 'status' });

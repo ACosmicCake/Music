@@ -4,10 +4,10 @@ import D from '../data.js';
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
-import { h, tool, pickFor, Fretboard, hooks, covered, isMini } from '../ui/core.js';
+import { h, tool, pickFor, Fretboard, hooks, covered, isMini, onTouch } from '../ui/core.js';
 import { MicToggle } from '../ui/mic.js';
 import { spell, keyPrefersFlats } from '../theory.js';
-import { DICT_ITEMS, DICT_SOURCES, dictationItems, genMelody, genRhythm, tonicFor, padFor, degOf } from '../content/dictation.js';
+import { DICT_ITEMS, DICT_SOURCES, dictationItems, genMelody, genRhythm, tonicFor, padFor, degOf, degreeForKey } from '../content/dictation.js';
 import './dictation.css';
 
 export { dictationItems };
@@ -120,6 +120,7 @@ tool('dictation', {
     const slots = h('div', { class: 'dict-slots', role: 'list', 'aria-label': 'Your answer' });
     const pad = h('div', { class: 'dict-pad' });
     const legend = h('p', { class: 'small muted', text: 'Sargam: lowercase is komal (flat), Ma′ is tivra Ma (♯4).' });
+    const keysHint = onTouch() ? '' : h('p', { class: 'small muted', text: 'On a keyboard: 1 to 7 write the degree (with Shift ♭2, ♭3, ♯4, ♭6, ♭7 when all twelve are there), Backspace takes one back, R plays again.' });
     const fb = Fretboard({ label: 'Fretboard: tap the notes of the melody', onTap: (si, f) => add({ m: E.STRINGS[si].midi + f, si, f }, false) });
     const fretBox = h('div', { class: 'stack' }, fb.el, h('p', { class: 'small muted', text: 'Tap each note where you hear it. Any octave counts.' }));
     let micOff = null;
@@ -138,7 +139,7 @@ tool('dictation', {
       hintBox,
       slots,
       h('div', { class: 'dict-opts mn-aside', 'data-name': 'How you answer' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Answer with' }), inputSeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Labels' }), labelSeg)),
-      pad, legend, fretBox, mic.el,
+      pad, legend, keysHint, fretBox, mic.el,
       h('div', { class: 'row dict-acts' }, isMini() ? null : undoBtn, hintBtn, giveBtn),
       out,
       h('div', { class: 'dict-opts mn-aside', 'data-name': 'How the key is set' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Set the key with' }), keySeg))
@@ -331,8 +332,8 @@ tool('dictation', {
       if (e.key === 'Backspace') { e.preventDefault(); undo(); return; }
       if (e.key === 'Enter') { if (done) { e.preventDefault(); next(); } return; }
       if (e.key === 'r' || e.key === 'R') { play(); return; }
-      const k = parseInt(e.key, 10), degs = item ? padFor(item) : [];
-      if (!done && degs.length <= 9 && k >= 1 && k <= degs.length) addDegree(degs[k - 1]);
+      const semi = item && !done ? degreeForKey(e, padFor(item)) : null;
+      if (semi !== null) addDegree(semi);
     }
     document.addEventListener('keydown', onKey);
     next();

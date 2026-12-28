@@ -41,6 +41,19 @@ export function padFor(it) {
   return (it.pad || DICT_SOURCES[it.src].steps).slice();
 }
 
+/* The degree a number key writes: 1 to 7 are the degrees, not places on the row, so in a pentatonic 5 is still the
+   fifth and 4 writes nothing. Where a number has two (all twelve notes on the row), it writes the major scale's and
+   with Shift the other: ♭2, ♭3, ♯4, ♭6, ♭7. key and code as a keydown event gives them; null for no degree. */
+const DEGREE_NO = [1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7], MAJOR = [0, 2, 4, 5, 7, 9, 11];
+export function degreeForKey({ key = '', code = '', shiftKey = false }, pad) {
+  const m = /^(?:Digit|Numpad)([1-7])$/.exec(code) || /^([1-7])$/.exec(key);
+  if (!m) return null;
+  const all = pad.filter(s => DEGREE_NO[s] === +m[1]);
+  if (!all.length) return null;
+  if (all.length === 1) return all[0];
+  return all.find(s => MAJOR.includes(s) !== shiftKey);
+}
+
 /* A tonic (MIDI) that keeps the whole range between the guitar's A2 and D5 */
 export function tonicFor(it) {
   const lo = Math.max(50, 45 - it.lo), hi = Math.min(62, 74 - it.hi);

@@ -408,6 +408,16 @@ html.mini-side .dk-main:not(:has(.dk-play)) .micbtn { height: 100%; grid-auto-fl
 html.mini-side .tdial { max-height: 72px; }
 html.mini-side .tuner { gap: 2px; }
 html.mini-side .tn-note { font-size: 1.5rem; }
+/* the Rhythm gym: what to play and whether you're alone on one line, the bar, then the pad with the mic beside it */
+html.mini-side .stage > .st-play > .gym-card:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: baseline; align-content: start; }
+html.mini-side .gym-card > :not(.gym-label, .phase) { grid-column: 1 / -1; min-width: 0; }
+html.mini-side .gym-card > .gym-label { grid-area: 1 / 1; font-size: 0.95rem; line-height: 1.15; }
+html.mini-side .gym-card > .phase { grid-area: 1 / 2; font-size: 0.72rem; }
+html.mini-side .gym-card > .gym-stats { display: none; }
+html.mini-side .gym-card :is(.tappad, .td-pad) { min-height: 72px; height: 72px; }
+html.mini-side .gym-card .stack:has(> .tappad + .microw) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+html.mini-side .gym-card .micbtn { width: 48px; padding: 0; justify-content: center; }
+html.mini-side .gym-card .micbtn > span:not(.micmeter), html.mini-side .gym-card .microw > :not(.micbtn) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* a game with answers to pick has no room for its scene */
 html.mini-side :is(.tw-wrap, .lh-wrap) { display: none; }
 html.mini-side .card.tw-card:has(> .tw-hud) { grid-template-rows: auto; align-content: start; }

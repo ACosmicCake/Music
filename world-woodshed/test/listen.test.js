@@ -161,6 +161,36 @@ describe('Analyzer', () => {
   });
 });
 
+describe('the app’s own sounds', () => {
+  /* a clave-like knock (2.5 kHz) and a hat (noise above 7 kHz) from the speakers, as loud as the guitar */
+  function knock(x, t, amp) {
+    let p = 0;
+    for (let k = 0, s0 = Math.round(t * SR); k < SR * 0.06; k++) {
+      const n = rnd() * 2 - 1, hiss = n - p; p = n;
+      x[s0 + k] += amp * Math.exp(-k / (SR * 0.012)) * Math.sin(2 * Math.PI * 2500 * k / SR) + 0.2 * amp * Math.exp(-k / (SR * 0.008)) * hiss;
+    }
+  }
+  const hear = (x, at) => {
+    const on = [], an = Analyzer(SR, { emit: e => { if (e.type === 'onset') on.push(e); } });
+    at.forEach(t => an.soundAt(t + (rnd() - 0.5) * 0.03));
+    for (let i = 0; i < x.length; i += 512) an.push(x.subarray(i, Math.min(x.length, i + 512)), i / SR);
+    return on;
+  };
+  it('are marked as its own, not as notes of yours', () => {
+    const x = new Float32Array(SR * 6), at = Array.from({ length: 10 }, (_, i) => 0.6 + i * 0.5);
+    at.forEach(t => knock(x, t, 0.2));
+    const on = hear(addNoise(x, 0.0005), at);
+    expect(on.length).toBeGreaterThanOrEqual(9);
+    expect(on.filter(e => !e.own).length).toBeLessThanOrEqual(1);
+  });
+  it('don’t hide a note played with them', () => {
+    const x = new Float32Array(SR * 6), at = Array.from({ length: 10 }, (_, i) => 0.6 + i * 0.5);
+    at.forEach((t, i) => { knock(x, t, 0.2); if (i % 2) pluck(x, t + (rnd() - 0.5) * 0.04, 50 + i, 0.2, 0.4); });
+    const mine = hear(addNoise(x, 0.0005), at).filter(e => !e.own);
+    at.forEach((t, i) => expect(mine.some(e => Math.abs(e.t - t) < 0.05), String(i)).toBe(i % 2 === 1));
+  });
+});
+
 describe('spectral pitch', () => {
   it('finds the fundamental of a harmonic tone with a weak first harmonic', () => {
     for (const m of [45, 52, 57, 64, 69]) {
