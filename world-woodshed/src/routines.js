@@ -30,6 +30,7 @@ export const BLOCKS = {
   gym: { name: 'Rhythm gym', cat: 'rhythm', tool: 'gym', skill: 'tuplets', minutes: 8, fields: [], desc: 'Tuplets, polyrhythms, the 16th grid, displaced clicks and echo, over a felt 16th pulse.' },
   metronome: { name: 'Metronome practice', cat: 'rhythm', tool: 'metronome', skill: 'clock', minutes: 10, fields: ['bpm'], desc: 'Play anything against the click, with gap bars to test your time.' },
   clock: { name: 'Internal clock', cat: 'rhythm', tool: 'clock', skill: 'clock', minutes: 5, fields: [], desc: 'Keep the beat when the click drops out.' },
+  rhythmdict: { name: 'Rhythm dictation', cat: 'rhythm', tool: 'rhythmdict', skill: 'rhythmDict', minutes: 5, fields: [], desc: 'Hear a bar and write it on a grid.' },
   rhythmid: { name: 'Rhythm ID', cat: 'rhythm', tool: 'rhythmid', skill: 'rhythmId', minutes: 5, fields: [], desc: 'Name rhythms by ear.' },
   intervals: { name: 'Intervals', cat: 'ear', tool: 'intervals', skill: 'intervals', minutes: 8, fields: [], desc: 'Name the distance between two notes.' },
   degrees: { name: 'Scale degrees', cat: 'ear', tool: 'degrees', skill: 'degrees', minutes: 8, fields: [], desc: 'Hear each note against the key.' },
@@ -79,7 +80,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',

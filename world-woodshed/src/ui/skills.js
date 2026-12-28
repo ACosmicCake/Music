@@ -24,7 +24,7 @@ import { line, lines, pageMenu } from './lines.js';
 /* [id, name, tools, games, the skills whose answers it counts, the planner's kinds it reviews, lessons by the tools they practise in] */
 export const SKILL_PAGES = [
   ['ear', 'Ear', ['intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'drone', 'commute'], ['tower', 'lighthouse'], ['intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation'], []],
-  ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmid', 'clock', 'metronome'], ['tightrope', 'twodrums', 'parrot'], ['rhythmTap', 'rhythmId', 'clock', 'tuplets'], ['rhythm']],
+  ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmdict', 'rhythmid', 'clock', 'metronome'], ['tightrope', 'twodrums', 'parrot'], ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], ['rhythm']],
   ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp']],
   ['hands', 'Hands', ['technique', 'fretboard', 'tuner', 'away', 'frets'], ['firefly'], ['fretboard', 'technique'], ['tech']],
   ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'notenames'], []],
@@ -32,7 +32,7 @@ export const SKILL_PAGES = [
   ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp'], ['tune', 'drill', 'phrase']],
   ['theory', 'Theory', [], [], [], ['lesson']]
 ];
-export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
 /* a skill with many tools shows them in groups, the last one in the right column of a laptop */
 const GROUPS = { compose: [['Take a score apart', ['study']], ['Write', ['motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars']], ['Read what is written', ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']]] };
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);

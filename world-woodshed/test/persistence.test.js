@@ -291,7 +291,7 @@ describe('loading a save from every past format', () => {
     expect(E.state.myScales).toEqual(saved.myScales);
     expect(E.state.studies).toEqual({});
   });
-  it('schema 17 (current): the scores you study and their deletions load as saved', async () => {
+  it('schema 17: the scores you study and their deletions load as saved', async () => {
     const saved = JSON.parse(fixture(17));
     localStorage.setItem(LS_KEY, fixture(17));
     const E = await boot();
@@ -300,6 +300,24 @@ describe('loading a save from every past format', () => {
     expect(E.getStudy('s:wiegenlied')).toEqual(saved.studies['s:wiegenlied']);
     expect(E.state.tomb['study:s:gone']).toBe(saved.tomb['study:s:gone']);
     expect(E.state.myRhythms).toEqual(saved.myRhythms);
+  });
+  it('schema 17: two Rhythm gym exercises that were the same as two others are joined with them', async () => {
+    localStorage.setItem(LS_KEY, fixture(17));
+    const E = await boot(), items = E.state.skills.tuplets.items;
+    expect(Object.keys(items).sort()).toEqual(['p34', 'p54']);
+    expect(items.p34).toMatchObject({ n: 8, c: 6, ema: 0.9, last: 1761000000000 });
+    expect(E.state.settings.gymBpm).toEqual({ p34: 92, p54: 66 });
+    expect(E.state.settings.favs).toEqual(['gym:p34', 'tool:gym']);
+  });
+  it('schema 18 (current): the joined exercises and the new skill load as saved', async () => {
+    const saved = JSON.parse(fixture(18));
+    localStorage.setItem(LS_KEY, fixture(18));
+    const E = await boot();
+    expect(E.state.schema).toBe(SCHEMA);
+    expect(E.state.skills.tuplets).toEqual(saved.skills.tuplets);
+    expect(E.state.skills.rhythmDict).toEqual(saved.skills.rhythmDict);
+    expect(E.state.settings.gymBpm).toEqual(saved.settings.gymBpm);
+    expect(E.state.studies).toEqual(saved.studies);
   });
   it('schema 11 gets empty setting times', async () => {
     localStorage.setItem(LS_KEY, fixture(11));

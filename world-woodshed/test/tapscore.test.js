@@ -35,7 +35,7 @@ describe('scoring taps', () => {
 });
 
 describe('the real rhythm or its nearest sixteenths', () => {
-  const off = ['tup3', 'qtrip', 'htrip', 'q5over2', 'p32', 'p34', 'p54', 'p53', 'p74'];
+  const off = ['tup3', 'qtrip', 'q5over2', 'p32', 'p34', 'p54', 'p53', 'p74'];
   it('passes the written rhythm and not its rounding, at every tempo', () => {
     for (const id of off) { const ex = GYM.find(x => x.id === id);
       for (const bpm of [50, 70, 90, 110]) for (let k = 0; k < 6; k++) {

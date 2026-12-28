@@ -861,6 +861,11 @@ html.compact .td-pad { min-height: 96px; font-size: 0.9rem; }
 .gym-say { color: var(--muted); font-size: 0.98rem; }
 .gym-say b { color: var(--brass); }
 .gym-build { gap: 6px; margin: 4px 0 8px; }
+/* the tab over a thumb-and-fingers bar */
+.gym-tl .gt-bg { fill: var(--sunk); }
+.gym-tl .gt-n { font-family: var(--font-mono); font-size: 13px; font-weight: 700; fill: var(--brass); text-anchor: middle; }
+.gym-tl .gt-n.l { fill: var(--patina); }
+.gym-note:empty { display: none; }
 .gym-row { align-items: center; gap: 6px; flex-wrap: wrap; }
 .gym-stats { color: var(--muted); min-height: 1.2em; }
 .tile.dim { opacity: 0.6; }

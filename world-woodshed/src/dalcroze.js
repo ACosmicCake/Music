@@ -263,11 +263,12 @@ function fill(cfg) {
       return R[c];
     };
     return memo(k => {
-      const c = Math.floor(k / cfg.every), app = rh(c), mine = grid.filter(x => !app.includes(x));
-      const first = k === 0, fresh = k % cfg.every === 0 && k > 0;
+      // each rhythm sounds by itself for a bar first, then you have cfg.every bars to fill it
+      const cyc = cfg.every + 1, j = k % cyc, c = Math.floor(k / cyc), app = rh(c), mine = grid.filter(x => !app.includes(x));
+      const first = j === 0, fresh = j === 1;
       return { beats: 4, tempo: [1, 1], click: plainClick(4, true), part: first ? [] : mine, left: null, guide: k === 1 ? mine.slice() : [], app,
-        extra: app.map(pos => ({ pos, voice: 'clave', vel: 0.7 })), cue: k % cfg.every === cfg.every - 1 ? { at: 3, text: 'A new rhythm next bar', sound: null } : null,
-        sw: fresh ? [0] : [], label: first ? 'Listen… then play every ' + cfg.unit + ' it leaves out' : 'Play only where the app is silent' };
+        extra: app.map(pos => ({ pos, voice: 'clave', vel: 0.7 })), cue: j === cyc - 1 ? { at: 3, text: 'Next bar: listen, a new rhythm', sound: 'bell' } : null,
+        sw: fresh ? [0] : [], label: first ? 'Listen, and hear the holes… then play every ' + cfg.unit + ' it leaves out' : 'Play only where the app is silent' };
     });
   };
 }
@@ -328,7 +329,8 @@ export const DALCROZE = [
     desc: 'You count in 5 across the band’s 4 and tap only your 1; you meet on the band’s 1 every five bars. With two hands, the left also taps the band’s 1.' }
 ].map(x => Object.assign({ cat: 'dalcroze', dz: true, beats: 4, plan: [false], testBars: 12 }, x));
 DALCROZE.forEach(x => {
-  if (/canon|slow|fast|poly3|fill/.test(x.id)) x.testBars = 9;
+  if (/canon|slow|fast|poly3/.test(x.id)) x.testBars = 9;
+  if (/fill/.test(x.id)) x.testBars = 10;
   if (x.id === 'dz-poly5') x.testBars = 10;
   if (x.id === 'dz-pickup') x.testBars = 8;
 });

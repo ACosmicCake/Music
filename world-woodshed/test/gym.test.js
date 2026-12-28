@@ -7,7 +7,7 @@ describe('rhythm gym', () => {
     expect(new Set(GYM.map(x => x.id)).size).toBe(GYM.length);
     for (const ex of GYM.filter(x => !x.dz)) for (let bar = 0; bar < 24; bar++) {
       const p = ex.pattern(bar, 7, { seg: 2 });
-      expect(p.length).toBeGreaterThan(0);
+      if (!(ex.cat === 'real' && bar < 2)) expect(p.length).toBeGreaterThan(0); // real music starts with two bars to listen to
       p.forEach(x => { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThan(ex.beats); });
     }
   });
@@ -72,8 +72,8 @@ describe('two hands', () => {
     const p32 = GYM.find(x => x.id === 'p32');
     expect(handsOf(p32)).toMatchObject({ left: [0, 1], l: 'the beat', r: '3 against 2' });
     expect(handsOf(GYM.find(x => x.id === 'qtrip')).left).toEqual([0, 1, 2, 3]);
-    GYM.forEach(x => expect(!!handsOf(x)).toBe(!x.dz && (x.cat === 'poly' || x.cat === 'tuplets')));
+    GYM.forEach(x => expect(!!handsOf(x)).toBe(!x.dz && (['poly', 'tuplets', 'guitar'].includes(x.cat))));
     // the left hand's line is every beat of the bar, inside it
-    GYM.filter(handsOf).forEach(x => expect(handsOf(x).left.length).toBe(x.beats));
+    GYM.filter(x => handsOf(x) && !x.tab).forEach(x => expect(handsOf(x).left.length).toBe(x.beats));
   });
 });

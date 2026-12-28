@@ -415,6 +415,14 @@ html.mini-side .gym-card > :not(.gym-label, .phase) { grid-column: 1 / -1; min-w
 html.mini-side .gym-card > .gym-label { grid-area: 1 / 1; font-size: 0.95rem; line-height: 1.15; }
 html.mini-side .gym-card > .phase { grid-area: 1 / 2; font-size: 0.72rem; }
 html.mini-side .gym-card > .gym-stats { display: none; }
+/* thumb and fingers has a tab over the timeline: the words and the pad give way */
+html.mini .gym-card:has(.gym-tab) > .gym-label { font-size: 0.84rem; line-height: 1.15; }
+html.mini .gym-card:has(.gym-tab) > .gym-stats { display: none; }
+html.mini .gym-card:has(.gym-tab) .tappad { min-height: 56px; height: 56px; }
+html.mini-side .stage > .st-play > .gym-card:first-child:has(.gym-tab) { gap: 2px 8px; }
+html.mini-side .gym-card:has(.gym-tab) > .gym-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.74rem; }
+html.mini-side .gym-card:has(.gym-tab) > .gym-tl { height: 64px; }
+html.mini-side .gym-card:has(.gym-tab) .tappad { min-height: 46px; height: 46px; }
 html.mini-side .gym-card :is(.tappad, .td-pad) { min-height: 72px; height: 72px; }
 html.mini-side .gym-card .stack:has(> .tappad + .microw) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 html.mini-side .gym-card .micbtn { width: 48px; padding: 0; justify-content: center; }

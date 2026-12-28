@@ -13,8 +13,12 @@ import { DALCROZE } from '../dalcroze.js';
 import { POLYSWITCH } from '../polyswitch.js';
 import { gridOf } from '../tapscore.js';
 import { SUBS } from '../syllables.js';
+import { HANDS, REAL } from './gymreal.js';
 
 export const GYM = [];
+/* exercises that were the same as another one, and the one that has them now (their results moved there in schema 18) */
+export const MERGED = { htrip: 'p34', q5over4: 'p54' };
+export const gymById = id => GYM.find(x => x.id === (MERGED[id] || id));
 const add = (cat, x) => GYM.push(Object.assign({ cat, beats: 4, bpm: [50, 100], plan: [true, true, false, false] }, x));
 
 // --- subdivisions and tuplets
@@ -27,9 +31,7 @@ add('tuplets', { id: 'ladder', tier: 1, name: 'Subdivision ladder: 1 to 7 per be
 add('tuplets', { id: 'trip8v16', tier: 2, name: 'Switch: triplets ↔ sixteenths every bar',
   desc: 'One bar of triplets, one bar of sixteenths. The hardest part is the change at the bar line.', pattern: bar => perBeat(bar % 2 ? 4 : 3, 4), label: bar => (bar % 2 ? 'Sixteenths: ta-ka-di-mi' : 'Triplets: ta-ki-da') });
 add('tuplets', { id: 'qtrip', tier: 2, name: 'Quarter-note triplets: 3 over 2 beats', desc: 'Three even notes across every two beats. The second comes two thirds of the way through beat 1, just before the “a”; the third a third of the way into beat 2, just after the “e”.', pattern: () => overSpan(3, 2, 4), label: () => '3 in the time of 2 beats' });
-add('tuplets', { id: 'htrip', tier: 3, name: 'Half-note triplets: 3 over 4 beats', desc: 'Three even notes across the whole bar. Feel the quarter-note triplets first, then play every other one.', pattern: () => overSpan(3, 4, 4), label: () => '3 in the time of 4 beats' });
 add('tuplets', { id: 'q5over2', tier: 4, name: 'Five over two beats', desc: 'Five even notes across two beats. Count the 16th-note quintuplets (10 per 2 beats) and play every other one.', pattern: () => overSpan(5, 2, 4), label: () => '5 in the time of 2 beats' });
-add('tuplets', { id: 'q5over4', tier: 5, name: 'Quarter-note quintuplets: 5 over 4 beats', desc: 'Five even notes across the bar. A favourite of modern jazz and progressive rock.', pattern: () => overSpan(5, 4, 4), label: () => '5 in the time of 4 beats' });
 
 // --- feel changes: one steady beat, the feel underneath it changes every few bars. You mix your own: pick the feels,
 // their order (or shuffle) and 1, 2 or 4 bars per feel. The bar before a change shows the next feel and rings a bell on
@@ -105,9 +107,13 @@ add('feel', {
 // --- polyrhythms: going between them (src/polyswitch.js), then each on its own: the click plays one side, you play the other
 GYM.push(POLYSWITCH);
 [[3, 2, 1], [2, 3, 2], [4, 3, 3], [3, 4, 3], [5, 4, 4], [4, 5, 4], [5, 3, 5], [7, 4, 5]].forEach(([n, m, tier]) => add('poly', {
-  id: 'p' + n + m, tier, beats: m, bpm: [50, 110], name: n + ' against ' + m, poly: [n, m],
+  id: 'p' + n + m, tier, beats: m, bpm: [50, 110], name: n + ' against ' + m + ({ p34: ' (half-note triplets)', p54: ' (quarter-note quintuplets)' }['p' + n + m] || ''), poly: [n, m],
   desc: 'The click plays ' + m + ' even beats; you play ' + n + ' evenly across them. ' + (n * m <= 12 ? 'Both line up only on beat 1. Count the ' + n * m + ' tiny pulses where they meet.' : 'Feel the long cycle; land together on 1.'),
   pattern: () => overSpan(n, m, m), label: () => n + ':' + m }));
+
+// --- polyrhythms on the guitar, and inside real music (src/content/gymreal.js)
+HANDS.forEach(x => add('guitar', Object.assign({ label: () => x.say[0].toUpperCase() + x.say.slice(1) }, x)));
+REAL.forEach(x => add('real', x));
 
 // --- the 16th-note grid
 const POS = { e: [1], and: [2], a: [3], ea: [1, 3], ena: [1, 2, 3], one_a: [0, 3], one_e: [0, 1] };
@@ -154,16 +160,17 @@ export function testOf(ex, opts) {
     const own = Object.assign({}, o, { seg: Math.min(2, o.seg) });
     return { bars: n * Math.ceil(8 / n), guided: k => ex.guided(k, own), opts: own };
   }
-  if (ex.testBars) return { bars: ex.testBars, guided: k => ex.plan[k % ex.plan.length], opts };
+  if (ex.testBars) return { bars: ex.testBars, guided: k => (ex.guided ? ex.guided(k) : ex.plan[k % ex.plan.length]), opts };
   const plan = [true, true, false, false, true, false, false, false];
   return { bars: plan.length, guided: k => plan[k], opts };
 }
 /* The soft small notes under an exercise: how many to a beat. They follow the line itself (six under 3 against 2, not
    eight sixteenths), and there are none under a displaced click, where they would give the beat away. */
-export const pulseOf = (ex, pattern) => (ex.cat === 'displace' ? 0 : ex.poly ? ex.poly[0] : gridOf(pattern));
+export const pulseOf = (ex, pattern) => (ex.cat === 'displace' ? 0 : ex.cat === 'real' && pattern.every(p => Math.abs(p * 3 - Math.round(p * 3)) < 1e-6) ? 3 : ex.poly ? ex.poly[0] : gridOf(pattern));
 /* Two hands: in polyrhythms and tuplets your part runs against the beat, so the player may tap each line with its own hand:
    the left keeps the beat (what the click plays), the right plays the part. Null for exercises that are one line. */
 export function handsOf(ex) {
+  if (ex && ex.tab) { const t = ex.tab(0); return { left: t.thumb.map(x => x.pos), right: t.fingers.map(x => x.pos), l: 'thumb', r: 'fingers' }; }
   if (!ex || ex.dz || (ex.cat !== 'poly' && ex.cat !== 'tuplets')) return null;
   return { left: perBeat(1, ex.beats), l: 'the beat', r: ex.poly ? ex.poly[0] + ' against ' + ex.poly[1] : 'your part' };
 }
@@ -171,5 +178,5 @@ export function handsOf(ex) {
 GYM.push(...DALCROZE);
 
 export const gymItems = () => GYM.map(x => ({ id: x.id, label: x.name, tier: x.tier }));
-export const CATS = { tuplets: 'Subdivisions & tuplets', feel: 'Feel changes', poly: 'Polyrhythms', grid16: 'The 16th-note grid', displace: 'Displaced click', echo: 'Echo', dalcroze: 'Dalcroze: react to the music' };
+export const CATS = { tuplets: 'Subdivisions & tuplets', feel: 'Feel changes', poly: 'Polyrhythms', real: 'Polyrhythms in real music', guitar: 'Thumb and fingers: polyrhythms on the guitar', grid16: 'The 16th-note grid', displace: 'Displaced click', echo: 'Echo', dalcroze: 'Dalcroze: react to the music' };
 
