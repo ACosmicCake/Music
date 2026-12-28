@@ -37,3 +37,5 @@
 html.compact .cbk-sym { font-size: 1.9rem; }
 html.compact .cbk-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 html.compact .cbk-card { padding: 6px 3px; }
+.chordbox .cb-barre { stroke: var(--patina); stroke-width: 9; stroke-linecap: round; opacity: .4; }
+.chordbox .cb-fg { fill: var(--muted); font: 700 10px var(--font-body); text-anchor: middle; dominant-baseline: central; }

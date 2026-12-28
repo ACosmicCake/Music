@@ -54,7 +54,7 @@ function caption(c, x) {
       return [name + (x.triad.minor ? 'm' : '') + ' triad over 3 & ' + (c.seventh === 11 ? '7' : '♭7'), x.order];
     }
     case 'slash': return [x.order.replace('bass', pretty(c.bassName || '')), st];
-    default: return [x.order, x.frets.includes(0) || !x.pos ? 'open position' : 'fret ' + x.pos];
+    default: return [x.order, !x.pos || (x.frets.includes(0) && x.pos <= 3) ? 'open position' : 'fret ' + x.pos];
   }
 }
 
@@ -90,7 +90,7 @@ export function ChordView(host, sym, o = {}) {
         o.compact ? h('button', { class: 'btn ghost', onclick: () => { if (o.onLeave) o.onLeave(); openTool('chordbook', { params: { sym: c.sym }, returnTab: 'skills' }); } }, 'Open in the chord lookup') : null)].filter(Boolean));
     fams.forEach(f => famRow.append(h('button', { class: 'chip', 'aria-pressed': String(f.id === fam), onclick: () => { fam = f.id; picked = null; if (o.onFam) o.onFam(fam); draw(); } },
       f.name, h('span', { class: 'cbk-n', text: ' ' + all[f.id].length }))));
-    if (!fam) { grid.append(h('p', { class: 'muted', text: 'No shape fits this chord on your tuning within a four-fret stretch.' })); return; }
+    if (!fam) { grid.append(h('p', { class: 'muted', text: 'No shape fits this chord comfortably on your tuning.' })); return; }
     about.textContent = FAMILIES.find(f => f.id === fam).about;
     all[fam].forEach(x => {
       const [a, b] = caption(c, x);

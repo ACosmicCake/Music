@@ -2,7 +2,7 @@
    play it in time. A chart comes from src/chartgen.js (pop, jazz, blues, funk or free with no key, at four
    levels of chord vocabulary, with repeats, endings and pushes), from one you type, or from a Repertoire tune.
    It plays over the Repertoire band (bass and drums, the piano if you want it) or a click, after a count-in,
-   with a cursor on the bar and the chord being played; the next chord's shape can be shown near where your
+   with a cursor on the bar and the chord being played; the next chord's shape can be shown, easy to hold and near where your
    hand is (src/chordshapes.js). With the mic on, each chord you strum is checked against the chart
    (heardFits in src/chordsym.js) and marked ✓ or ✗. Tap any chord for the ways to play it (the chord lookup). */
 import D from '../data.js';
@@ -19,6 +19,7 @@ import { parseSym, pretty, heardFits, rootSpelling, pcOf } from '../chordsym.js'
 import { STYLES, LEVELS, LENGTHS, makeChart, playOrder, parseOwnChart, fromBars, transposeChart, seeded, keyPrefersFlats } from '../chartgen.js';
 import { playable } from '../mytunes.js';
 import { ChordEar } from '../chordid.js';
+import { planShapes as planChart } from '../chordshapes.js';
 import { chordBox } from '../ui/chordbox.js';
 import { shapesOf, openChordSheet } from './chordbook.js';
 import './chordbook.css';
@@ -65,7 +66,7 @@ tool('chartread', {
       return D.TUNES.concat(mine);
     }
 
-    /* ---------- the next chord's shape, near where the hand is ---------- */
+    /* ---------- the shapes to play, kept near one another ---------- */
     let shapePlan = null;
     function famsFor() {
       if (st.hintFam !== 'auto') return [st.hintFam, 'grip', 'triad'];
@@ -73,21 +74,8 @@ tool('chartread', {
       return lv <= 1 ? ['grip', 'triad'] : lv === 2 ? ['grip', 'shell', 'drop2'] : ['drop2', 'shell', 'rootless', 'grip'];
     }
     function planShapes() {
-      // one shape per chord as played, each near the one before so the hand moves little
-      const fams = famsFor(), list = [];
-      let near = null;
-      slotsOf().forEach(sl => {
-        const c = parseSym(sl.sym); if (!c) { list.push(null); return; }
-        const all = shapesOf(c); let best = null, bc = Infinity;
-        fams.forEach((f, i) => (all[f] || []).forEach(x => {
-          const fr = x.frets.filter(v => v > 0), mid = fr.length ? (Math.min(...fr) + Math.max(...fr)) / 2 : 1.5;
-          const cost = (near == null ? Math.abs(mid - 5) * 0.3 : Math.abs(mid - near)) + i * 1.5;
-          if (cost < bc) { bc = cost; best = x; }
-        }));
-        if (best) { const fr = best.frets.filter(v => v > 0); near = fr.length ? (Math.min(...fr) + Math.max(...fr)) / 2 : 1.5; }
-        list.push(best);
-      });
-      shapePlan = list;
+      // one shape per chord as played: easy to hold, and near the ones around it (src/chordshapes.js)
+      shapePlan = planChart(slotsOf().map(sl => ({ c: parseSym(sl.sym), beats: sl.end - sl.start })), shapesOf, famsFor(), st.hintFam === 'auto' ? 0.5 : 4);
     }
     /* the chords as played: { k (played bar), bar (written), j, sym, start, end } in beats from the first downbeat */
     function slotsOf() {
