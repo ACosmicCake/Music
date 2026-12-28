@@ -5,7 +5,7 @@
      without losing practice done on either. Items keep the newer record; lists are joined; practice time is
      kept per device so the same day practised on two devices adds up instead of being counted twice. */
 
-export const SCHEMA = 17;
+export const SCHEMA = 18;
 // Settings that belong to one device (audio and mic latency, screen layout and text size differ per phone and laptop) never sync.
 // So does the session length last chosen here: the phone's ride and the desk's evening session are different times.
 export const DEVICE_SETTINGS = ['latencyMs', 'micLatencyMs', 'micHeardMs', 'micSensitivity', 'micOn', 'display', 'textSize', 'audioOutput', 'lastMinutes', 'lastRide', 'reminder', 'readingClickVol', 'readingZoom', 'scenes3d'];
@@ -131,6 +131,22 @@ const MIGRATIONS = {
   // 16 → 17: scores you study (Composing → Guided score study, src/studystate.js), by id
   17(s) {
     if (!isObj(s.studies)) s.studies = {};
+    return s;
+  },
+  // 17 → 18: two Rhythm gym exercises were the same as two others (half-note triplets are 3 against 4, quarter-note
+  // quintuplets 5 against 4): the better result of each pair is kept, with both counts, the faster tempo and the star
+  18(s) {
+    const same = { htrip: 'p34', q5over4: 'p54' }, tu = s.skills && s.skills.tuplets, set = s.settings;
+    Object.entries(same).forEach(([old, id]) => {
+      if (tu && isObj(tu.items) && tu.items[old]) {
+        const a = tu.items[old], b = tu.items[id];
+        tu.items[id] = b ? Object.assign({}, (a.ema || 0) > (b.ema || 0) ? a : b, { n: (a.n || 0) + (b.n || 0), c: (a.c || 0) + (b.c || 0), last: Math.max(a.last || 0, b.last || 0) }) : a;
+        delete tu.items[old];
+      }
+      if (set && isObj(set.gymBpm) && set.gymBpm[old]) { set.gymBpm[id] = Math.max(set.gymBpm[old], set.gymBpm[id] || 0); delete set.gymBpm[old]; }
+      if (set && Array.isArray(set.favs) && set.favs.includes('gym:' + old)) set.favs = [...new Set(set.favs.map(f => (f === 'gym:' + old ? 'gym:' + id : f)))];
+      (Array.isArray(s.routines) ? s.routines : []).forEach(r => (r.blocks || []).forEach(b => { [b.params, b.settings].forEach(p => { if (p && p.ex === old) p.ex = id; }); }));
+    });
     return s;
   }
 };

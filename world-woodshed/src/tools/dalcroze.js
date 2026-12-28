@@ -6,6 +6,7 @@ import { TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from 
 import { scoreTaps, windowOf, withShape, steadyDelay, delayText } from '../tapscore.js';
 import { landings, hardest } from '../polyswitch.js';
 import { Beats, beatNotes, windowFor, switchesCaught, HANDS_EVERY } from '../dalcroze.js';
+import { grow } from '../gymguide.js';
 import { stage } from '../ui/layout.js';
 
 /* ======================================================
@@ -66,7 +67,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   const label = h('div', { class: 'prompt gym-label', 'aria-live': 'polite', text: 'Press Practise: a bar of count-in, then go.' });
   const status = h('div', { class: 'phase', role: 'status' });
   const tl = Timeline();
-  const stats = h('div', { class: 'gym-stats small mono' });
+  const stats = h('div', { class: 'gym-stats small mono' }), note = h('div', { class: 'small gym-note', role: 'status' });
   const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
   const testBtn = h('button', { class: 'btn brass' }, 'Test');
   const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
@@ -78,6 +79,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
     h('button', { class: 'btn small', onclick: ask('again', 'Next bar: listen again') }, '↻ Hear it again'),
     h('button', { class: 'btn small', onclick: ask('fresh', 'Next bar: a new rhythm') }, '✦ New rhythm now'), asked) : '';
   const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); tempoText(bpmLbl, bpm); const m = Object.assign({}, E.state.settings.gymBpm || {}); m[ex.id] = bpm; E.setSetting('gymBpm', m); };
+  const growOn = () => E.state.settings.gymGrow !== false;
   const twoOn = () => ex.hands === 'need' || (ex.hands === 'may' && !!E.state.settings.gymHands);
   const labels = ex.handLabels || { l: 'left hand', r: 'right hand' };
   const sign = mix ? 'The diamond is the bell before a change.' : 'The diamond is the sign (“hop!”).';
@@ -91,10 +93,10 @@ export function dalcrozeView(holder, ex, ctx, o) {
     E.setSetting('gymHands', e.target.checked); how.textContent = howTxt();
     if (running) go(running);
   } }), 'Two hands: left taps ' + labels.l + ', right ' + labels.r) : '';
-  card.append(label, tl.el, mix ? say : '', status, stats,
+  card.append(label, tl.el, mix ? say : '', status, stats, note,
     ctlBtns || '', padHolder, result, handsBox,
     ex.rhythmCtl ? rhythmRow() : '');
-  holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how], side: mix ? mix.el : null }));
+  holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how], side: [mix ? mix.el : null, h('div', { class: 'card stack' }, h('h3', { text: 'Tempo' }), h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: growOn() ? true : null, onchange: e => E.setSetting('gymGrow', e.target.checked) }), 'Raise the tempo as I get it'), h('p', { class: 'small muted', text: 'What you play on your own while practising counts, eight ' + (mix ? 'rounds' : 'bars') + ' at a time.' }))].filter(Boolean) }));
   ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
   const preview = () => { const b = ex.make(run, mkOpts())(0); tl.draw(b, { two: twoOn(), hide: ex.hide }); if (mix) { label.textContent = b.label; saying(b); } };
   preview();
@@ -118,7 +120,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
   }
 
   function go(mode) {
-    stop(); result.innerHTML = ''; A.ensure(); run++;
+    stop(); result.innerHTML = ''; note.textContent = ''; A.ensure(); run++;
     ctl = {};
     const T = mode === 'test' && ex.test ? ex.test(mkOpts()) : { bars: ex.testBars, opts: mkOpts() };
     if (mix) { ctl.miss = {}; ctl.back = {}; T.opts.ctl = mode === 'test' ? {} : ctl; }
@@ -168,7 +170,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
           if (ex.rhythmCtl && x.bar.app) asked.textContent = '';
           status.textContent = x.k < 0 ? 'Count-in' : (mode === 'test' ? 'Test · ' + unit + ' ' + (x.k + 1) + ' of ' + T.bars : unit[0].toUpperCase() + unit.slice(1) + ' ' + (x.k + 1) + (mix ? ' · ' + ['only beat 1', 'the beat only', 'with the guide'][x.bar.help] : '')) + (ex.id.startsWith('dz-follow') ? ' · ♩ = ' + Math.round(60 / x.dur) : '');
           status.className = 'phase' + (x.k >= 0 && !x.bar.guide.length ? ' ghost' : '');
-          if (mode !== 'test') liveStats();
+          if (mode !== 'test') { liveStats(); if (x.k >= 9 && (x.k - 1) % 8 === 0) counts(x.k - 9, x.k - 2); }
         }
         if (x.bar.cue && Math.floor(x.bar.cue.at) === x.j) { label.textContent = x.bar.cue.text; label.classList.add('cue'); }
       },
@@ -190,6 +192,18 @@ export function dalcrozeView(holder, ex, ctx, o) {
       if (!ctl.miss) return;
       ctl.miss[got.change] = Math.max(0, (ctl.miss[got.change] || 0) + (got.ok ? -1 : 1));
       ctl.back[bar.key] = Math.max(0, Math.min(2, (ctl.back[bar.key] || 0) + (got.ok ? -1 : 1)));
+    }
+    // practising counts: the notes you had to yourself in the last eight bars (the one before this is still coming in)
+    function counts(from, to) {
+      const list = expected.filter(e => e.ghost && e.k >= from && e.k <= to); if (list.length < 8) return;
+      const J = judged(list), t0 = list[0].t - 0.2, t1 = list[list.length - 1].t + 0.2;
+      if (taps.filter(t => t > t0 && t < t1).length < list.length * 0.3) return; // not playing just now
+      const score = J.map(q => { const r = scoreTaps(q.exp, q.taps.filter(t => t > t0 && t < t1), w); return mix ? withShape(r, 60 / bpm).score : r.score; }).reduce((a, b) => a + b, 0) / J.length, was = bpm;
+      E.record('tuplets', ex.id, score >= 0.7, { score });
+      if (hooks.signal) hooks.signal('gym:' + ex.id, { score });
+      ctx.tick(1);
+      if (growOn()) { const v = grow(bpm, score, ex.bpm); if (v !== bpm) setBpm(v); }
+      note.textContent = 'On your own: ' + Math.round(score * 100) + '%' + (bpm > was ? '. Up to ' + bpm + ' bpm.' : bpm < was ? '. Down to ' + bpm + ' bpm for now.' : '.');
     }
     function liveStats() {
       const now = A.now(), recent = expected.filter(e => e.t > now - 6 * 4 * 60 / bpm && e.t < now - 0.1);

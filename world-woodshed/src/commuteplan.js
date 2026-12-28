@@ -10,7 +10,7 @@ import { BLOCKS, DRILLS, newBlock, fitTo, totalOf, blockDef } from './routines.j
 /* What a ride can hold, grouped for "What to include". 'away:<drill>' is a no-guitar drill. */
 export const GO_GROUPS = {
   ear: { name: 'Ear training', keys: ['intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation'] },
-  rhythm: { name: 'Rhythm', keys: ['rhythms', 'gym', 'clock', 'rhythmid'] },
+  rhythm: { name: 'Rhythm', keys: ['rhythms', 'gym', 'clock', 'rhythmid', 'rhythmdict'] },
   neck: { name: 'Neck & reading', keys: ['away:visualise', 'away:arps', 'fretboard', 'sightread'] },
   body: { name: 'Fingers & voice', keys: ['away:fingers', 'away:konnakol', 'away:sing'] },
   tunes: { name: 'Tunes by ear', keys: ['repertoire'] },

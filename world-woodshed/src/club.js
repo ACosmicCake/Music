@@ -37,7 +37,7 @@ const num = x => (Number.isFinite(x) ? x : 0);
 
 /* The band: each member joins after an hour of the practice that trains their part, and grows with it */
 export const MEMBERS = [
-  { id: 'drums', name: 'Rosa', role: 'drums', skills: ['rhythmTap', 'rhythmId', 'clock', 'tuplets'], what: 'rhythm practice (Rhythm feel, Rhythm ID, Internal clock, the Rhythm gym)' },
+  { id: 'drums', name: 'Rosa', role: 'drums', skills: ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], what: 'rhythm practice (Rhythm feel, Rhythm dictation, Rhythm ID, Internal clock, the Rhythm gym)' },
   { id: 'bass', name: 'Teo', role: 'bass', skills: ['fretboard', 'notenames', 'degrees'], what: 'the neck and the degrees (Fretboard notes, Note names, Scale degrees)' },
   { id: 'keys', name: 'Mei', role: 'piano', skills: ['chords', 'progressions', 'intervals', 'compose', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], what: 'harmony by ear and on the page (Chord qualities, Progressions, Intervals, Composing)' },
   { id: 'voice', name: 'Amara', role: 'vocals', skills: ['dictation', 'reading', 'scales', 'pieces'], what: 'melody (Dictation, Sight-reading, World scales, songs)' },

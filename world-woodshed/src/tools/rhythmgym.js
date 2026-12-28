@@ -2,12 +2,17 @@ import A from '../audio.js';
 import E from '../engine.js';
 import { h, s, tool, hooks, pickFor, openTool, TOOLS, covered, onTouch } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
-import { TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from './rhythm.js';
+import { SOUND_FOR, TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from './rhythm.js';
 import { scoreTaps, windowOf, withShape, steadyDelay, delayText } from '../tapscore.js';
 import { withStar } from '../ui/favs.js';
 import { dalcrozeView } from './dalcroze.js';
 import { switchMix } from './polyswitch.js';
-import { GYM, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf, testOf, pulseOf } from '../content/gym.js';
+import { GYM, gymById, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf, testOf, pulseOf } from '../content/gym.js';
+import { tabNotes, grooveBar } from '../content/gymreal.js';
+import { GUIDES, guideOf, GuideRun, Stretches, grow } from '../gymguide.js';
+import { kitFor, prepare } from '../drumkit.js';
+import D from '../data.js';
+import Mic from '../listen.js';
 import { stage } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
 
@@ -43,9 +48,11 @@ function Timeline(ex) {
       marks.innerHTML = '';
       (bar.click || []).forEach(c => marks.append(s('path', { class: 'gclick' + (c.hi ? ' hi' : ''), d: `M${x(c.pos) - 6} 6 L${x(c.pos) + 6} 6 L${x(c.pos)} 15 Z` })));
       // with two hands, the right hand's part above and the left hand's beat below
-      const two = !!bar.left, sil = bar.guided ? '' : ' silent';
-      bar.pattern.forEach(p => marks.append(s('circle', { class: 'gnote' + sil, cx: x(p), cy: two ? 38 : 46, r: two ? 6 : 7 })));
-      if (two) bar.left.forEach(p => marks.append(s('circle', { class: 'gnote l' + sil, cx: x(p), cy: 56, r: 6 })));
+      // the groove's own marked strokes, on top
+      (bar.app || []).forEach(p => marks.append(s('circle', { class: 'dz-app', cx: x(p), cy: 25, r: 4 })));
+      const low = bar.left || (bar.rows && bar.rows.left), two = !!low, sil = bar.guided ? '' : ' silent';
+      (bar.rows ? bar.rows.right : bar.pattern).forEach(p => marks.append(s('circle', { class: 'gnote' + sil, cx: x(p), cy: two ? 38 : 46, r: two ? 6 : 7 })));
+      if (two) low.forEach(p => marks.append(s('circle', { class: 'gnote l' + sil, cx: x(p), cy: 56, r: 6 })));
     },
     tap(pos, ok, hand) {
       const [y1, y2] = hand === 'r' ? [30, 46] : hand === 'l' ? [48, 62] : [32, 60];
@@ -53,6 +60,17 @@ function Timeline(ex) {
     },
     head(pos) { const xx = x(Math.max(0, Math.min(beats, pos))); head.setAttribute('x1', xx); head.setAttribute('x2', xx); }
   };
+}
+
+/* Thumb and fingers: the bar as tab, on the timeline's own scale; the thumb's notes in its colour */
+function TabView(ex) {
+  const beats = ex.beats, W = tlWidth(), pad = 12, x = p => pad + 6 + p / beats * (W - 2 * pad), y = si => 12 + (5 - si) * 11;
+  const marks = s('g'), svg = s('svg', { viewBox: `0 0 ${W} 80`, class: 'gym-tl gym-tab', role: 'img', 'aria-label': 'The bar as guitar tab' }, [0, 1, 2, 3, 4, 5].map(i => s('line', { class: 'g16', x1: pad - 6, x2: W - 6, y1: y(i), y2: y(i) })), marks);
+  let was = '';
+  return { el: svg, draw(t) {
+    const key = JSON.stringify(t); if (key === was) return; was = key; marks.replaceChildren();
+    ['thumb', 'fingers'].forEach(k => t[k].forEach(n => n.notes.forEach(([si, f]) => marks.append(s('rect', { class: 'gt-bg', x: x(n.pos) - 6, y: y(si) - 7, width: 12, height: 14 }), s('text', { class: 'gt-n' + (k === 'thumb' ? ' l' : ''), x: x(n.pos), y: y(si) + 4.5 }, String(f))))));
+  } };
 }
 
 /* Feel changes: pick the feels (tap to add, tap one in the list to take it out), their order and bars per feel.
@@ -79,11 +97,12 @@ function FeelBuilder(opts, changed) {
   return el;
 }
 
-/* Two pads, one per hand: the left keeps the beat, the right plays the part (F or ←, J or →, as in Two Drums).
+/* Two pads, one per hand: the left keeps the beat, the right plays the part (F or ←, J or →, as in Two Drums), or the
+   other way round (swap): onTap gets 'l' for the beat's line and 'r' for the part's, whichever hand has it.
    Taps only: the mic can't tell the hands apart. */
-function TwoPads(onTap, labels) {
-  const pads = { l: h('button', { class: 'td-pad l', type: 'button' }, 'Left: ' + labels.l), r: h('button', { class: 'td-pad r', type: 'button' }, 'Right: ' + labels.r) };
-  const fire = (side, ev) => { onTap(side, ev); pads[side].classList.add('flash'); setTimeout(() => pads[side].classList.remove('flash'), 80); };
+function TwoPads(onTap, labels, swap) {
+  const pads = { l: h('button', { class: 'td-pad l', type: 'button' }, 'Left: ' + (swap ? labels.r : labels.l)), r: h('button', { class: 'td-pad r', type: 'button' }, 'Right: ' + (swap ? labels.l : labels.r)) };
+  const fire = (side, ev) => { onTap(swap ? (side === 'l' ? 'r' : 'l') : side, ev); pads[side].classList.add('flash'); setTimeout(() => pads[side].classList.remove('flash'), 80); };
   Object.entries(pads).forEach(([side, el]) => el.addEventListener('pointerdown', ev => { ev.preventDefault(); fire(side, ev); }));
   const key = ev => {
     if (ev.repeat || covered() || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName))) return;
@@ -109,7 +128,7 @@ function gameBtn(ex, ctx) {
 
 tool('gym', {
   item: ['ex'], tab: 'rhythm', skill: 'tuplets', title: 'Rhythm gym', eyebrow: 'Rhythm · tuplets, polyrhythms, 16ths',
-  desc: 'Tuplets from triplets to septuplets, polyrhythms, every spot in the 16th grid, displaced clicks, echo and Dalcroze exercises that change under you. Guided bars alternate with silent ones, all over a felt 16th pulse.',
+  desc: 'Tuplets from triplets to septuplets, polyrhythms, every spot in the 16th grid, on the pads, on the guitar and in real music, displaced clicks, echo and Dalcroze exercises that change under you. The app plays along until you have it, then leaves you to it.',
   render(body, ctx) {
     const holder = h('div', { class: 'section' }); body.append(holder);
     let stopFn = null;
@@ -142,35 +161,59 @@ tool('gym', {
       const label = h('div', { class: 'prompt gym-label', text: ex.label(0, run, opts) });
       const builder = ex.feels ? FeelBuilder(opts, () => {
         E.setSetting('gymFeel', { seq: opts.seq.slice(), random: opts.random, seg: opts.seg });
-        if (!running) label.textContent = ex.label(0, run, opts);
+        if (!running) { label.textContent = ex.label(0, run, opts); show(); }
       }) : '';
       const status = h('div', { class: 'phase', role: 'status' });
-      const tl = Timeline(ex);
-      const stats = h('div', { class: 'gym-stats small mono' });
+      const tl = Timeline(ex), tab = ex.tab ? TabView(ex) : null;
+      const groove = ex.groove ? D.RHYTHMS.find(r => r.id === ex.groove) : null, strokes = groove ? grooveBar(groove, ex.per) : [], kit = groove ? { kit: kitFor(groove.region), region: groove.region } : null;
+      if (groove) prepare(Object.keys(groove.tracks).map(n => SOUND_FOR[n] || 'mid'), kit.kit, kit.region);
+      if (tab) tab.draw(ex.tab(0));
+      const stats = h('div', { class: 'gym-stats small mono' }), note = h('div', { class: 'small gym-note', role: 'status' }), cap = t => t[0].toUpperCase() + t.slice(1);
       const practiceBtn = h('button', { class: 'btn primary' }, '▶ Practise');
       const testBtn = h('button', { class: 'btn brass' }, 'Test');
       const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
       const setBpm = v => { bpm = Math.max(30, Math.min(220, Math.round(v))); tempoText(bpmLbl, bpm); const o = Object.assign({}, E.state.settings.gymBpm || {}); o[ex.id] = bpm; E.setSetting('gymBpm', o); };
       const hands = handsOf(ex);
       const twoOn = () => !!hands && !!E.state.settings.gymHands;
-      const howTxt = () => twoOn()
-        ? 'Filled circles: the app plays the line. Hollow: you play it alone. Top row: your right hand (' + hands.r + '); bottom row: your left hand (' + hands.l + '). Lines are your taps, green when on time.'
+      const swapOn = () => !!hands && !ex.tab && !!E.state.settings.gymSwap, handName = hd => ((hd === 'l') !== swapOn() ? 'left' : 'right') + ' hand';
+      const howTxt = () => ex.tab && !twoOn() ? 'Play the tab on your guitar with the mic on, or tap every note of both lines. Top row: the fingers; bottom row: the thumb. The mic hears when you play, not on which string.'
+        : twoOn()
+        ? 'Filled circles: the app plays the line. Hollow: you play it alone. Top row: your ' + handName('r') + ' (' + hands.r + '); bottom row: your ' + handName('l') + ' (' + hands.l + '). Lines are your taps, green when on time.'
         : (ex.hear ? 'Listen to the bar with filled circles, then play it back in the bar with hollow ones: only that bar counts. ' : 'Filled circles: the app plays your part. Hollow: you play it alone. ') + 'Lines are your notes, green when on time. Tap the pad or space bar, or switch on the mic and play.';
       const how = h('p', { class: 'small muted', text: howTxt() });
       const handsBox = hands ? h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: twoOn() ? true : null, onchange: e => {
         E.setSetting('gymHands', e.target.checked); how.textContent = howTxt();
+        if (running) go(running); else show();
+      } }), ex.tab ? 'Tap it with two hands: left the thumb’s line, right the fingers’' : 'Two hands: one taps the beat, the other your part') : '';
+      const swapBox = hands && !ex.tab ? h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: swapOn() ? true : null, onchange: e => {
+        E.setSetting('gymSwap', e.target.checked); how.textContent = howTxt();
         if (running) go(running);
-      } }), 'Two hands: left taps the beat, right your part') : '';
+      } }), 'Swap hands: the left plays your part') : '';
+      // how long the app plays along, and a tempo that goes up as you get it (src/gymguide.js)
+      const fades = !ex.guided && !ex.hear && ex.plan.length > 2;
+      const guideBox = fades ? h('div', { class: 'chips gym-row' }) : '', paintGuide = () => guideBox.replaceChildren(h('span', { class: 'small muted', text: 'The app plays with you' }), ...Object.keys(GUIDES).sort((a, b) => (a === 'need' ? -1 : b === 'need' ? 1 : a - b)).map(k => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(k === guideOf(E.state.settings.gymGuide)), onclick: () => { E.setSetting('gymGuide', k); paintGuide(); if (running === 'practice') go('practice'); } }, GUIDES[k])));
+      if (guideBox) paintGuide();
+      const growOn = () => E.state.settings.gymGrow !== false;
+      const growBox = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: growOn() ? true : null, onchange: e => E.setSetting('gymGrow', e.target.checked) }), 'Raise the tempo as I get it');
+      const hearTab = ex.tab ? h('button', { class: 'btn small', type: 'button', onclick: () => {
+        if (running) stop(); A.ensure(); A.fresh(); const open = E.STRINGS.map(q => q.midi), bd = 60 / bpm, t0 = A.now() + 0.1;
+        for (let b = 0; b < Math.max(2, Math.ceil(8 / ex.beats)); b++) tabNotes(ex.tab(b), open).forEach(n => A.note(n.midi, t0 + (b * ex.beats + n.pos) * bd, n.thumb ? 0.8 : 0.6, 1.2));
+      } }, '♪ Hear it on the guitar') : '';
+      const help = h('div', { class: 'card stack' }, h('h3', { text: 'Help and tempo' }), guideBox, growBox, h('p', { class: 'small muted', text: 'What you play on your own while practising counts, sixteen beats at a time.' }));
       // no pulse under a displaced click: it would give the beat away
       const f16 = ex.cat === 'displace' ? '' : h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: feel16On() ? true : null, onchange: e => E.setSetting('feel16', e.target.checked) }), 'Hear the small notes (soft pulse)');
-      card.append(label, tl.el, status, stats, padHolder, result,
-        f16 || handsBox ? h('div', { class: 'row' }, f16, handsBox) : '', gameBtn(ex, ctx) ? h('div', { class: 'row' }, gameBtn(ex, ctx)) : '');
-      holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how], side: builder ? h('div', { class: 'card' }, h('h3', { text: 'Your mix' }), builder) : null }));
+      card.append(label, tab ? tab.el : '', tl.el, status, stats, note, padHolder, result,
+        f16 || handsBox || hearTab ? h('div', { class: 'row' }, hearTab, f16, handsBox, swapBox) : '', gameBtn(ex, ctx) ? h('div', { class: 'row' }, gameBtn(ex, ctx)) : '');
+      holder.append(stage({ play: card, read: [h('p', { class: 'small', text: ex.desc }), how], side: [builder ? h('div', { class: 'card' }, h('h3', { text: 'Your mix' }), builder) : null, help].filter(Boolean) }));
       ctx.dock({ play: practiceBtn, extra: [testBtn], tempo: { label: bpmLbl, unit: '', nudge: d => setBpm(bpm + d) }, focus: label });
+
+      // the line to play, before anything starts
+      const show = () => { const k = ex.cat === 'real' ? 2 : 0, r = ex.pattern(k, run, opts); if (!running) tl.draw({ sub: pulseOf(ex, r) || 4, click: ex.click ? ex.click(k) : beatsClick(ex.beats), pattern: twoOn() && hands.right ? hands.right : ex.hear ? [] : r, left: twoOn() ? hands.left : null, rows: ex.tab ? hands : null, guided: true }); };
+      show();
 
       // shared engine for practice (open-ended) and test (fixed bars)
       function go(mode) {
-        stop(); result.innerHTML = ''; A.ensure(); run++;
+        stop(); result.innerHTML = ''; note.textContent = ''; A.ensure(); run++;
         const beatDur = () => 60 / bpm;
         const test = mode === 'test' ? testOf(ex, opts) : null, o = test ? test.opts : opts;
         const nBars = test ? test.bars + 1 : Infinity;
@@ -179,13 +222,14 @@ tool('gym', {
         const lat = (E.state.settings.latencyMs || 0) / 1000;
         let barStart = 0, curBar = null, rafId = 0, shift = 0; // shift: the steady delay learned as you play
         const less = (tp, d) => (d ? tp.map(t => t - d) : tp);
+        const guide = mode === 'practice' && fades ? GuideRun(ex.beats, guideOf(E.state.settings.gymGuide)) : null, alone = Stretches();
         const barPlan = b => {
           const k = b - 1; // bar 0 is a count-in
-          const guided = k < 0 ? false : test ? test.guided(k) : ex.guided ? ex.guided(k, o) : ex.plan[k % ex.plan.length];
+          const g = guide && k >= 0 ? guide.bar(k) : null, guided = k < 0 ? false : g ? g.guided : test ? test.guided(k) : ex.guided ? ex.guided(k, o) : ex.plan[k % ex.plan.length];
           const click = ex.click ? ex.click(Math.max(0, k)) : ex.poly ? beatsClick(ex.poly[1]) : beatsClick(ex.beats);
           // the count-in shows the first bar's grid, so nothing jumps on 1
-          const line = ex.pattern(Math.max(0, k), run, o), sub = pulseOf(ex, line);
-          return { k, guided, sub: sub || 4, pulse: sub, click: k < 0 ? beatsClick(ex.beats) : click, pattern: k < 0 ? [] : line, left: two && k >= 0 ? hands.left : null, cue: k >= 0 && !!ex.cue && ex.cue(k, run, o),
+          const line = two && hands.right ? hands.right : ex.pattern(Math.max(0, k), run, o), sub = pulseOf(ex, line);
+          return { k, guided, g, tab: ex.tab ? ex.tab(Math.max(0, k)) : null, app: groove && k >= 0 ? strokes.filter(q => groove.target === 'all' || q.name === groove.target).map(q => q.pos).filter((p, i, a) => a.indexOf(p) === i) : null, sub: sub || 4, pulse: sub, click: k < 0 ? beatsClick(ex.beats) : click, pattern: k < 0 ? [] : line, left: two && k >= 0 ? hands.left : null, rows: ex.tab && k >= 0 ? hands : null, cue: k >= 0 && !!ex.cue && ex.cue(k, run, o),
             label: k < 0 ? (ex.feels ? 'Count-in… first: ' + feelAt(0, run, o).name : 'Count-in…') : ex.label(k, run, o) };
         };
         // each note is judged by its own bar's window (src/tapscore.js); this one is for the bar on now
@@ -199,7 +243,7 @@ tool('gym', {
             if (pos >= -0.2 && pos <= ex.beats) tl.tap(Math.max(0, pos), ok, hand);
           }
         };
-        const pad = two ? TwoPads(onTap, hands) : TapPad(ev => onTap(null, ev), 'Tap here (or space bar)', { mic: true });
+        const pad = two ? TwoPads(onTap, hands, swapOn()) : TapPad(ev => onTap(null, ev), 'Tap here (or space bar)', { mic: true });
         padHolder.innerHTML = ''; padHolder.append(pad.el);
         const loop = A.Loop({
           steps: ex.beats, stepDur: beatDur, maxSteps: isFinite(nBars) ? nBars * ex.beats : 0,
@@ -208,9 +252,13 @@ tool('gym', {
             bar.click.filter(c => c.pos >= i && c.pos < i + 1).forEach(c => A.hit(c.hi || (c.pos === 0 && cycle === 0) ? 'clickHi' : 'click', t + (c.pos - i) * bd, 0.9));
             if (bar.cue && i === ex.beats - 1) A.hit('bell', t, 0.8);
             if (feel16On()) for (let k = 0; k < bar.pulse; k++) A.hit('hat', t + k * bd / bar.pulse, k ? 0.09 : 0.14);
+            if (groove && bar.k >= 0) strokes.filter(q => q.pos >= i && q.pos < i + 1).forEach(q => A.hit(SOUND_FOR[q.name] || 'mid', t + (q.pos - i) * bd, q.ch === 'X' ? 0.75 : 0.5, undefined, kit));
+            // the guitar's own notes, unless the mic is on: it would hear them as yours
+            const onGuitar = bar.guided && bar.tab && Mic.state !== 'on';
+            if (onGuitar) tabNotes(bar.tab, E.STRINGS.map(q => q.midi)).filter(n => n.pos >= i && n.pos < i + 1).forEach(n => A.note(n.midi, t + (n.pos - i) * bd, n.thumb ? 0.8 : 0.6, 1));
             bar.pattern.filter(p => p >= i && p < i + 1).forEach(p => {
               const at = t + (p - i) * bd;
-              if (bar.guided) A.hit('clave', at, 0.75);
+              if (bar.guided && !onGuitar) A.hit('clave', at, 0.75);
               // an echo's listening bar is the app's, not yours
               if (bar.k >= 0 && !(ex.hear && bar.guided)) expected.push({ t: at, pos: p, bar: bar.k, w: windowOf(bar.pattern, ex.beats, bd), ghost: !bar.guided, hand: 'r' });
             });
@@ -222,8 +270,8 @@ tool('gym', {
               const bar = barPlan(cycle);
               curBar = bar;
               barStart = A.heard();
-              tl.draw(bar); label.textContent = bar.label; label.classList.toggle('cue', !!bar.cue);
-              status.textContent = bar.k < 0 ? 'Count-in' : (ex.hear ? (bar.guided ? 'Listen' : 'Your turn') : bar.guided ? 'With the guide' : 'On your own') + (test ? ' · bar ' + (bar.k + 1) + ' of ' + test.bars : ' · bar ' + (bar.k + 1));
+              tl.draw(bar); if (tab) tab.draw(bar.tab); if (mode === 'practice') review(bar.k); label.textContent = bar.label; label.classList.toggle('cue', !!bar.cue);
+              status.textContent = bar.k < 0 ? 'Count-in' : (ex.hear ? (bar.guided ? 'Listen' : 'Your turn') : bar.guided ? (groove && !bar.pattern.length ? 'Listen' : 'With the guide') : 'On your own') + (bar.g ? ' · ' + (bar.g.n + 1) + ' of ' + bar.g.len : test ? ' · bar ' + (bar.k + 1) + ' of ' + test.bars : ' · bar ' + (bar.k + 1));
               status.className = 'phase' + (bar.guided || bar.k < 0 ? '' : ' ghost');
               // running accuracy over the last few bars
               if (mode !== 'test' && expected.length) {
@@ -232,7 +280,7 @@ tool('gym', {
                 shift = steadyDelay(mine, two ? tapsBy.r : taps);
                 if (two) {
                   const pct = hd => Math.round(scoreTaps(recent.filter(e => e.hand === hd), less(tapsBy[hd], shift), win(hd)).hitRate * 100) + '%';
-                  stats.textContent = recent.length ? 'Last bars on time: left ' + pct('l') + ' · right ' + pct('r') : '';
+                  stats.textContent = recent.length ? 'Last bars on time: ' + hands.l + ' ' + pct('l') + ' · ' + hands.r + ' ' + pct('r') : '';
                 } else {
                   const r = withShape(scoreTaps(recent, less(taps, shift), win()), beatDur());
                   stats.textContent = recent.length ? 'Last bars: ' + Math.round(r.hitRate * 100) + '% on time · ±' + Math.round(r.meanAbs * 1000) + ' ms' + (r.sixteenths ? ' · sounds like sixteenths' : '') : '';
@@ -242,6 +290,24 @@ tool('gym', {
           },
           onEnd: () => finish()
         });
+        // practice counts: how the bar before last went (its last notes are all in by now), and each stretch on your own
+        function review(k) {
+          const b = k - 2; if (b < 0) return;
+          const p = barPlan(b + 1), exp = expected.filter(e => e.bar === b);
+          const rate = () => (two ? ['r', 'l'] : [null]).map(hd => scoreTaps(hd ? exp.filter(e => e.hand === hd) : exp, less(hd ? tapsBy[hd] : taps, shift), win()).hitRate).reduce((x, y) => x + y, 0) / (two ? 2 : 1);
+          if (guide) guide.heard(b, taps.length ? rate() : null);
+          const bars = alone.add(b, ex.beats, !p.guided && !!exp.length); if (!bars) return;
+          const list = expected.filter(e => bars.includes(e.bar)), t0 = list[0].t - 0.2, t1 = list[list.length - 1].t + 0.2, near = tp => less(tp, shift).filter(t => t > t0 && t < t1);
+          if (near(taps).length < list.length * 0.3) return; // not playing just now
+          const sc = hd => withShape(scoreTaps(hd ? list.filter(e => e.hand === hd) : list, near(hd ? tapsBy[hd] : taps), win()), beatDur()).score;
+          const score = two ? (sc('l') + sc('r')) / 2 : sc(null), was = bpm;
+          E.record('tuplets', ex.id, score >= 0.7, two ? { score, hands: 2 } : { score });
+          if (hooks.signal) hooks.signal('gym:' + ex.id, { score });
+          ctx.tick(1);
+          if (growOn()) { const to = grow(bpm, score, ex.bpm); if (to !== bpm) setBpm(to); }
+          note.textContent = 'On your own: ' + Math.round(score * 100) + '%' + (bpm > was ? '. Up to ' + bpm + ' bpm.' : bpm < was ? '. Down to ' + bpm + ' bpm for now.' : '.');
+          if (expected.length > 1500) { expected.splice(0, 700); taps.splice(0, Math.max(0, taps.length - 900)); }
+        }
         const tick = () => { if (curBar) tl.head((A.heard() - barStart) / beatDur()); rafId = requestAnimationFrame(tick); };
         loop.start(); rafId = requestAnimationFrame(tick); ctx.setActive(true);
         running = mode;
@@ -279,10 +345,10 @@ tool('gym', {
           stop();
           const line = (name, x) => h('span', { class: 'small', text: name + ': ' + Math.round(x.res.hitRate * 100) + '% on time (' + Math.round(x.alone.hitRate * 100) + '% on your own) · ±' + Math.round(x.res.sd * 1000) + ' ms' + (x.res.hitRate ? ' · ' + describeOffset(x.res.mean * 1000) : '') + (x.res.extra ? ' ' + x.res.extra + ' extra taps.' : '') });
           result.append(h('div', { class: 'feedback ' + (ok ? 'ok' : 'no') },
-            h('div', { class: 'spread' }, h('b', { text: 'Score ' + Math.round(score * 100) + '%' }), h('span', { class: 'mono small', text: 'Left ' + Math.round(L.res.score * 100) + '% · right ' + Math.round(Rr.res.score * 100) + '%' })),
+            h('div', { class: 'spread' }, h('b', { text: 'Score ' + Math.round(score * 100) + '%' }), h('span', { class: 'mono small', text: cap(hands.l) + ' ' + Math.round(L.res.score * 100) + '% · ' + hands.r + ' ' + Math.round(Rr.res.score * 100) + '%' })),
             Rr.res.sixteenths ? h('span', { text: shapeText(ex) }) : '',
             delayText(Rr.off || L.off) ? h('span', { class: 'small', text: delayText(Rr.off || L.off) }) : '',
-            line('Left hand (' + hands.l + ')', L), line('Right hand (' + hands.r + ')', Rr)),
+            line(cap(handName('l')) + ' (' + hands.l + ')', L), line(cap(handName('r')) + ' (' + hands.r + ')', Rr)),
             OffsetChart(L.res.errs.concat(Rr.res.errs), Math.max(L.w, Rr.w)),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => go('test') }, 'Try again'),
               ok && score >= 0.85 ? h('button', { class: 'btn small brass', onclick: () => { setBpm(bpm + 4); go('test'); } }, '+4 bpm and again') : ''));
@@ -291,7 +357,7 @@ tool('gym', {
       practiceBtn.onclick = () => (running === 'practice' ? stop() : go('practice'));
       testBtn.onclick = () => go('test');
     }
-    const want = GYM.find(x => x.id === (ctx.params || {}).ex);
+    const want = gymById((ctx.params || {}).ex);
     if (want) open(want);
     else if (ctx.params && ctx.params.auto) { const it = pickFor('tuplets', ctx); open(GYM.find(x => x.id === (it && it.id)) || GYM[0]); }
     else list();

@@ -180,7 +180,8 @@ describe('more Dalcroze exercises', () => {
       const bar = DALCROZE.find(x => x.id === id).make(9);
       expect(bar(0).part).toEqual([]);
       for (let k = 1; k < 20; k++) {
-        const b = bar(k), all = b.part.concat(b.app).sort((x, y) => x - y);
+        const b = bar(k); if (k % 5 === 0) { expect(b.part).toEqual([]); expect(b.app.length).toBeGreaterThan(2); continue; } // a new rhythm, heard once first
+        const all = b.part.concat(b.app).sort((x, y) => x - y);
         expect(all).toEqual([...Array(4 * per).keys()].map(i => i / per));
         expect(b.part.length).toBeGreaterThan(1); expect(b.app[0]).toBe(0);
         expect(b.extra.map(e => e.pos)).toEqual(b.app);

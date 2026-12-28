@@ -10,7 +10,8 @@ const near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b
 describe('Polyrhythm switch', () => {
   it('is in the gym and offers every polyrhythm there', () => {
     expect(GYM).toContain(POLYSWITCH);
-    GYM.filter(x => x.poly).forEach(x => expect(RATIOS[x.id]).toEqual(x.poly));
+    GYM.filter(x => x.poly && x.cat === 'poly').forEach(x => expect(RATIOS[x.id]).toEqual(x.poly));
+    GYM.filter(x => x.poly).forEach(x => expect(Object.values(RATIOS), x.id).toContainEqual(x.poly)); // on the guitar and in real music too
   });
 
   it('makes well-formed rounds for every kind, preset and length, the same every time', () => {

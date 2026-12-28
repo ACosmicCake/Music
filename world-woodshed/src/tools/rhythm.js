@@ -1,4 +1,4 @@
-import { scoreTaps } from '../tapscore.js';
+import { scoreTaps, steadyDelay } from '../tapscore.js';
 import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
@@ -584,17 +584,20 @@ tool('rhythmid', {
   }
 });
 
+const GAPS = [2, 4, 8, 16]; // bars without the click
 tool('clock', {
   tab: 'rhythm', skill: 'clock', title: 'Internal clock', eyebrow: 'Rhythm · time feel',
-  desc: 'Tap every beat. After two bars the click disappears for four bars. Keep going until it comes back.',
+  desc: 'Tap every beat. After two bars the click disappears, for as many bars as you choose. Keep going until it comes back.',
   render(body, ctx) {
     const card = h('div', { class: 'card' }); body.append(card);
     let loop = null, padObj = null, item = ctx.params.tempo ? E.universe('clock').find(x => x.id === ctx.params.tempo) : pickFor('clock', ctx);
-    const tempoSel = h('div', { class: 'chips' });
+    const tempoSel = h('div', { class: 'chips' }), gapSel = h('div', { class: 'chips' }), gapOf = () => (GAPS.includes(E.state.settings.clockGap) ? E.state.settings.clockGap : 4);
+    const paintGap = () => gapSel.replaceChildren(...GAPS.map(n => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(n === gapOf()), onclick: () => { E.setSetting('clockGap', n); paintGap(); } }, n + ' bars')));
+    paintGap();
     const info = h('div', { class: 'phase', role: 'status' });
     const startBtn = h('button', { class: 'btn primary' }, '▶ Start');
     const padHolder = h('div', { class: 'pad-live' }), result = h('div', { class: 'stack' });
-    card.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoSel), info, padHolder, result);
+    card.append(h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tempo' }), tempoSel, h('span', { class: 'eyebrow', text: 'Silence' }), gapSel), info, padHolder, result);
     function renderTempos() {
       tempoSel.innerHTML = '';
       E.universe('clock').slice().sort((a, b) => +a.id - +b.id).forEach(x => {
@@ -606,20 +609,21 @@ tool('clock', {
     startBtn.onclick = () => {
       if (loop) { stop(); info.textContent = ''; return; }
       stop(); A.ensure(); result.innerHTML = ''; startBtn.textContent = '■ Stop';
-      const bpm = +item.id, beat = 60 / bpm, taps = [], expected = [];
+      const bpm = +item.id, beat = 60 / bpm, taps = [], expected = [], heard = [], gap = gapOf(), back = 8 + gap * 4;
       const lat = (E.state.settings.latencyMs || 0) / 1000;
       padObj = TapPad(ev => taps.push(tapTime(ev, lat)), undefined, { mic: true }); padHolder.append(padObj.el);
-      const total = 8 + 16 + 4;
+      const total = back + 4;
       loop = A.Loop({
         steps: total, stepDur: () => beat, maxSteps: total,
         onStep: (i, t) => {
-          const audible = i < 8 || i >= 24;
+          const audible = i < 8 || i >= back;
           if (audible) A.hit(i % 4 === 0 ? 'clickHi' : 'click', t, 0.9);
-          if (i >= 8 && i < 24) expected.push({ t, beat: i });
+          if (i >= 8 && i < back) expected.push({ t, beat: i }); else if (i < 8) heard.push({ t });
         },
-        onVisual: i => { info.textContent = i < 8 ? 'Click on — bar ' + (Math.floor(i / 4) + 1) + ' of 2' : i < 24 ? 'Silent — bar ' + (Math.floor((i - 8) / 4) + 1) + ' of 4. Keep tapping.' : 'Click is back: how close were you?'; },
+        onVisual: i => { info.textContent = i < 8 ? 'Click on: bar ' + (Math.floor(i / 4) + 1) + ' of 2' : i < back ? 'Silent: bar ' + (Math.floor((i - 8) / 4) + 1) + ' of ' + gap + '. Keep tapping.' : 'Click is back: how close were you?'; },
         onEnd: () => {
-          const res = scoreTaps(expected, taps, beat * 0.45);
+          // a steady delay between the click and your taps, while you could hear it, is the speaker's or the screen's
+          const late = steadyDelay(heard, taps), res = scoreTaps(expected, taps.map(t => t - late), beat * 0.45);
           const lastHits = res.errs.slice(-4).filter(x => x.d !== null);
           const drift = lastHits.length ? lastHits.reduce((a, x) => a + x.d, 0) / lastHits.length * 1000 : 0;
           const score = Math.max(0, Math.min(1, res.hitRate * 0.5 + Math.max(0, 1 - res.meanAbs * 1000 / 80) * 0.5));

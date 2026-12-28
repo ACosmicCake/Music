@@ -33,6 +33,7 @@ import './tools/notenames.js';
 import './tools/composing.js';
 import './tools/composing2.js';
 import './tools/compwrite.js';
+import './tools/rhythmdict.js';
 import './tools/study.js';
 import './tools/notate.js';
 import './tools/drills.js';

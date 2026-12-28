@@ -5,6 +5,7 @@ import { gymItems } from './content/gym.js';
 import { dictationItems } from './content/dictation.js';
 import { noteNameItems } from './content/notenames.js';
 import { intervalItems, chordItems, jobItems } from './content/composing.js';
+import { rhythmDictItems } from './content/rhythmdict.js';
 import { numeralItems, lineItems, motifItems, phraseItems, nokeyItems } from './content/composing2.js';
 import { cleanStudy } from './studystate.js';
 import { SCHEMA, migrate, merge, digest, stampKeys, keyCache } from './sync.js';
@@ -35,6 +36,7 @@ const SKILLS = {
   rhythmTap: { name: 'Rhythm feel', cat: 'rhythm', tool: 'rhythms', qpm: 2 },
   rhythmId: { name: 'Rhythm ID', cat: 'rhythm', tool: 'rhythmid', qpm: 4 },
   clock: { name: 'Internal clock', cat: 'rhythm', tool: 'clock', qpm: 2 },
+  rhythmDict: { name: 'Rhythm dictation', cat: 'rhythm', tool: 'rhythmdict', qpm: 2 },
   tuplets: { name: 'Tuplets & 16ths', cat: 'rhythm', tool: 'gym', qpm: 1 },
   fretboard: { name: 'Fretboard notes', cat: 'play', tool: 'fretboard', qpm: 10 },
   callresp: { name: 'Call & response', cat: 'play', tool: 'callresp', qpm: 4 },
@@ -151,6 +153,7 @@ function universe(skill) {
     case 'motif': list = motifItems(); break;
     case 'phrasemap': list = phraseItems(); break;
     case 'nokey': list = nokeyItems(); break;
+    case 'rhythmDict': list = rhythmDictItems(); break;
     case 'tuplets': list = gymItems(); break;
     case 'atlas':
       D.REGIONS.forEach(r => r.facts.forEach((f, i) => list.push({ id: r.id + ':' + i, label: r.name + ': ' + f.q, tier: 1, region: r.id })));
