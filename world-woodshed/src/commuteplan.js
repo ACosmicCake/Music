@@ -53,6 +53,8 @@ export function commuteBlocks(blocks) {
       case 'phrases': return as('away', { drill: 'sing' }, 'Sing the degrees');
       case 'technique': return as('away', { drill: 'fingers' }, 'Finger independence, tapping on your leg');
       case 'free': return as('away', { drill: 'visualise' });
+      case 'finish': return as('spell', {}, 'Name the notes of the chords, instead of landing on them');
+      case 'chartread': return as('spell', {}, 'Name the notes of the chords, instead of reading a chart');
       case 'callresp': return as('dictation', {}, 'Hear it and write it back, instead of playing it back');
       case 'drill': {
         const d = (D.DRILLS || []).find(x => x.id === p.drill);

@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const NEEDS_GUITAR = ['scalewarm', 'technique', 'callresp', 'drill', 'free', 'transcribe', 'metronome', 'explorer', 'drone'];
+const NEEDS_GUITAR = ['scalewarm', 'technique', 'callresp', 'finish', 'chartread', 'drill', 'free', 'transcribe', 'metronome', 'explorer', 'drone'];
 
 describe('commuteBlocks', () => {
   it('swaps guitar blocks, and a swapped block no longer grades the planned item', () => {

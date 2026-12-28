@@ -63,6 +63,10 @@ export const BLOCKS = {
   nearby: { name: 'Chord tones nearby', cat: 'fret', tool: 'nearby', skill: 'nearby', minutes: 5, fields: [], desc: 'Find a chord’s 3rd, 5th and 7th without moving your hand.' },
   fretboard: { name: 'Fretboard notes', cat: 'fret', tool: 'fretboard', skill: 'fretboard', minutes: 6, fields: [], desc: 'Find any note on any string, fast.' },
   explorer: { name: 'Chords & scales on the neck', cat: 'fret', tool: 'explorer', skill: 'fretboard', minutes: 8, fields: [], desc: 'Map a scale or chord across the whole neck and play through it.' },
+  finish: { name: 'Finish the phrase', cat: 'music', tool: 'finish', skill: 'finish', minutes: 6, fields: [], desc: 'Carry on a phrase and land on a named note of the next chord.' },
+  chartread: { name: 'Chord charts', cat: 'read', tool: 'chartread', skill: 'chartread', minutes: 8, fields: [], desc: 'Read a new chord chart in time with the band.' },
+  spell: { name: 'Spell it', cat: 'study', tool: 'spell', skill: 'spell', minutes: 4, fields: [], desc: 'The notes inside chords, by name.' },
+  theoryquiz: { name: 'Lesson questions', cat: 'study', tool: 'theoryquiz', skill: 'theory', minutes: 3, fields: [], desc: 'Questions from the lessons you have done, before you forget them.' },
   drill: { name: 'Style drill', cat: 'music', tool: 'drill', skill: null, minutes: 10, fields: ['drill'], desc: 'An exercise from one of the styles: a backing loop, rotating variations and a tempo ladder.' },
   repertoire: { name: 'Repertoire & improvising', cat: 'music', tool: 'repertoire', skill: 'repertoire', minutes: 15, fields: ['tune'], desc: 'Loop a tune\'s changes in its groove and improvise over them.' },
   piece: { name: 'Your song', cat: 'music', tool: 'piece', skill: 'pieces', minutes: 15, fields: [], desc: 'A piece from your songs that you are learning: its score, notes and pages, and when it is due again.' },
@@ -85,7 +89,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'chartread', 'notenames', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'finish', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',

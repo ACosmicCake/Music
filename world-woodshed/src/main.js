@@ -37,6 +37,8 @@ import './tools/rhythmdict.js';
 import './tools/changes.js';
 import './tools/neck.js';
 import './tools/singplay.js';
+import './tools/respond.js';
+import './tools/theory.js';
 import './tools/study.js';
 import './tools/notate.js';
 import './tools/drills.js';

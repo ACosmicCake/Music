@@ -47,3 +47,9 @@ html.mini.mini-side .ans-row .choice { min-height: 30px; }
 html.mini.mini-side .ans-row.long { grid-template-columns: 1fr 1fr; }
 html.mini.mini-side .ans-row.long .choice b { font-size: 0.62rem; }
 html.mini.mini-side .cq-head { justify-content: flex-end; }
+/* a question with no staff (Spell it, until it is answered): the whole width */
+html.mini.mini-side .cq-card:has(> .cq-staff:is(:empty, [hidden])) { grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; }
+html.mini.mini-side .cq-card:has(> .cq-staff:is(:empty, [hidden])) > * { grid-column: 1; }
+html.mini.mini-side .cq-card:has(> .cq-staff:is(:empty, [hidden])) .ans-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.mini.mini-side .cq-card:has(> .cq-staff:is(:empty, [hidden])) .cq-head { justify-content: space-between; }
+html.mini.mini-side .cq-card:has(> .cq-staff:is(:empty, [hidden])) .cq-head .prompt { display: block; }

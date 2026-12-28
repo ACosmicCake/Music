@@ -19,7 +19,8 @@ describe('kindOf', () => {
     expect(kindOf('technique', 'technique')).toBe('technique');
     expect(kindOf('tower', 'intervals')).toBe('intervals');
     expect(kindOf('tightrope', 'tuplets')).toBe('gym');
-    expect(kindOf('chartread', 'reading')).toBe('sightread');
+    expect(kindOf('chartread', 'chartread')).toBe('chartread');
+    expect(kindOf('opening', 'reading')).toBe('sightread');
     expect(kindOf('tuner', null)).toBe(null);
     expect(kindOf('rest', null)).toBe(null);
   });

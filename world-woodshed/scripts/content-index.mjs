@@ -15,7 +15,7 @@ const FILES = {
 export const INDEX_FIELDS = {
   techniques: ['id', 'name', 'family', 'styles', 'summary'],
   drills: ['id', 'style', 'players', 'name', 'focus', 'level', 'minutes', 'goal', 'tempo', 'backing'],
-  lessons: ['id', 'level', 'minutes', 'title', 'summary', 'tier', 'styles', 'practice']
+  lessons: ['id', 'level', 'minutes', 'title', 'summary', 'tier', 'styles', 'practice', 'questions']
 };
 const dir = new URL('../src/content/', import.meta.url);
 
@@ -26,7 +26,7 @@ export async function buildIndex(fresh = false) {
     for (const f of files) {
       const url = new URL(f, dir).href + (fresh ? '?t=' + Date.now() : '');
       const list = (await import(url)).default;
-      list.forEach(x => out[kind].push(Object.fromEntries(INDEX_FIELDS[kind].filter(k => k in x).map(k => [k, x[k]]))));
+      list.forEach(x => out[kind].push(Object.assign(Object.fromEntries(INDEX_FIELDS[kind].filter(k => k in x).map(k => [k, x[k]])), kind === 'lessons' ? { questions: (x.check || []).length } : {})));
     }
   }
   return out;

@@ -1,0 +1,36 @@
+/* Call & response and Finish the phrase (src/tools/respond.js) */
+.rs-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--sunk); min-height: 52px; }
+.rs-you .rs-now { background: var(--brass-soft, var(--sunk)); outline: 2px solid var(--brass); }
+.rs-state { font: 700 1.25rem var(--font-display, inherit); }
+.rs-dots { display: flex; gap: 6px; }
+.rs-dots[hidden] { display: none; }
+.rs-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+.rs-dots i.on { background: var(--brass); }
+.rs-slots { gap: 6px; min-height: 34px; }
+.rs-slots .chip { pointer-events: none; min-width: 2.4em; justify-content: center; }
+.rs-slots .chip.right { background: var(--good-soft); border-color: var(--good); }
+.rs-slots .chip.near { border-color: var(--brass); }
+.rs-slots .chip.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.rs-chords { display: flex; align-items: center; gap: 12px; font-size: 1.1rem; }
+.rs-chord { font: 700 1.6rem var(--font-display, inherit); padding: 2px 12px; border-radius: 10px; border: 2px solid transparent; }
+.rs-chord.on { border-color: var(--brass); }
+.rs-next { min-height: 1.4em; margin: 0; }
+html.mini .rs-card { gap: 5px; }
+html.mini .rs-now { min-height: 34px; padding: 3px 10px; }
+html.mini .rs-state { font-size: 1rem; }
+html.mini .rs-chord { font-size: 1.1rem; padding: 0 8px; }
+html.mini .rs-next { font-size: 0.72rem; line-height: 1.2; min-height: 1.2em; }
+html.mini .rs-slots { min-height: 26px; gap: 3px; }
+html.mini .rs-slots .chip { min-height: 24px; padding: 0 6px; font-size: 0.75rem; }
+html.mini .rs-card .feedback { padding: 5px 8px; font-size: 0.8rem; }
+html.mini:not(.mini-side) .rs-card .fretboard { min-width: 400px; }
+/* the question (no mic) on one line, in the place of what it isn't about */
+.rs-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+html.mini .rs-ask { flex-wrap: nowrap; }
+html.mini .rs-ask .row { flex-wrap: nowrap; gap: 4px; }
+html.mini .rs-ask .btn { min-height: 34px; padding: 2px 9px; }
+html.mini .rs-slots:has(+ .rs-ask:not([hidden])), html.mini .rs-next:empty { display: none; }
+html.mini-side .rs-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+html.mini-side .rs-card > * { grid-column: 1 / -1; }
+html.mini-side .rs-card > .rs-chords { grid-column: 1; }
+html.mini-side .rs-card > .rs-chords + .rs-now { grid-column: 2; }

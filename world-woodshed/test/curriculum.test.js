@@ -368,3 +368,24 @@ describe('a tempo per variation', () => {
     expect(E.techState('altpick').best).toBe(80);
   });
 });
+
+describe('the other trainers', () => {
+  const TYPES = ['callresp', 'finish', 'singplay', 'rhythmid', 'rhythmdict', 'clock', 'notenames', 'chartread', 'spot', 'nearby', 'spell', 'theoryquiz', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'];
+  const inPlan = m => Cur.planSession(m).blocks.filter(b => TYPES.includes(b.type));
+  it('leaves a short session alone and brings one into a longer one, with a reason', () => {
+    for (let i = 0; i < 20; i++) expect(inPlan(8)).toHaveLength(0);
+    const runs = Array.from({ length: 20 }, () => inPlan(30));
+    expect(runs.filter(x => x.length).length).toBeGreaterThan(14);
+    runs.flat().forEach(b => expect(b.reason).toMatch(/mastered/));
+  });
+  it('goes round them rather than giving the same one', () => {
+    expect(new Set(Array.from({ length: 40 }, () => inPlan(45).map(b => b.type)).flat()).size).toBeGreaterThan(4);
+  });
+  it('waits for the skill a trainer builds on, and for lesson questions that are due', () => {
+    const got = new Set(Array.from({ length: 200 }, () => Cur.trainerPick().k));
+    ['chordread', 'nokey', 'nearby', 'finish', 'theory'].forEach(k => expect(got.has(k), k).toBe(false));
+  });
+  it('never puts two blocks of one kind of trainer in a session', () => {
+    for (let i = 0; i < 40; i++) { const t = inPlan(60).map(b => b.type); expect(new Set(t).size).toBe(t.length); }
+  });
+});

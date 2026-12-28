@@ -309,6 +309,7 @@ function drawLesson(root, l, opts) {
       opts2.forEach(o => grid.append(h('button', { class: 'choice wide', onclick: ev => {
         if (grid.dataset.done) return; grid.dataset.done = '1'; answered++;
         const ok = o === c.a; if (ok) right++;
+        E.record('theory', l.id + ':' + qi, ok); // it comes back later, in Lesson questions
         grid.querySelectorAll('button').forEach(b => { b.disabled = true; if (b.textContent === c.a) b.classList.add('correct'); });
         if (!ok) ev.currentTarget.classList.add('wrong');
         fb.hidden = false; fb.textContent = ok ? 'Correct.' : 'The answer is: ' + c.a + '.';
