@@ -50,8 +50,9 @@ public class PlaybackService extends Service {
         try {
             ServiceCompat.startForeground(this, ID, n, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0);
         } catch (Exception e) {
-            // Android refused (started from the background on Android 12 and later): the sound still plays,
-            // only without the protection, as before
+            // Android refused: the sound still plays, only without the protection. Started with startService,
+            // stopping it here is safe (PlaybackPlugin.start)
+            ExitLog.note(this, "playing notification refused: " + e);
             stopSelf();
         }
         return START_NOT_STICKY;

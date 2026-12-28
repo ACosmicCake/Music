@@ -3,7 +3,6 @@ package io.github.acosmiccake.worldwoodshed;
 import android.content.Intent;
 import android.os.Build;
 import android.webkit.WebView;
-import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -24,7 +23,12 @@ public class PlaybackPlugin extends Plugin {
     @PluginMethod
     public void start(PluginCall call) {
         Intent i = new Intent(getContext(), PlaybackService.class).putExtra(PlaybackService.EXTRA_TITLE, call.getString("title", "Playing"));
-        try { ContextCompat.startForegroundService(getContext(), i); } catch (Exception e) { /* refused: play on as before */ }
+        // startService, not startForegroundService: a service started that way must call startForeground within
+        // seconds and must not be stopped before it does, or Android closes the whole app ("did not then call
+        // Service.startForeground"), which could happen when the screen locked just as the sound began. Started
+        // plainly it only becomes a foreground service if Android allows it, and otherwise nothing happens. This
+        // is allowed only while the app is on screen; from the background it is refused, and the sound plays on.
+        try { getContext().startService(i); } catch (Exception e) { /* refused: play on as before */ }
         priority(true);
         call.resolve();
     }
