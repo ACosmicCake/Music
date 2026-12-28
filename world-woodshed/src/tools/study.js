@@ -22,6 +22,7 @@ import { songFromFiles, isReading, fixNotes } from '../ui/library.js';
 const MAX_STAVES = 4;
 const field = (label, el) => h('label', { class: 'field' }, h('span', { text: label }), el);
 const PHASES = [['listen', 'Listen'], ...LAYERS.map(l => [l.id, l.name]), ['sum', 'Look back']];
+const EXTRA = new Set(LAYERS.filter(l => l.extra).map(l => l.id));
 const QUALS = ['maj', 'min', 'dim', 'aug', '7', 'maj7', 'm7', 'm7b5', 'dim7'];
 const keyFor = src => (src.starter ? 's:' + src.starter : src.file ? 'f:' + src.entry + ':' + src.file : 'e:' + src.entry);
 const tierOf = skill => E.unlockedTier(skill);
@@ -97,10 +98,10 @@ function studyPage(body, ctx, st, xml, whole, mountView, toList) {
 
   /* the score on show */
   const bars = (a, b) => [a, Math.min(sec.to, Math.max(b, a + 1))];
-  async function show(a, b, line) {
-    if (!view || (shown && shown[0] === a && shown[1] === b)) { if (view) view.frame(null); return; }
-    shown = [a, b];
-    try { await view.show(a, b, isMini() ? 0.5 : wide() ? 0.85 : 0.65, line); } catch (e) { console.error(e); toast('These bars could not be drawn'); }
+  async function show(a, b, line, only = null) {
+    if (!view || (shown && shown[0] === a && shown[1] === b && shown[2] === only)) { if (view) view.frame(null); return; }
+    shown = [a, b, only];
+    try { await view.show(a, b, isMini() ? 0.5 : wide() ? 0.85 : 0.65, line, only); } catch (e) { console.error(e); toast('These bars could not be drawn'); }
   }
   /* the bars round a spot: as many as fit on a line, the spot among them */
   function around(spot) {
@@ -113,15 +114,21 @@ function studyPage(body, ctx, st, xml, whole, mountView, toList) {
   const draw = fn => { drawing = drawing.then(() => (dead ? null : fn())).catch(e => console.error(e)); return drawing; };
   const paintSpot = (spot, as) => draw(async () => {
     if (!view) return;
+    if (spot.whole) {
+      const told = as === 'ask' ? [] : spot.reveal || [];
+      view.paint([{ notes: spot.beside || [], as: 'with' }, { notes: spot.notes.filter(n => !told.includes(n)), as: spot.reveal && as !== 'ask' ? 'with' : as }, { notes: told, as }]); shown = null;
+      await show(sec.from, sec.to, false, staff); view.frame(null); // the melody alone, so the question stays in sight
+      return;
+    }
     const [from, to, a, b] = around(spot);
     view.paint([{ notes: spot.notes, as }]); shown = null;
     await show(...bars(from, to), true);
     view.frame(Array.from({ length: b - a }, (_, i) => a + i));
   });
-  const showAll = () => draw(async () => { if (!view) return; view.paint([]); shown = null; await show(sec.from, sec.to); view.frame(null); });
+  const showAll = only => draw(async () => { if (!view) return; view.paint([]); shown = null; await show(sec.from, sec.to, false, only); view.frame(null); });
 
   /* hearing what is on show, or the whole passage */
-  const range = () => { if (cur && !['listen', 'sum'].includes(phase)) { const [a, b] = around(cur.spot); return [score.bars[a].s, score.bars[b - 1].s + score.bars[b - 1].len]; } return [sec.s, sec.e]; };
+  const range = () => { if (cur && !cur.spot.whole && !['listen', 'sum'].includes(phase)) { const [a, b] = around(cur.spot); return [score.bars[a].s, score.bars[b - 1].s + score.bars[b - 1].len]; } return [sec.s, sec.e]; };
   const speed = () => Math.max(30, Math.min(200, Math.round((st.bpm || score.bpm || 80))));
   function stop() { if (stopIt) { const f = stopIt; stopIt = null; f(); } }
   function togglePlay() {
@@ -134,10 +141,12 @@ function studyPage(body, ctx, st, xml, whole, mountView, toList) {
 
   /* ---------- the steps of a passage ---------- */
   function drawStrip() {
-    strip.replaceChildren(h('span', { class: 'gs-where', text: sec.name }), ...PHASES.map(([id, name]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': id === phase ? 'true' : 'false', onclick: () => enter(id) }, name + (id !== 'sum' && doneWith(id) ? ' ✓' : ''))));
+    strip.replaceChildren(h('span', { class: 'gs-where', text: sec.name }), ...phases().map(([id, name]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': id === phase ? 'true' : 'false', onclick: () => enter(id) }, name + (id !== 'sum' && doneWith(id) ? ' ✓' : ''))));
     const on = strip.querySelector('[aria-pressed=true]'); if (on) strip.scrollLeft = Math.max(0, on.offsetLeft - 90);
   }
   const doneWith = id => (id === 'listen' ? !!(st.words[sec.i + '/notice'] || {}).x : (st.finished || {})[sec.i + '/' + id] || Object.keys(st.done).filter(k => k.startsWith(sec.i + '/' + id + ':')).length >= Math.min(4, choose(spots(id)).length || 9));
+  // the layers with something in them here: Phrases, Motifs and the like are left out when there is nothing to ask
+  const phases = () => PHASES.filter(([id]) => !EXTRA.has(id) || spots(id).length);
   const cache = new Map();
   const spots = id => { const k = sec.i + id; if (!cache.has(k)) cache.set(k, spotsOf(score, sec, id, staff)); return cache.get(k); };
   function setNext(text, go, on = true) { nextBtn.textContent = text; nextBtn.go = go; nextBtn.disabled = !on; }
@@ -167,32 +176,34 @@ function studyPage(body, ctx, st, xml, whole, mountView, toList) {
     prompt.textContent = 'Listen twice, then write what you notice'; sub.textContent = 'Where is the highest point? Where does it rest? What comes back? There is no wrong answer: this is to compare with later.';
     showAll();
     work.append(writing('notice', 'What you notice', 4, 'It starts low and…'));
-    setNext('Intervals →', () => enter('intervals'));
+    const next = phases()[1];
+    setNext(next[1] + ' →', () => enter(next[0]));
   }
   /* the end of a layer */
   function over(l, text, more) {
-    cur = null; hintBtn.hidden = true; const i = PHASES.findIndex(p => p[0] === phase), [nid, nname] = PHASES[i + 1];
+    cur = null; hintBtn.hidden = true; const ps = phases(), [nid, nname] = ps[ps.findIndex(p => p[0] === phase) + 1];
     prompt.textContent = l.name + ' in ' + sec.name.toLowerCase(); sub.textContent = text || '';
-    showAll();
+    showAll(wide() ? undefined : staff); // on a phone the melody is enough here
     const mine = foundIn(l.id);
     work.replaceChildren(...(mine.length ? [h('div', { class: 'gs-list' }, mine)] : []), more ? h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: more }, 'Ask me more')) : '');
     setNext(nname + ' →', () => enter(nid)); drawStrip();
   }
 
   /* ---------- one spot ---------- */
-  const steps = s => (s.layer === 'intervals' ? intervalSteps(s.iv.num > 8 ? 12 : 8, 'name') : s.layer === 'chords' ? chordSteps(s.clean ? s.notes : s.chord.tones.filter(Boolean).concat(s.notes), QUALS, s.chord.inv !== null) : jobSteps(Object.keys(JOBS)));
-  const right = s => (s.layer === 'intervals' ? [s.iv.num, s.iv.q] : s.layer === 'chords' ? [s.chord.root.L + ':' + s.chord.root.alter, s.chord.q].concat(s.chord.inv !== null ? [s.chord.inv] : []) : [s.kind]);
-  const hintsOf = s => (s.layer === 'intervals' ? intervalHints(s.iv) : s.layer === 'chords' ? chordHints(s.chord, classes(s.chord.tones.filter(Boolean))).map((t, i) => (i === 0 && !s.clean ? 'Look at the notes that sound longest and come back; one or two only pass by. ' + t : t)) : jobHints(s.job, s.seg.sym));
-  const answerOf = s => (s.layer === 'intervals' ? intervalWhy(s.iv) : s.layer === 'chords' ? chordWhy(s.chord) : jobWhy(s.job, s.seg.sym));
+  const steps = s => (s.steps ? s.steps.map(x => ({ label: x.label, byNumber: x.byNumber, options: () => x.options })) : s.layer === 'intervals' ? intervalSteps(s.iv.num > 8 ? 12 : 8, 'name') : s.layer === 'chords' ? chordSteps(s.clean ? s.notes : s.chord.tones.filter(Boolean).concat(s.notes), QUALS, s.chord.inv !== null) : jobSteps(Object.keys(JOBS)));
+  const right = s => (s.right ? s.right : s.layer === 'intervals' ? [s.iv.num, s.iv.q] : s.layer === 'chords' ? [s.chord.root.L + ':' + s.chord.root.alter, s.chord.q].concat(s.chord.inv !== null ? [s.chord.inv] : []) : [s.kind]);
+  const hintsOf = s => (s.hints ? s.hints : s.layer === 'intervals' ? intervalHints(s.iv) : s.layer === 'chords' ? chordHints(s.chord, classes(s.chord.tones.filter(Boolean))).map((t, i) => (i === 0 && !s.clean ? 'Look at the notes that sound longest and come back; one or two only pass by. ' + t : t)) : jobHints(s.job, s.seg.sym));
+  const answerOf = s => (s.answer ? s.answer : s.layer === 'intervals' ? intervalWhy(s.iv) : s.layer === 'chords' ? chordWhy(s.chord) : jobWhy(s.job, s.seg.sym));
   function ask() {
     settle();
+    const alone = queue.length === 1 && !asked.length; // the only spot of its kind is yours to find
     if (ans) { ans.cleanup(); ans = null; }
     const l = layerOf(phase), spot = queue.shift();
     if (!spot) return over(l, 'That is ' + l.name.toLowerCase() + ' for these bars. What you found is listed below and stays with the score.');
     stop(); asked.push(spot.key);
-    cur = { spot, used: 0, tries: 0, stage: st.stage[phase].stage, t0: performance.now(), hints: hintsOf(spot) };
+    cur = { spot, used: 0, tries: 0, stage: alone && st.stage[phase].stage === 'worked' ? 'joint' : st.stage[phase].stage, t0: performance.now(), hints: hintsOf(spot) };
     const at = spot.layer === 'jobs' ? spot.job.at : spot.s;
-    prompt.textContent = l.ask; sub.textContent = placeText(score, at)[0].toUpperCase() + placeText(score, at).slice(1) + (queue.length ? ', ' + queue.length + ' more after this' : ', the last one here');
+    prompt.textContent = spot.ask || l.ask; sub.textContent = placeText(score, at)[0].toUpperCase() + placeText(score, at).slice(1) + (queue.length ? ', ' + queue.length + ' more after this' : ', the last one here');
     paintSpot(spot, 'ask'); drawStrip(); card.scrollIntoView({ block: 'start' });
     const hintsBox = h('div', { class: 'cq-hints small', 'aria-live': 'polite' }), ansBox = h('div'), after = h('div', { class: 'stack' });
     cur.hintsBox = hintsBox; cur.after = after; cur.ansBox = ansBox;
@@ -212,22 +223,22 @@ function studyPage(body, ctx, st, xml, whole, mountView, toList) {
   const paintHint = () => { hintBtn.hidden = !cur || cur.over || cur.used >= cur.hints.length; hintBtn.textContent = cur && cur.used ? 'Hint ' + (cur.used + 1) : 'Hint'; };
   function hint() { if (!cur || cur.over || cur.used >= cur.hints.length) return; cur.hintsBox.append(h('p', { text: cur.hints[cur.used] })); cur.used++; paintHint(); }
   function answer(got) {
-    const s = cur.spot, want = right(s), hit = want.map((w, i) => String(w) === String(got[i])), ok = hit.every(Boolean);
+    const s = cur.spot, want = right(s), hit = want.map((w, i) => String(w) === String(got[i])), other = (s.also || []).find(x => x[0] === String(got[0])), ok = hit.every(Boolean) || !!other;
     cur.tries++;
     if (cur.first === undefined) cur.first = ok;
     if (!ok && cur.tries < 2) {
       // a second look, with what was right said
-      const part = s.layer === 'intervals' ? (hit[0] ? 'The number is right. Look at the quality again.' : 'Not yet. Start again from the number.') : s.layer === 'chords' ? (hit[0] ? 'The root is right. ' + (hit[1] ? 'Look again at what is at the bottom.' : 'Look at the kind of chord again.') : 'That note isn’t the root. Try the stack of thirds again.') : got[0] === 'chord' ? 'It isn’t in the chord. Look at how it comes and goes.' : 'Not that one. Look at both sides of it again.';
+      const part = s.steps ? 'Look once more. ' + (cur.used < cur.hints.length ? 'Here is something to go by.' : '') : s.layer === 'intervals' ? (hit[0] ? 'The number is right. Look at the quality again.' : 'Not yet. Start again from the number.') : s.layer === 'chords' ? (hit[0] ? 'The root is right. ' + (hit[1] ? 'Look again at what is at the bottom.' : 'Look at the kind of chord again.') : 'That note isn’t the root. Try the stack of thirds again.') : got[0] === 'chord' ? 'It isn’t in the chord. Look at how it comes and goes.' : 'Not that one. Look at both sides of it again.';
       ans.lock(want.map((w, i) => (hit[i] ? w : undefined))); ans.cleanup();
       cur.after.replaceChildren(h('div', { class: 'feedback no' }, h('b', { text: 'Not quite.' }), h('span', { text: part })), h('div', { class: 'row' }, h('button', { class: 'btn small primary', onclick: () => { cur.after.replaceChildren(); steps1(); } }, 'Try again')));
       hint();
       return;
     }
-    cur.over = true; ans.lock(want); hintBtn.hidden = true; cur.hintsBox.replaceChildren();
+    cur.over = true; ans.lock(other ? got : want); hintBtn.hidden = true; cur.hintsBox.replaceChildren();
     paintSpot(s, ok ? 'good' : 'bad');
     const res = ok && cur.first && cur.used <= (cur.stage === 'joint' ? 1 : 0) ? 'ok' : ok ? 'helped' : 'missed';
     finish(res);
-    const fb = h('div', { class: 'feedback ' + (ok ? 'ok' : 'no'), role: 'status' }, h('b', { text: ok ? (cur.first ? 'Yes.' : 'Yes, second time.') : 'Here is how the app reads it.' }), h('span', { text: answerOf(s) }));
+    const fb = h('div', { class: 'feedback ' + (ok ? 'ok' : 'no'), role: 'status' }, h('b', { text: ok ? (cur.first ? 'Yes.' : 'Yes, second time.') : 'Here is how the app reads it.' }), h('span', { text: other ? other[1] : answerOf(s) }));
     const differ = ok || s.layer === 'intervals' ? '' : h('button', { class: 'btn small ghost', onclick: () => { if (pending) pending.skip = true; delete st.done[dkey(s)]; save(); differ.replaceWith(h('div', { class: 'stack' }, h('p', { class: 'small', text: 'Good: music can be heard in more than one way. It won’t count as a miss. What do you hear, and which notes make you hear it?' }), writing(s.key + '/mine', 'How you hear it', 2))); } }, 'I hear it differently');
     cur.after.replaceChildren(fb, differ && h('div', {}, differ));
     if (!ok) { const again = another(spots(phase), s, asked.concat(queue.map(x => x.key))); if (again && queue.length < 4) queue.push(again); }
@@ -252,7 +263,7 @@ function studyPage(body, ctx, st, xml, whole, mountView, toList) {
   function settle() { if (pending && !pending.skip) E.record(pending.skill, pending.item, pending.ok, { rt: pending.rt, score: pending.score }); pending = null; }
 
   /* ---------- what you found, and looking back ---------- */
-  const nameOf = s => (s.layer === 'intervals' ? s.iv.name[0].toUpperCase() + s.iv.name.slice(1) + ', ' + noteName(s.notes[0]) + ' to ' + noteName(s.notes[1]) : s.layer === 'chords' ? (s.chord.inv ? chordSym(s.chord) : s.chord.sym) : JOBS[s.kind].name + ', ' + noteName(s.notes[0]) + ' over ' + s.seg.sym);
+  const nameOf = s => (s.name ? s.name : s.layer === 'intervals' ? s.iv.name[0].toUpperCase() + s.iv.name.slice(1) + ', ' + noteName(s.notes[0]) + ' to ' + noteName(s.notes[1]) : s.layer === 'chords' ? (s.chord.inv ? chordSym(s.chord) : s.chord.sym) : JOBS[s.kind].name + ', ' + noteName(s.notes[0]) + ' over ' + s.seg.sym);
   const foundIn = id => spots(id).filter(s => st.done[dkey(s)]).map(s => h('button', { class: 'gs-found', type: 'button', onclick: () => paintSpot(s, 'with') }, h('span', { class: 'small muted', text: placeText(score, s.layer === 'jobs' ? s.job.at : s.s).split(',')[0] }), ' ', h('b', { text: nameOf(s) }), st.done[dkey(s)].ok ? '' : h('span', { class: 'small muted', text: ' (shown to you)' })));
   function drawFound() {
     const parts = LAYERS.map(l => [l, foundIn(l.id)]).filter(x => x[1].length);

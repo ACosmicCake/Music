@@ -5,6 +5,7 @@ import { gymItems } from './content/gym.js';
 import { dictationItems } from './content/dictation.js';
 import { noteNameItems } from './content/notenames.js';
 import { intervalItems, chordItems, jobItems } from './content/composing.js';
+import { numeralItems, lineItems, motifItems, phraseItems, nokeyItems } from './content/composing2.js';
 import { cleanStudy } from './studystate.js';
 import { SCHEMA, migrate, merge, digest, stampKeys, keyCache } from './sync.js';
 import { keyName } from './notation.js';
@@ -44,6 +45,11 @@ const SKILLS = {
   ivnames: { name: 'Interval names', cat: 'play', tool: 'ivnames', qpm: 5 },
   chordread: { name: 'Chords as written', cat: 'play', tool: 'chordread', qpm: 3 },
   notejob: { name: 'What a note is doing', cat: 'play', tool: 'notejob', qpm: 3 },
+  numeral: { name: 'Name the numeral', cat: 'play', tool: 'numeral', qpm: 3 },
+  lines: { name: 'Line against line', cat: 'play', tool: 'lines', qpm: 3 },
+  motif: { name: 'Motif detective', cat: 'play', tool: 'motif', qpm: 3 },
+  phrasemap: { name: 'Phrase map', cat: 'play', tool: 'phrasemap', qpm: 2 },
+  nokey: { name: 'Without a key', cat: 'play', tool: 'nokey', qpm: 3 },
   atlas: { name: 'World knowledge', cat: 'know', tool: 'atlasquiz', qpm: 6 }
 };
 const CAT_NAMES = { ear: 'Ear', rhythm: 'Rhythm', play: 'Fretboard, reading & repertoire', tech: 'Technique', know: 'Knowledge' };
@@ -140,6 +146,11 @@ function universe(skill) {
     case 'ivnames': list = intervalItems(); break;
     case 'chordread': list = chordItems(); break;
     case 'notejob': list = jobItems(); break;
+    case 'numeral': list = numeralItems(); break;
+    case 'lines': list = lineItems(); break;
+    case 'motif': list = motifItems(); break;
+    case 'phrasemap': list = phraseItems(); break;
+    case 'nokey': list = nokeyItems(); break;
     case 'tuplets': list = gymItems(); break;
     case 'atlas':
       D.REGIONS.forEach(r => r.facts.forEach((f, i) => list.push({ id: r.id + ':' + i, label: r.name + ': ' + f.q, tier: 1, region: r.id })));

@@ -1,0 +1,65 @@
+/* The staff you write on (src/ui/scorepad.js) */
+.sp { display: grid; gap: 8px; min-width: 0; }
+.sp-staff { display: grid; justify-items: center; overflow-x: auto; background: var(--sunk); border-radius: 12px; padding: 8px 6px; min-height: 96px; cursor: pointer; outline: none; }
+.sp.on .sp-staff { box-shadow: inset 0 0 0 1.5px var(--brass); }
+.sp-staff:focus-visible { box-shadow: inset 0 0 0 2.5px var(--brass); }
+.sp-staff .sp-empty { opacity: 0.28; }
+.sp-tools { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.sp:not(.on) .sp-tools { display: none; } /* two staves on one page: the buttons are under the one you write on */
+.sp-where { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.sp-where[hidden] { display: none; }
+.sp-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.sp-row[hidden] { display: none; }
+.sp-b { min-width: 38px; min-height: 40px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: 600 1rem/1 var(--font-body, inherit); display: inline-grid; place-items: center; cursor: pointer; }
+.sp-b:hover { border-color: var(--brass); }
+.sp-b[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.sp-b:disabled { opacity: 0.4; cursor: default; }
+.sp-b svg { display: block; }
+.sp-dot { font-size: 1.5rem; }
+.sp-l { font-size: 1.1rem; min-width: 42px; }
+.cw-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cw-list li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--sunk); font-size: 0.94rem; }
+.cw-list li.good { background: var(--good-soft); }
+.cw-list li.bad { background: var(--bad-soft); }
+.cw-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cw-bar { display: grid; justify-items: center; gap: 2px; min-height: 50px; padding: 5px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.cw-bar[aria-pressed="true"] { border-color: var(--brass); box-shadow: inset 0 0 0 1.5px var(--brass); }
+.cw-bar b { font-size: 1.02rem; }
+.cw-bar span { font-size: 0.72rem; color: var(--muted); }
+.cw-pal { display: flex; flex-wrap: wrap; gap: 6px; }
+.cw-pal .chip span { opacity: 0.7; margin-left: 5px; font-size: 0.8em; }
+.cw-staff { display: grid; justify-items: center; overflow-x: auto; }
+@media (min-width: 1000px) { .cw-bars { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .sp-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; } .sp-l { min-width: 0; } .sp-b { min-width: 36px; padding: 2px 6px; } }
+html.compact .sp { gap: 4px; }
+html.compact .sp-staff { min-height: 70px; padding: 2px; }
+html.compact .sp-tools { gap: 3px; }
+html.compact .sp-row { gap: 2px; }
+html.compact .sp-b { min-width: 26px; min-height: 28px; padding: 0 3px; font-size: 0.86rem; border-radius: 6px; }
+html.compact .sp-where .sp-b { min-height: 24px; }
+html.compact .sp-b svg { width: 12px; height: 18px; }
+html.compact .cw-list li { padding: 5px 6px; font-size: 0.78rem; grid-template-columns: 14px 1fr; gap: 4px; }
+html.compact .cw-bar { min-height: 34px; padding: 2px; }
+html.compact .cw-bar b { font-size: 0.82rem; }
+html.compact .cw-bar span { font-size: 0.58rem; }
+/* the Jelly Star: the staff and its buttons on one screen, the rest in the menu */
+html.mini .cw-card h3, html.mini .cw-card .cw-ask { display: none; }
+html.mini .cw-card:has(> .chips) > .cq-head { display: none; }
+html.mini .cw-card .prompt { font-size: 0.86rem; }
+html.mini .cw-card .gs-sub { font-size: 0.72rem; }
+html.mini .cw-card > .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html.mini .cw-card > .chips .chip { flex: none; min-height: 28px; padding: 2px 9px; font-size: 0.76rem; }
+html.mini .cw-pal { gap: 4px; }
+html.mini .cw-pal .chip { min-height: 30px; padding: 2px 8px; font-size: 0.8rem; }
+html.mini .cw-bars { gap: 3px; }
+html.mini.mini-side .cw-card .prompt, html.mini.mini-side .cw-card .gs-sub { display: none; }
+html.mini.mini-side .cw-bars { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+html.mini.mini-side .cw-bar span { display: none; }
+/* on its side the idea and its change stand side by side over the buttons */
+html.mini.mini-side .card.stack.cw-card:has(> .chips) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+html.mini.mini-side .card.stack.cw-card:has(> .chips) > :not(.sp) { grid-column: 1 / -1; }
+html.mini.mini-side .card.stack.cw-card:has(> .chips) > .chips { order: -1; }
+html.mini.mini-side .card.stack.cw-card:has(> .chips) > .sp { display: contents; }
+html.mini.mini-side .card.stack.cw-card:has(> .chips) .sp-staff svg { max-width: 100%; height: auto; }
+html.mini.mini-side .card.stack.cw-card:has(> .chips) .sp-tools { grid-column: 1 / -1; order: 1; }
+html.mini.mini-side .card.stack.cw-card:has(> .chips) > :is(.row, .feedback) { order: 2; }

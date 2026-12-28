@@ -44,6 +44,17 @@ export const BLOCKS = {
   ivnames: { name: 'Interval names', cat: 'study', tool: 'ivnames', skill: 'ivnames', minutes: 5, fields: [], desc: 'Name how far apart two written notes are, or write the other note.' },
   chordread: { name: 'Chords as written', cat: 'study', tool: 'chordread', skill: 'chordread', minutes: 5, fields: [], desc: 'Name chords the way composers write them: broken up, spread out, turned over.' },
   notejob: { name: 'What is this note doing?', cat: 'study', tool: 'notejob', skill: 'notejob', minutes: 5, fields: [], desc: 'Chord tone, passing note, suspension: name what a marked note does.' },
+  numeral: { name: 'Name the numeral', cat: 'study', tool: 'numeral', skill: 'numeral', minutes: 5, fields: [], desc: 'Which key, which numeral each chord is, how a phrase comes to rest.' },
+  lines: { name: 'Line against line', cat: 'study', tool: 'lines', skill: 'lines', minutes: 5, fields: [], desc: 'How two parts move against each other, and where they clash or merge.' },
+  motif: { name: 'Motif detective', cat: 'study', tool: 'motif', skill: 'motif', minutes: 5, fields: [], desc: 'What happened to an idea: moved, upside down, backwards, longer.' },
+  phrasemap: { name: 'Phrase map', cat: 'study', tool: 'phrasemap', skill: 'phrasemap', minutes: 5, fields: [], desc: 'Where phrases end and which of them are alike.' },
+  nokey: { name: 'Without a key', cat: 'study', tool: 'nokey', skill: 'nokey', minutes: 5, fields: [], desc: 'Half steps, cells and twelve-note rows.' },
+  motiflab: { name: 'Motif lab', cat: 'study', tool: 'motiflab', skill: 'compose', minutes: 10, fields: [], desc: 'Write an idea and make it into something else.' },
+  answerphrase: { name: 'Answer the phrase', cat: 'study', tool: 'answerphrase', skill: 'compose', minutes: 10, fields: [], desc: 'Write two bars that answer two.' },
+  secondline: { name: 'Second line', cat: 'study', tool: 'secondline', skill: 'compose', minutes: 10, fields: [], desc: 'Write a line against another, a note to each note.' },
+  harmonise: { name: 'Harmonise it', cat: 'study', tool: 'harmonise', skill: 'compose', minutes: 10, fields: [], desc: 'Put chords under a melody, twice.' },
+  borrow: { name: 'Borrow the frame', cat: 'study', tool: 'borrow', skill: 'compose', minutes: 15, fields: [], desc: 'Your own melody on the chords of a piece you studied.' },
+  eightbars: { name: 'Eight bars', cat: 'study', tool: 'eightbars', skill: 'compose', minutes: 15, fields: [], desc: 'A short piece a week, with a rule or two.' },
   fretboard: { name: 'Fretboard notes', cat: 'fret', tool: 'fretboard', skill: 'fretboard', minutes: 6, fields: [], desc: 'Find any note on any string, fast.' },
   explorer: { name: 'Chords & scales on the neck', cat: 'fret', tool: 'explorer', skill: 'fretboard', minutes: 8, fields: [], desc: 'Map a scale or chord across the whole neck and play through it.' },
   drill: { name: 'Style drill', cat: 'music', tool: 'drill', skill: null, minutes: 10, fields: ['drill'], desc: 'An exercise from one of the styles: a backing loop, rotating variations and a tempo ladder.' },
@@ -68,7 +79,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation', 'drone', 'sightread', 'notenames', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'explorer', 'drill', 'repertoire', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',

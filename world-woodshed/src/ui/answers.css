@@ -16,6 +16,7 @@
 .ans-row.long .choice b { font-size: 0.86rem; }
 .cq-head { align-items: flex-start; flex-wrap: nowrap; }
 .cq-head .row { flex: none; }
+.cq-head .btn { white-space: nowrap; }
 .cq-staff { display: grid; justify-items: center; overflow-x: auto; min-height: 120px; }
 .cq-hints { display: grid; gap: 6px; }
 .cq-hints p { margin: 0; padding: 8px 10px; background: var(--sunk); border-radius: 10px; }

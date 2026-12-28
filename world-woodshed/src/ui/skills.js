@@ -28,11 +28,13 @@ export const SKILL_PAGES = [
   ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp']],
   ['hands', 'Hands', ['technique', 'fretboard', 'tuner', 'away', 'frets'], ['firefly'], ['fretboard', 'technique'], ['tech']],
   ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'notenames'], []],
-  ['compose', 'Composing', ['study', 'ivnames', 'chordread', 'notejob'], [], ['ivnames', 'chordread', 'notejob'], []],
+  ['compose', 'Composing', ['study', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], [], ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], []],
   ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp'], ['tune', 'drill', 'phrase']],
   ['theory', 'Theory', [], [], [], ['lesson']]
 ];
-export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+/* a skill with many tools shows them in groups, the last one in the right column of a laptop */
+const GROUPS = { compose: [['Take a score apart', ['study']], ['Write', ['motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars']], ['Read what is written', ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']]] };
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);
 hooks.trainTools = new Set(SKILL_PAGES.flatMap(p => p[2].concat(p[3]))); // the tools with a star
 const pageOf = id => SKILL_PAGES.find(p => p[0] === id);
@@ -143,11 +145,13 @@ export function skillPage(id) {
   if (id === 'games') { view.append(clubCard({ where: 'games' }), tiles(GAMES.filter(fits))); focusView(); return; }
   const sec = (name, ...kids) => h('section', { class: 'stack tool-group' }, h('h2', { class: 'eyebrow', text: name }), ...kids);
   const due = dueFor(p), games = p[3].filter(fits), tools = p[2].filter(fits), lessons = lessonsFor(p);
+  const group = ([name, ids]) => { const t = ids.filter(fits); return t.length ? sec(name, tiles(t)) : null; };
   cols([
     due.length ? h('section', { class: 'card stack' }, h('b', { text: due.reduce((a, x) => a + x.n, 0) + ' due for review' }),
       h('div', { class: 'row' }, due.slice(0, 3).map((x, i) => h('button', { class: 'btn small' + (i ? '' : ' brass'), onclick: x.open }, (i ? '' : 'Review: ') + x.name + (x.one && x.n > 1 ? ' and ' + (x.n - 1) + ' more' : x.one ? '' : ' (' + x.n + ')'))))) : null,
-    tools.length ? sec('Practise', tiles(tools)) : null
+    ...(GROUPS[id] ? GROUPS[id].slice(0, -1).map(group) : [tools.length ? sec('Practise', tiles(tools)) : null])
   ], [
+    GROUPS[id] ? group(GROUPS[id][GROUPS[id].length - 1]) : null,
     games.length ? sec('Play', tiles(games)) : null,
     id === 'hands' ? sec('Understand', h('div', { class: 'card skill-list' }, skillRow('Technique guides', plural(D.TECHNIQUES.length, 'guide') + ': why, how, and the usual problems', () => skillPage('techniques')))) : null,
     lessons.length ? sec(id === 'hands' ? 'Lessons' : 'Understand', h('div', { class: 'card skill-list' }, lessons.map(l => skillRow(l.title, 'Lesson, ' + l.minutes + ' min' + (E.lessonDone(l.id) ? ', done' : ''), () => hooks.openLesson(l))))) : null

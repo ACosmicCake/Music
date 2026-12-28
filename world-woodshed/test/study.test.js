@@ -25,7 +25,7 @@ describe('guided score study', () => {
     const bare = [];
     songs.forEach(([id, s]) => sectionsOf(s).forEach(sec => {
       let n = 0;
-      LAYERS.forEach(l => {
+      LAYERS.filter(l => !l.extra).forEach(l => {
         const all = spotsOf(s, sec, l.id), few = choose(all);
         expect(new Set(all.map(x => x.key)).size, id).toBe(all.length); expect(few.length).toBeLessThanOrEqual(4); n += few.length;
         few.forEach(x => {

@@ -31,6 +31,8 @@ import './tools/phrases.js';
 import './tools/reading.js';
 import './tools/notenames.js';
 import './tools/composing.js';
+import './tools/composing2.js';
+import './tools/compwrite.js';
 import './tools/study.js';
 import './tools/notate.js';
 import './tools/drills.js';
