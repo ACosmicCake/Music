@@ -16,6 +16,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ImmersivePlugin.class); // full screen for Sight-reading
         registerPlugin(PlaybackPlugin.class); // sound that keeps playing in the background
+        registerPlugin(ExitPlugin.class); // why the app last closed, shown when it opens again
+        ExitLog.watch(this);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
         // On a 3-inch screen (the Jelly Star's 480 x 854) the page scales itself up to fit (src/ui/fit.js), text and
@@ -28,7 +30,9 @@ public class MainActivity extends BridgeActivity {
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                Log.w("WorldWoodshed", "The page's process ended (" + (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash() ? "crashed" : "out of memory") + "); starting it again");
+                String how = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash() ? "crashed" : "out of memory";
+                Log.w("WorldWoodshed", "The page's process ended (" + how + "); starting it again");
+                ExitLog.note(MainActivity.this, "page process ended (" + how + "), started again");
                 if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
                 view.destroy();
                 recreate();

@@ -74,6 +74,7 @@ import { initLibSync } from './libsync.js';
 import { initGarden } from './ui/garden.js';
 import './tools/commute.js';
 import { initSaveBanner } from './ui/savebanner.js';
+import { initExitReport } from './ui/exitreport.js';
 import { initReminder } from './reminder.js';
 import { bootSpotify } from './ui/taste.js';
 
@@ -86,6 +87,7 @@ watchErrors();
 E.init();
 applyDisplay();
 initSaveBanner();
+initExitReport(); // the Android app: why it last closed, if Android closed it unexpectedly
 initGitHubSync();
 initLibSync();
 initGarden();
