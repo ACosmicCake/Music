@@ -857,6 +857,9 @@ html.compact .td-pad { min-height: 96px; font-size: 0.9rem; }
 .gym-tl .dz-app { fill: var(--muted); opacity: 0.8; }
 .gym-tl .dz-cue { fill: var(--brass); }
 .gym-label.cue { color: var(--brass); }
+/* the words to say over a polyrhythm, the syllables on your line in bold */
+.gym-say { color: var(--muted); font-size: 0.98rem; }
+.gym-say b { color: var(--brass); }
 .gym-build { gap: 6px; margin: 4px 0 8px; }
 .gym-row { align-items: center; gap: 6px; flex-wrap: wrap; }
 .gym-stats { color: var(--muted); min-height: 1.2em; }

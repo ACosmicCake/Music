@@ -3,9 +3,10 @@ import E from '../engine.js';
 import { h, s, tool, hooks, pickFor, openTool, TOOLS, covered, onTouch } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from './rhythm.js';
-import { scoreTaps, windowOf, withShape } from '../tapscore.js';
+import { scoreTaps, windowOf, withShape, steadyDelay, delayText } from '../tapscore.js';
 import { withStar } from '../ui/favs.js';
 import { dalcrozeView } from './dalcroze.js';
+import { switchMix } from './polyswitch.js';
 import { GYM, CATS, SEGS, FEELS, FEEL_GROUPS, FEEL_PRESETS, feelOpts, feelAt, beatsClick, handsOf, testOf, pulseOf } from '../content/gym.js';
 import { stage } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
@@ -132,7 +133,7 @@ tool('gym', {
       ctx.showItem({ ex: ex.id }); openFold('gym:' + ex.cat);
       stop(); holder.innerHTML = '';
       ctx.thing('gym', ex.id, { all: ['All exercises', () => ctx.toList(list)] });
-      if (ex.dz) return dalcrozeView(holder, ex, ctx, { setStop: fn => { stopFn = fn; }, TwoPads });
+      if (ex.dz) return dalcrozeView(holder, ex, ctx, { setStop: fn => { stopFn = fn; }, TwoPads, mix: ex.switch ? switchMix() : null });
       const bpms = E.state.settings.gymBpm || {};
       let bpm = bpms[ex.id] || ex.bpm[0], running = null, run = Math.floor(Math.random() * 1000);
       const card = h('div', { class: 'card gym-card' });
@@ -176,7 +177,8 @@ tool('gym', {
         const two = twoOn();
         const expected = [], taps = [], tapsBy = { l: [], r: [] };
         const lat = (E.state.settings.latencyMs || 0) / 1000;
-        let barStart = 0, curBar = null, rafId = 0;
+        let barStart = 0, curBar = null, rafId = 0, shift = 0; // shift: the steady delay learned as you play
+        const less = (tp, d) => (d ? tp.map(t => t - d) : tp);
         const barPlan = b => {
           const k = b - 1; // bar 0 is a count-in
           const guided = k < 0 ? false : test ? test.guided(k) : ex.guided ? ex.guided(k, o) : ex.plan[k % ex.plan.length];
@@ -193,7 +195,7 @@ tool('gym', {
           if (hand) tapsBy[hand].push(t);
           if (curBar) {
             const pos = (t - barStart) / beatDur();
-            const ok = expected.some(e => (!hand || e.hand === hand) && Math.abs(e.t - t) <= e.w);
+            const ok = expected.some(e => (!hand || e.hand === hand) && Math.abs(e.t + shift - t) <= e.w);
             if (pos >= -0.2 && pos <= ex.beats) tl.tap(Math.max(0, pos), ok, hand);
           }
         };
@@ -226,11 +228,13 @@ tool('gym', {
               // running accuracy over the last few bars
               if (mode !== 'test' && expected.length) {
                 const recent = expected.filter(e => e.t > A.now() - 8 * ex.beats * beatDur() && e.t < A.now() - 0.1);
+                const mine = recent.filter(e => e.hand === 'r');
+                shift = steadyDelay(mine, two ? tapsBy.r : taps);
                 if (two) {
-                  const pct = hd => Math.round(scoreTaps(recent.filter(e => e.hand === hd), tapsBy[hd], win(hd)).hitRate * 100) + '%';
+                  const pct = hd => Math.round(scoreTaps(recent.filter(e => e.hand === hd), less(tapsBy[hd], shift), win(hd)).hitRate * 100) + '%';
                   stats.textContent = recent.length ? 'Last bars on time: left ' + pct('l') + ' · right ' + pct('r') : '';
                 } else {
-                  const r = withShape(scoreTaps(recent, taps, win()), beatDur());
+                  const r = withShape(scoreTaps(recent, less(taps, shift), win()), beatDur());
                   stats.textContent = recent.length ? 'Last bars: ' + Math.round(r.hitRate * 100) + '% on time · ±' + Math.round(r.meanAbs * 1000) + ' ms' + (r.sixteenths ? ' · sounds like sixteenths' : '') : '';
                 }
               }
@@ -248,7 +252,8 @@ tool('gym', {
           if (mode !== 'test') return;
           if (two) return finishTwo();
           const w = Math.max(...expected.map(e => e.w));
-          const res = withShape(scoreTaps(expected, taps, w), beatDur()), alone = scoreTaps(expected.filter(e => e.ghost), taps, w);
+          const off = steadyDelay(expected, taps), tp = less(taps, off);
+          const res = withShape(scoreTaps(expected, tp, w), beatDur()), alone = scoreTaps(expected.filter(e => e.ghost), tp, w);
           const ok = res.score >= 0.7;
           E.record('tuplets', ex.id, ok, { score: res.score });
           if (hooks.signal) hooks.signal('gym:' + ex.id, { score: res.score });
@@ -257,7 +262,7 @@ tool('gym', {
           result.append(h('div', { class: 'feedback ' + (ok ? 'ok' : 'no') },
             h('div', { class: 'spread' }, h('b', { text: 'Score ' + Math.round(res.score * 100) + '%' }), h('span', { class: 'mono small', text: Math.round(res.hitRate * 100) + '% on time · ±' + Math.round(res.sd * 1000) + ' ms' })),
             res.sixteenths ? h('span', { text: shapeText(ex) }) : '',
-            h('span', { text: describeOffset(res.mean * 1000) }),
+            h('span', { text: delayText(off) || describeOffset(res.mean * 1000) }),
             h('span', { class: 'small', text: 'On your own: ' + Math.round(alone.hitRate * 100) + '% of notes on time.' + (res.extra ? ' ' + res.extra + ' extra notes.' : '') })),
             OffsetChart(res.errs, w),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => go('test') }, 'Try again'),
@@ -265,7 +270,7 @@ tool('gym', {
         }
         // two hands: each hand judged against its own line only; the score is the two averaged
         function finishTwo() {
-          const by = hd => { const exp = expected.filter(e => e.hand === hd), w = Math.max(...exp.map(e => e.w)); return { w, res: withShape(scoreTaps(exp, tapsBy[hd], w), beatDur()), alone: scoreTaps(exp.filter(e => e.ghost), tapsBy[hd], w) }; };
+          const by = hd => { const exp = expected.filter(e => e.hand === hd), w = Math.max(...exp.map(e => e.w)); const off = steadyDelay(exp, tapsBy[hd]), tp = less(tapsBy[hd], off); return { w, off, res: withShape(scoreTaps(exp, tp, w), beatDur()), alone: scoreTaps(exp.filter(e => e.ghost), tp, w) }; };
           const L = by('l'), Rr = by('r');
           const score = (L.res.score + Rr.res.score) / 2, ok = score >= 0.7;
           E.record('tuplets', ex.id, ok, { score, hands: 2 });
@@ -276,6 +281,7 @@ tool('gym', {
           result.append(h('div', { class: 'feedback ' + (ok ? 'ok' : 'no') },
             h('div', { class: 'spread' }, h('b', { text: 'Score ' + Math.round(score * 100) + '%' }), h('span', { class: 'mono small', text: 'Left ' + Math.round(L.res.score * 100) + '% · right ' + Math.round(Rr.res.score * 100) + '%' })),
             Rr.res.sixteenths ? h('span', { text: shapeText(ex) }) : '',
+            delayText(Rr.off || L.off) ? h('span', { class: 'small', text: delayText(Rr.off || L.off) }) : '',
             line('Left hand (' + hands.l + ')', L), line('Right hand (' + hands.r + ')', Rr)),
             OffsetChart(L.res.errs.concat(Rr.res.errs), Math.max(L.w, Rr.w)),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => go('test') }, 'Try again'),

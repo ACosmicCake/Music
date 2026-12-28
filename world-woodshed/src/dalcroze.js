@@ -343,8 +343,8 @@ export function beatDur(bar, j, bpm) {
    beat(i) gives { k, j, bar, dur, t } with t in seconds from the first beat; k is -1 in the count-in. */
 export function Beats(barFn, bpm) {
   const list = [];
-  const first = barFn(0);
-  const countIn = { beats: first.beats, tempo: [first.tempo[0], first.tempo[0]], click: plainClick(first.beats, true), part: [], left: null, guide: [], extra: [], cue: null, sw: [], label: 'Count-in…' };
+  const first = barFn(0), inBeats = first.countIn || first.beats; // a round of two beats still gets a whole bar's count-in
+  const countIn = { beats: inBeats, tempo: [first.tempo[0], first.tempo[0]], click: plainClick(inBeats, true), sub: first.sub, part: [], left: null, guide: [], extra: [], cue: null, sw: [], label: 'Count-in…' };
   let k = -1, t = 0;
   const grow = i => {
     while (list.length <= i) {
@@ -356,7 +356,7 @@ export function Beats(barFn, bpm) {
   return {
     beat(i) { grow(i); return list[i]; },
     /* how many beats the count-in and the first n bars take */
-    count(n) { let c = first.beats; for (let q = 0; q < n; q++) c += barFn(q).beats; return c; }
+    count(n) { let c = inBeats; for (let q = 0; q < n; q++) c += barFn(q).beats; return c; }
   };
 }
 /* The notes of one beat (from Beats().beat): { off (seconds after the beat), k, beat, hand, ghost (the app doesn't

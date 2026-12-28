@@ -10,6 +10,7 @@ export const beatsClick = beats => Array.from({ length: beats }, (_, b) => ({ po
 const sixteenths = (idx, beats = 4) => idx.filter(i => i < beats * 4).map(i => i / 4);
 
 import { DALCROZE } from '../dalcroze.js';
+import { POLYSWITCH } from '../polyswitch.js';
 import { gridOf } from '../tapscore.js';
 import { SUBS } from '../syllables.js';
 
@@ -101,7 +102,8 @@ add('feel', {
   guided: (bar, opts) => { const o = feelOpts(opts); return o.seg === 1 ? Math.floor(bar / (o.random ? 4 : o.seq.length)) % 2 === 0 : bar % o.seg < o.seg / 2; }
 });
 
-// --- polyrhythms: the click plays one side, you play the other
+// --- polyrhythms: going between them (src/polyswitch.js), then each on its own: the click plays one side, you play the other
+GYM.push(POLYSWITCH);
 [[3, 2, 1], [2, 3, 2], [4, 3, 3], [3, 4, 3], [5, 4, 4], [4, 5, 4], [5, 3, 5], [7, 4, 5]].forEach(([n, m, tier]) => add('poly', {
   id: 'p' + n + m, tier, beats: m, bpm: [50, 110], name: n + ' against ' + m, poly: [n, m],
   desc: 'The click plays ' + m + ' even beats; you play ' + n + ' evenly across them. ' + (n * m <= 12 ? 'Both line up only on beat 1. Count the ' + n * m + ' tiny pulses where they meet.' : 'Feel the long cycle; land together on 1.'),
@@ -162,7 +164,7 @@ export const pulseOf = (ex, pattern) => (ex.cat === 'displace' ? 0 : ex.poly ? e
 /* Two hands: in polyrhythms and tuplets your part runs against the beat, so the player may tap each line with its own hand:
    the left keeps the beat (what the click plays), the right plays the part. Null for exercises that are one line. */
 export function handsOf(ex) {
-  if (!ex || (ex.cat !== 'poly' && ex.cat !== 'tuplets')) return null;
+  if (!ex || ex.dz || (ex.cat !== 'poly' && ex.cat !== 'tuplets')) return null;
   return { left: perBeat(1, ex.beats), l: 'the beat', r: ex.poly ? ex.poly[0] + ' against ' + ex.poly[1] : 'your part' };
 }
 // Dalcroze: react at once to music that changes (src/dalcroze.js; played by src/tools/dalcroze.js, beat by beat)
