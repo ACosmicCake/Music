@@ -5,6 +5,8 @@ import { gymItems } from './content/gym.js';
 import { dictationItems } from './content/dictation.js';
 import { noteNameItems } from './content/notenames.js';
 import { intervalItems, chordItems, jobItems } from './content/composing.js';
+import { minorDegreeItems, changeItems, inversionItems } from './content/changes.js';
+import { nearbyItems, spotDegreeItems } from './content/neckdrills.js';
 import { rhythmDictItems } from './content/rhythmdict.js';
 import { numeralItems, lineItems, motifItems, phraseItems, nokeyItems } from './content/composing2.js';
 import { cleanStudy } from './studystate.js';
@@ -31,6 +33,11 @@ const SKILLS = {
   chords: { name: 'Chord qualities', cat: 'ear', tool: 'chords', qpm: 6 },
   degrees: { name: 'Scale degrees', cat: 'ear', tool: 'degrees', qpm: 5 },
   progressions: { name: 'Progressions', cat: 'ear', tool: 'progressions', qpm: 3 },
+  // after: [skill, level]: the plan brings this in once that level of the other skill is open; params: how its tool opens
+  degMinor: { name: 'Degrees in minor', cat: 'ear', tool: 'degrees', params: { key: 'minor' }, after: ['degrees', 3], qpm: 5 },
+  changes: { name: 'Changes by ear', cat: 'ear', tool: 'changes', after: ['progressions', 3], qpm: 2 },
+  inversions: { name: 'Bass and inversions', cat: 'ear', tool: 'inversions', after: ['chords', 2], qpm: 5 },
+  singplay: { name: 'Sing, then play', cat: 'ear', tool: 'singplay', after: ['degrees', 2], qpm: 3 },
   scales: { name: 'World scales by ear', cat: 'ear', tool: 'scales', qpm: 3 },
   dictation: { name: 'Melodic dictation', cat: 'ear', tool: 'dictation', qpm: 2 },
   rhythmTap: { name: 'Rhythm feel', cat: 'rhythm', tool: 'rhythms', qpm: 2 },
@@ -39,6 +46,8 @@ const SKILLS = {
   rhythmDict: { name: 'Rhythm dictation', cat: 'rhythm', tool: 'rhythmdict', qpm: 2 },
   tuplets: { name: 'Tuplets & 16ths', cat: 'rhythm', tool: 'gym', qpm: 1 },
   fretboard: { name: 'Fretboard notes', cat: 'play', tool: 'fretboard', qpm: 10 },
+  neckname: { name: 'Name this spot', cat: 'play', tool: 'spot', after: ['fretboard', 2], qpm: 10 },
+  nearby: { name: 'Chord tones nearby', cat: 'play', tool: 'nearby', after: ['fretboard', 2], qpm: 8 },
   callresp: { name: 'Call & response', cat: 'play', tool: 'callresp', qpm: 4 },
   repertoire: { name: 'Repertoire', cat: 'play', tool: 'repertoire', qpm: 6 },
   technique: { name: 'Technique', cat: 'tech', tool: 'technique', qpm: 1 },
@@ -124,6 +133,9 @@ function universe(skill) {
     case 'chords': list = D.CHORDS.map(c => ({ id: c.id, label: c.name, tier: c.tier })); break;
     case 'degrees': list = D.DEGREES.map(d => ({ id: d.id, label: 'Degree ' + d.id, tier: d.tier })); break;
     case 'progressions': list = D.NUMERALS.filter(n => n.id !== 'I').map(n => ({ id: n.id, label: n.id + ' chord', tier: n.tier })); break;
+    case 'degMinor': list = minorDegreeItems(); break;
+    case 'changes': list = changeItems(); break;
+    case 'inversions': list = inversionItems(); break;
     case 'scales': list = D.SCALES.filter(s => !s.same).map(s => ({ id: s.id, label: s.name, tier: s.tier })); break;
     case 'dictation': list = dictationItems(); break;
     case 'rhythmTap': case 'rhythmId': list = D.RHYTHMS.map(r => ({ id: r.id, label: r.name, tier: r.tier })); break;
@@ -140,6 +152,9 @@ function universe(skill) {
         }
       });
       break;
+    case 'neckname': list = universe('fretboard').map(x => ({ id: x.id, label: x.label + ', by sight', tier: x.tier })).concat(spotDegreeItems()); break;
+    case 'nearby': list = nearbyItems(); break;
+    case 'singplay': list = D.DEGREES.map(d => ({ id: d.id, label: 'Sing and find ' + d.id, tier: d.tier })); break;
     case 'callresp': list = D.LICK_ITEMS.map(l => ({ id: l.id, label: scaleName(l.scale) + ', ' + l.len + ' notes', tier: l.tier })); break;
     case 'repertoire': list = D.TUNES.map((t, i) => ({ id: t.id, label: t.name, tier: t.group === 'Jazz standards' ? Math.min(5, 1 + Math.floor(i / 3)) : 2 })); break;
     case 'technique': list = D.EXERCISES.map(e => ({ id: e.id, label: e.name, tier: 1 })); break;
@@ -681,13 +696,16 @@ function techPick() {
   return ranked[0].e;
 }
 
+/* a skill that builds on another waits in the plan until you are there, unless you have started it yourself */
+function ready(k) { const a = SKILLS[k].after; return !a || !!(state.skills[k] || {}).last || unlockedTier(a[0]) >= a[1]; }
+
 function makeRoutine(minutes, focus) {
   minutes = minutes || state.settings.minutes || 30;
   focus = focus || state.settings.focus || 'balanced';
   state.settings.minutes = minutes; state.settings.focus = focus;
   const rw = regionOfWeek();
   const fb = (FOCUS[focus] || FOCUS.balanced).bonus;
-  const info = Object.keys(SKILLS).filter(k => k !== 'technique').map(k => {
+  const info = Object.keys(SKILLS).filter(k => k !== 'technique' && ready(k)).map(k => {
     const m = mastery(k), days = daysSince(k), due = dueCount(k);
     const p = (1 - m / 100) * 1.0 + Math.min(days, 10) / 10 * 0.6 + Math.min(due, 10) / 10 * 0.5 + (fb[k] || 0) + Math.random() * 0.08;
     return { k, m, days, due, p };
@@ -719,7 +737,7 @@ function makeRoutine(minutes, focus) {
   const pSum = ordered.reduce((a, x) => a + x.p, 0) || 1;
   ordered.forEach(x => {
     const mins = Math.max(3, Math.round(coreMin * x.p / pSum));
-    const params = {};
+    const params = Object.assign({}, SKILLS[x.k].params);
     if (['rhythmTap', 'rhythmId', 'scales', 'atlas'].includes(x.k)) params.region = rw.id;
     blocks.push({ skill: x.k, tool: SKILLS[x.k].tool, minutes: mins, questions: Math.max(2, Math.round(mins * SKILLS[x.k].qpm)), params, reason: reasonFor(x, rw) });
   });
@@ -799,16 +817,25 @@ function techState(id) {
   if (!state.tech[id]) state.tech[id] = { bpm: ex.start || 60, best: 0, last: 0, hist: [], sloppy: 0 };
   return state.tech[id];
 }
-function techResult(id, clean) {
-  const ex = D.EXERCISES.find(e => e.id === id), t = techState(id);
+/* Each variation of an exercise keeps its own tempo and best (t.v, by its place in the list), starting from the
+   exercise's: one hard variation doesn't slow the others, and you can compare them. t.bpm is the last one played. */
+function techVar(id, v) {
+  const t = techState(id);
+  if (!t.v) t.v = {};
+  if (!t.v[v]) t.v[v] = { bpm: t.bpm, best: 0, sloppy: 0 };
+  return t.v[v];
+}
+function techResult(id, clean, v) {
+  const ex = D.EXERCISES.find(e => e.id === id), t = techState(id), x = v === undefined ? t : techVar(id, v);
   if (clean) {
-    t.best = Math.max(t.best, t.bpm);
-    t.bpm = Math.max(t.bpm, Math.min(ex.target + 40, t.bpm + 4)); // never slower for a clean one set higher by hand
-    t.sloppy = 0;
+    x.best = Math.max(x.best, x.bpm); t.best = Math.max(t.best, x.bpm);
+    x.bpm = Math.max(x.bpm, Math.min(ex.target + 40, x.bpm + 4)); // never slower for a clean one set higher by hand
+    x.sloppy = 0;
   } else {
-    t.sloppy = (t.sloppy || 0) + 1;
-    if (t.sloppy >= 2) { t.bpm = Math.max(30, t.bpm - 8); t.sloppy = 0; }
+    x.sloppy = (x.sloppy || 0) + 1;
+    if (x.sloppy >= 2) { x.bpm = Math.max(30, x.bpm - 8); x.sloppy = 0; }
   }
+  x.last = Date.now(); t.bpm = x.bpm;
   t.last = Date.now();
   t.hist.push([dayKey(), t.best]); if (t.hist.length > 60) t.hist.shift();
   const h = today(); h.mastery = h.mastery || {}; h.mastery.technique = Math.round(mastery('technique'));
@@ -825,7 +852,7 @@ function techCount(id, count) {
   return t;
 }
 // ts (not last, which means practised) makes a tempo set by hand win the next sync
-function setTechBpm(id, bpm) { const t = techState(id); t.bpm = Math.max(30, Math.min(300, Math.round(bpm))); t.ts = Date.now(); scheduleSave(); }
+function setTechBpm(id, bpm, v) { const t = techState(id), n = Math.max(30, Math.min(300, Math.round(bpm))); t.bpm = n; t.ts = Date.now(); if (v !== undefined) Object.assign(techVar(id, v), { bpm: n, ts: t.ts }); scheduleSave(); }
 
 /* ---------- Anchors & settings ---------- */
 function anchor(ivId, dir) {
@@ -1040,9 +1067,9 @@ export default {
   listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, listStudies, getStudy, saveStudy, deleteStudy, getMelody, saveMelody, deleteMelody,
   listLibrary, getLibEntry, saveLibEntry, deleteLibEntry, removeLibFile,
   SKILLS, CAT_NAMES, STRINGS, TUNINGS, guitar, setGuitar, FOCUS, init, get state() { return state; }, onChange, emit,
-  universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,
+  ready, universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,
   weakItems, confusions, lastNDays, streak, streaks, trend, regionOfWeek, setRegionWeek, regionScore,
   makeRoutine, routineToday, blockProgress, placementPlan, finishPlacement,
-  gameScores, addGameScore, gameRank, techState, techResult, techCount, setTechBpm, anchor, setAnchor, setSetting, touch, addTime, outside, addScaleTime, resetAll, saveNow, storageUse, exportBackup, importBackup,
+  gameScores, addGameScore, gameRank, techState, techVar, techResult, techCount, setTechBpm, anchor, setAnchor, setSetting, touch, addTime, outside, addScaleTime, resetAll, saveNow, storageUse, exportBackup, importBackup,
   storageNote: () => (saveHealth().level === 'failing' ? 'Not saving on this device' : storageNote), saveHealth, onSaveHealth, skillState, dayKey, tombstone, adopt, device: () => DEV, cloudOn: () => !!docRef
 };

@@ -21,3 +21,11 @@
 .dict-pad .choice { min-height: 54px; padding: 6px 4px; }
 .dict-pad .choice.home { border-color: var(--brass); }
 .dict-pad .choice:active { background: var(--brass-soft); }
+/* the second half, the rhythm: only what it needs stays on the page */
+.dict.lens .dict-opts, .dict.lens .dict-acts > .ghost, .dict.lens > .small, html.mini .dict.lens .dict-acts { display: none; }
+html.mini .dict.lens .dict-hear { display: none; }
+html.mini .dict-len { gap: 4px; }
+html.mini .dict-len .choice { min-height: 44px; padding: 2px; }
+html.mini .dict-len .choice span { display: none; }
+html.mini .dict-len .choice b { font-size: 1.3rem; }
+html.mini.mini-side .dict.lens :is(.prompt, .dict-slots) { display: none; }

@@ -23,16 +23,16 @@ import { line, lines, pageMenu } from './lines.js';
 
 /* [id, name, tools, games, the skills whose answers it counts, the planner's kinds it reviews, lessons by the tools they practise in] */
 export const SKILL_PAGES = [
-  ['ear', 'Ear', ['intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'drone', 'commute'], ['tower', 'lighthouse'], ['intervals', 'degrees', 'chords', 'progressions', 'scales', 'dictation'], []],
+  ['ear', 'Ear', ['intervals', 'degrees', 'dictation', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'drone', 'commute'], ['tower', 'lighthouse'], ['intervals', 'degrees', 'degMinor', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation'], []],
   ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmdict', 'rhythmid', 'clock', 'metronome'], ['tightrope', 'twodrums', 'parrot'], ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], ['rhythm']],
-  ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp']],
-  ['hands', 'Hands', ['technique', 'fretboard', 'tuner', 'away', 'frets'], ['firefly'], ['fretboard', 'technique'], ['tech']],
+  ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp', 'changes']],
+  ['hands', 'Hands', ['technique', 'fretboard', 'spot', 'nearby', 'tuner', 'away', 'frets'], ['firefly'], ['fretboard', 'neckname', 'nearby', 'technique'], ['tech']],
   ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'notenames'], []],
   ['compose', 'Composing', ['study', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], [], ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], []],
   ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp'], ['tune', 'drill', 'phrase']],
   ['theory', 'Theory', [], [], [], ['lesson']]
 ];
-export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'progressions', 'scales', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+export const NO_GUITAR = new Set(['commute', 'away', 'intervals', 'degrees', 'dictation', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'spot', 'nearby', 'sightread', 'notenames', 'chartread', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
 /* a skill with many tools shows them in groups, the last one in the right column of a laptop */
 const GROUPS = { compose: [['Take a score apart', ['study']], ['Write', ['motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars']], ['Read what is written', ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']]] };
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);
@@ -78,13 +78,13 @@ function favSection() {
 
 /* ---------- where you are ---------- */
 /* due now: [{ name, n, open }], most first, from the quizzes' own items and from the planner's */
-const KIND_TOOL = { warm: 'scalewarm', arp: 'arpwarm', phrase: 'phrases' };
+const KIND_TOOL = { warm: 'scalewarm', arp: 'arpwarm', changes: 'arpchanges', phrase: 'phrases' };
 function dueFor(p) {
-  const out = p[4].filter(k => E.SKILLS[k] && TOOLS[E.SKILLS[k].tool]).map(k => ({ name: E.SKILLS[k].name, n: E.dueCount(k), open: () => openTool(E.SKILLS[k].tool, { returnTab: 'skills' }) }));
+  const out = p[4].filter(k => E.SKILLS[k] && TOOLS[E.SKILLS[k].tool]).map(k => ({ name: E.SKILLS[k].name, n: E.dueCount(k), open: () => openTool(E.SKILLS[k].tool, { params: E.SKILLS[k].params, returnTab: 'skills' }) }));
   const items = Cur.dueAt(Date.now()).filter(x => p[5].includes(x.kind));
   if (items.length) {
     const x = items[0], ref = x.id.slice(x.id.indexOf(':') + 1), kind = { tune: 'tune', drill: 'drill', rhythm: 'rhythm', tech: 'tech', lesson: 'lesson' }[x.kind];
-    out.push({ name: x.name, n: items.length, one: true, open: () => (kind ? openThing(kind, ref, { returnTab: 'skills' }) : openTool(KIND_TOOL[x.kind], { params: x.kind === 'warm' ? { scale: ref } : x.kind === 'arp' ? { chord: ref } : { len: ref }, returnTab: 'skills' })) });
+    out.push({ name: x.name, n: items.length, one: true, open: () => (kind ? openThing(kind, ref, { returnTab: 'skills' }) : openTool(KIND_TOOL[x.kind], { params: x.kind === 'warm' ? { scale: ref } : x.kind === 'arp' ? { chord: ref } : x.kind === 'changes' ? { prog: ref } : { len: ref }, returnTab: 'skills' })) });
   }
   return out.filter(x => x.n > 0).sort((a, b) => b.n - a.n);
 }

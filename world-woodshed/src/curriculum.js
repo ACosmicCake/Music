@@ -13,7 +13,7 @@ import { playerBoost } from './taste.js';
 import { favsOf } from './favlist.js';
 import { GYM } from './content/gym.js';
 import { BLOCKS } from './routines.js';
-import { ARP_ORDER, arpPositions } from './arpeggios.js';
+import { ARP_ORDER, arpPositions, PROGRESSIONS } from './arpeggios.js';
 import { DAY_ENDS } from './day.js';
 import { LENGTHS as PHRASE_LENGTHS } from './phrases.js';
 
@@ -24,8 +24,10 @@ export const PACE = {
   steady: { name: 'Steady', newPerDay: 2, desc: 'Two new things a day, plus reviews. The default.' },
   fast: { name: 'Fast', newPerDay: 3, desc: 'Up to three new things a day if you practise most days for an hour or more.' }
 };
-const MOTOR = new Set(['warm', 'arp', 'tech', 'rhythm', 'tune', 'drill', 'piece', 'phrase']);
-const KIND_NAME = { warm: 'scale', arp: 'arpeggio', tech: 'technique', rhythm: 'rhythm', tune: 'tune', lesson: 'lesson', drill: 'style drill', piece: 'song', phrase: 'phrase length' };
+// the progressions arpeggios go through, in the order they come up, with a level each
+const CHANGE_ORDER = [['IIVV', 1], ['iiVI', 1], ['pop', 1], ['blues', 2], ['Ivi', 2], ['dorian', 2], ['minor', 3], ['andalusian', 3], ['iiivi', 3], ['cycle', 4], ['rhythm', 5]];
+const MOTOR = new Set(['warm', 'arp', 'changes', 'tech', 'rhythm', 'tune', 'drill', 'piece', 'phrase']);
+const KIND_NAME = { warm: 'scale', arp: 'arpeggio', changes: 'arpeggio changes', tech: 'technique', rhythm: 'rhythm', tune: 'tune', lesson: 'lesson', drill: 'style drill', piece: 'song', phrase: 'phrase length' };
 
 /* ---------- state ---------- */
 function cur() {
@@ -75,6 +77,8 @@ function baseCatalog() {
     const c = D.CHORDS.find(x => x.id === id); if (!c) return;
     list.push({ id: 'arp:' + id, kind: 'arp', ref: id, name: c.name + ' arpeggio', tier: c.tier, order: i, styles: c.tier >= 3 ? ['jazz'] : [] });
   });
+  // arpeggios through the changes (PROGRESSIONS in src/arpeggios.js), once a few arpeggios are under the fingers
+  CHANGE_ORDER.forEach(([id, tier], i) => { const x = PROGRESSIONS.find(y => y.id === id); list.push({ id: 'changes:' + id, kind: 'changes', ref: id, name: 'Arpeggios through ' + x.name, tier, order: i * 10 + 20, styles: id === 'andalusian' ? ['flamenco'] : id === 'blues' ? ['blues'] : tier >= 2 ? ['jazz'] : [] }); });
   // phrase lengths (src/phrases.js): one- and two-bar phrases first, eight bars and mixed last
   PHRASE_LENGTHS.forEach(x => list.push({ id: 'phrase:' + x.id, kind: 'phrase', ref: x.id, name: x.name, tier: x.tier, order: x.order, styles: [] }));
   TECH_ORDER.forEach((id, i) => {
@@ -370,11 +374,18 @@ export function arpDetails(item) {
   return { chord: item.ref, root: key, pattern, start, bpm, smart: true, autoPos: s >= 10 };
 }
 
+/* Arpeggio changes: two bars a chord at first, then one; a new key each time, more keys as it holds, at the tempo it was left at */
+export function changeDetails(item) {
+  const it = cur().items[item.id], s = it ? it.s : 0, used = (it && it.keys) || {};
+  const key = KEY_ORDER.slice(0, Math.min(12, 2 + Math.floor(s / 3))).sort((a, b) => (used[a] || 0) - (used[b] || 0))[0];
+  return { prog: item.ref, key, bars: s < 5 ? 2 : 1, bpm: Math.round((it && it.bpm) || 60), smart: true };
+}
+
 /* ---------- planning a session ---------- */
-const EAR_TOOLS = ['intervals', 'chords', 'degrees', 'progressions', 'scales', 'dictation'];
+const EAR_TOOLS = ['intervals', 'chords', 'degrees', 'progressions', 'scales', 'dictation', 'changes', 'inversions'];
 function earPick(ctx, exclude) {
   const doneToday = new Set((today().sessions || []).flatMap(s => s.types || []));
-  return Object.keys(E.SKILLS).filter(k => EAR_TOOLS.includes(E.SKILLS[k].tool) && !exclude.has(k)).map(k => {
+  return Object.keys(E.SKILLS).filter(k => EAR_TOOLS.includes(E.SKILLS[k].tool) && !exclude.has(k) && E.ready(k)).map(k => {
     const m = E.mastery(k), days = E.daysSince(k), due = E.dueCount(k);
     return { k, p: (1 - m / 100) + Math.min(days, 10) / 10 * 0.6 + Math.min(due, 10) / 10 * 0.6 - (doneToday.has(E.SKILLS[k].tool) ? 0.8 : 0) + Math.random() * 0.1, m, due };
   }).sort((a, b) => b.p - a.p)[0];
@@ -388,7 +399,7 @@ export function planSession(minutes) {
   let newTaken = false, starters = 0;
   const maxStarters = minutes >= 45 ? 4 : minutes >= 25 ? 3 : 2;
   // which kind gets this session's one new item: the one with the least introduced so far, relative to its size
-  const kinds = ['warm', 'arp', 'tech', 'rhythm', 'tune'].concat((D.DRILLS || []).length ? ['drill'] : [], minutes >= 20 ? ['phrase'] : []);
+  const kinds = ['warm', 'arp', 'tech', 'rhythm', 'tune'].concat((D.DRILLS || []).length ? ['drill'] : [], minutes >= 20 ? ['phrase'] : [], minutes >= 20 && introduced('arp').length >= 4 ? ['changes'] : []);
   const share = k => introduced(k).length / Math.max(1, catalog().filter(x => x.kind === k).length) + Math.random() * 0.02;
   const newKind = kinds.slice().sort((a, b) => share(a) - share(b))[0];
   // fewer, longer blocks for beginners; more variety (interleaving) as the player advances
@@ -433,6 +444,8 @@ export function planSession(minutes) {
   // style drills: the deepest material for the styles you put first
   if ((D.DRILLS || []).length && minutes >= 15) { const dr = pickItem('drill'); if (dr) cands.push(['drill', 0.16, dr]); }
   if (minutes >= 20 && E.SKILLS.reading) cands.push(['reading', 0.11, {}]);
+  // arpeggios moving through a progression, once at least four arpeggios have been practised by themselves
+  if (minutes >= 20 && introduced('arp').length >= 4) { const ch = pickItem('changes'); if (ch) cands.push(['changes', 0.12, ch]); }
   // phrase lengths: soloing in phrases of one bar, then two, four and eight (src/phrases.js)
   if (minutes >= 20) { const ph = pickItem('phrase'); if (ph) cands.push(['phrase', 0.12, ph]); }
   if (minutes >= 25) {
@@ -508,13 +521,14 @@ function toBlock(b) {
     case 'lesson': Object.assign(out, { type: 'lesson', params: { lesson: it.ref }, cur: it.id, reason: b.why }); break;
     case 'drill': Object.assign(out, { type: 'drill', params: { drill: it.ref }, cur: it.id, reason: b.why }); break;
     case 'piece': Object.assign(out, { type: 'piece', params: { entry: it.ref }, cur: it.id, reason: b.why }); break;
+    case 'changes': Object.assign(out, { type: 'arpchanges', params: changeDetails(it), cur: it.id, reason: b.why }); break;
     case 'phrase': Object.assign(out, { type: 'phrases', params: { len: it.ref, smart: true }, cur: it.id, reason: b.why }); break;
     case 'rerun': {
-      const t = { warm: 'scalewarm', arp: 'arpwarm', tech: 'technique', rhythm: 'rhythms', tune: 'repertoire', drill: 'drill', piece: 'piece', phrase: 'phrases' }[it.kind];
-      Object.assign(out, { type: t, params: it.kind === 'warm' ? warmDetails(it) : it.kind === 'arp' ? arpDetails(it) : it.kind === 'phrase' ? { len: it.ref, smart: true } : { exercise: it.ref, rhythm: it.ref, tune: it.ref, drill: it.ref, entry: it.ref }, cur: it.id, reason: b.why });
+      const t = { warm: 'scalewarm', arp: 'arpwarm', changes: 'arpchanges', tech: 'technique', rhythm: 'rhythms', tune: 'repertoire', drill: 'drill', piece: 'piece', phrase: 'phrases' }[it.kind];
+      Object.assign(out, { type: t, params: it.kind === 'warm' ? warmDetails(it) : it.kind === 'arp' ? arpDetails(it) : it.kind === 'changes' ? changeDetails(it) : it.kind === 'phrase' ? { len: it.ref, smart: true } : { exercise: it.ref, rhythm: it.ref, tune: it.ref, drill: it.ref, entry: it.ref }, cur: it.id, reason: b.why });
       break;
     }
-    case 'ear': Object.assign(out, { type: E.SKILLS[b.ear.k].tool, reason: 'Ear: ' + Math.round(b.ear.m) + '% mastered' + (b.ear.due >= 3 ? ', ' + b.ear.due + ' items due' : '') + '. Missed items come back sooner.' }); break;
+    case 'ear': Object.assign(out, { type: E.SKILLS[b.ear.k].tool, params: Object.assign({}, E.SKILLS[b.ear.k].params), reason: 'Ear: ' + Math.round(b.ear.m) + '% mastered' + (b.ear.due >= 3 ? ', ' + b.ear.due + ' items due' : '') + '. Missed items come back sooner.' }); break;
     case 'reading': {
       // rotate note reading, rhythm and melody; extra note drills when many notes are due
       const recent = Object.values(cur().days).flatMap(d => d.sessions || []).flatMap(x => x.types || []).filter(t => t === 'sightread').length;
@@ -555,7 +569,7 @@ export function migrate() {
 }
 
 /* ---------- swapping a block ---------- */
-const KIND_OF = { scalewarm: 'warm', arpwarm: 'arp', technique: 'tech', rhythms: 'rhythm', repertoire: 'tune', lesson: 'lesson', drill: 'drill', piece: 'piece', phrases: 'phrase' };
+const KIND_OF = { scalewarm: 'warm', arpwarm: 'arp', arpchanges: 'changes', technique: 'tech', rhythms: 'rhythm', repertoire: 'tune', lesson: 'lesson', drill: 'drill', piece: 'piece', phrases: 'phrase' };
 /* A block for a chosen type and (optionally) specific content, wired for grading */
 export function blockFor(type, ref, minutes) {
   const kind = KIND_OF[type];
@@ -622,7 +636,7 @@ export function stats() {
     learned: items.length,
     due: items.filter(o => overdue(o.it, now) >= 0.9 && MOTOR.has(o.x.kind)).length,
     strong: items.filter(o => o.it.s >= 21).length,
-    byKind: ['warm', 'arp', 'tech', 'rhythm', 'tune', 'drill', 'piece', 'phrase', 'lesson'].filter(k => (k !== 'drill' || (D.DRILLS || []).length) && (k !== 'piece' || pieces().length)).map(k => ({ kind: k, name: KIND_NAME[k], n: items.filter(o => o.x.kind === k).length, total: catalog().filter(x => x.kind === k).length }))
+    byKind: ['warm', 'arp', 'changes', 'tech', 'rhythm', 'tune', 'drill', 'piece', 'phrase', 'lesson'].filter(k => (k !== 'drill' || (D.DRILLS || []).length) && (k !== 'piece' || pieces().length)).map(k => ({ kind: k, name: KIND_NAME[k], n: items.filter(o => o.x.kind === k).length, total: catalog().filter(x => x.kind === k).length }))
   };
 }
 export function upcoming(n = 6) {
@@ -638,4 +652,4 @@ export function dueAt(t = Date.now()) {
     .sort((a, b) => b.overdue - a.overdue);
 }
 
-export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, context, planSession, warmDetails, arpDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };
+export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, context, planSession, warmDetails, arpDetails, changeDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };

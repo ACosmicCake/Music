@@ -1366,3 +1366,13 @@ html.compact .sl-what > span { display: none; }
 html.compact .add-long { display: none; }
 html.compact .add-short { display: inline; }
 .settings [data-sec].found { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 16px; }
+/* Chord changes a minute (src/tools/play.js): the two chords side by side, the one to play next framed */
+.chg-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 340px; margin: 0 auto; }
+.chg-side { gap: 6px; }
+.chg-box { padding: 8px 12px; border: 2px solid transparent; border-radius: 12px; text-align: center; }
+.chg-box.next { border-color: var(--brass); }
+html.mini .chg-pair { gap: 6px; }
+html.mini .chg-box { padding: 2px 8px; }
+html.mini .chg-box .chordbox { max-height: 96px; }
+/* while the minute runs, the Jelly Star shows the count and what you play or tap */
+html.mini .chg-on > .chg-idle, html.mini .chg-on .chg-side select, html.mini .chg-on:not(.chg-mic) > .chg-pair, html.mini .chg-on.chg-mic > .chg-pad { display: none; }

@@ -240,7 +240,8 @@ tool('arpchanges', {
   tab: 'play', skill: 'technique', title: 'Arpeggio changes', eyebrow: 'Arpeggios · through the changes',
   desc: 'A new arpeggio every 1, 2 or 4 bars, through a ii–V–I, a blues or your own chords, without moving your hand.',
   render(body, ctx) {
-    const saved = E.state.settings.arpChanges || {};
+    // the plan (p.smart) or a review names the progression; otherwise it opens as you left it
+    const p = ctx.params || {}, saved = p.prog ? Object.assign({}, E.state.settings.arpChanges, { src: 'prog', prog: p.prog }, p.smart ? { key: p.key ?? 0, bars: p.bars || 1, bpm: p.bpm || 60 } : {}) : E.state.settings.arpChanges || {};
     const st = {
       src: saved.src || 'prog', prog: saved.prog || 'iiVI', key: saved.key ?? 0, own: saved.own || 'Dm7 G7 Cmaj7 A7',
       bars: saved.bars || 1, sub: saved.sub || 2, mode: saved.mode || 'nearest', pos: saved.pos ?? 'auto',
@@ -249,6 +250,7 @@ tool('arpchanges', {
     let bpm = st.bpm;
     let chords = [], wins = [], line = [], start = 0, errors = [];
     const persist = () => E.setSetting('arpChanges', Object.assign({}, st, { bpm }));
+    const sig = {}, report = x => { Object.assign(sig, x || {}, { bpm }); if (hooks.signal && st.src === 'prog') hooks.signal('changes:' + st.prog, sig); };
     const card = h('div', { class: 'card' }), ctl = h('div', { class: 'card' });
     body.append(stage({ play: card, side: ctl }));
     const nowChord = h('div', { class: 'big-number arp-chord', text: '—' });
@@ -270,7 +272,7 @@ tool('arpchanges', {
 
     const steps = [];
     let loop = null, lastStep = null;
-    const check = micCheck(() => loop, () => lastStep, steps, null);
+    const check = micCheck(() => loop, () => lastStep, steps, report);
     card.append(check.mic.el, check.box);
     ctx.dock({ play: playBtn, tempo: { label: bpmLbl, nudge: d => setBpm(bpm + d) }, mic: check.mic, options: ctl, focus: fb.el });
 
@@ -327,7 +329,7 @@ tool('arpchanges', {
           if (st.comp && !quiet && k % (4 * sub) === 0) A.strum(comps[ci], t, 0.22, 0.02, 60 / bpm * 3.6);
           if (note && st.guide && !quiet) A.note(note.m, t, 0.3, 0.25);
           lastStep = { t, i, sd, m: note ? note.m : null }; steps.push(lastStep); if (steps.length > 16) steps.shift();
-          if (i === n - 1 && loop === lp) { passes++; if (st.climb) bpm = Math.min(260, bpm + 2); playPass(t + sd); }
+          if (i === n - 1 && loop === lp) { passes++; report(); if (st.climb) bpm = Math.min(260, bpm + 2); playPass(t + sd); }
         },
         onVisual: i => {
           const ci = Math.floor(i / per), k = i % per, note = L[ci] && L[ci][k];
@@ -355,7 +357,7 @@ tool('arpchanges', {
       ctl.append(h('h3', { text: 'Set up' }), srcSeg,
         st.src === 'prog'
           ? h('div', { class: 'stack' },
-            h('div', { class: 'formgrid' }, selectEl('arp-prog', 'Progression', PROGRESSIONS.map(x => ({ value: x.id, text: x.name })), st.prog, v => { st.prog = v; rebuild(); })),
+            h('div', { class: 'formgrid' }, selectEl('arp-prog', 'Progression', PROGRESSIONS.map(x => ({ value: x.id, text: x.name })), st.prog, v => { st.prog = v; if (p.smart && hooks.follow) hooks.follow('arpchanges', v, { prog: v, key: st.key, bars: st.bars, bpm }); rebuild(); })),
             h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Key' }), keyChips(st.key, i => { st.key = i; rebuild(); })))
           : h('label', { class: 'stack field', for: 'arp-own' }, h('span', { class: 'eyebrow', text: 'Your chords, in order' }), own,
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: useOwn }, 'Use these chords'),

@@ -208,6 +208,12 @@ export const CHORD_BOOK = [
   ['Altered and extended dominants', [['7b9', '7♭9'], ['7#9', '7♯9'], ['7#11', '7♯11'], ['7b5', '7♭5'], ['7#5', '7♯5 (augmented 7th)'], ['7b13', '7♭13'], ['9#11', '9♯11'], ['9b13', '9♭13'], ['13b9', '13♭9'], ['13#11', '13♯11'], ['7b9#11', '7♭9♯11'], ['7b9b13', '7♭9♭13'], ['7#9b13', '7♯9♭13'], ['7#9#11', '7♯9♯11'], ['7b9#9', '7♭9♯9'], ['7alt', 'altered']]]
 ];
 
+/* Do these heard notes play this chord rather than that one? The two may share most of their notes (C and Am, G and Em):
+   the 3rd must be there, and the notes must fit this chord better than the other. For counting chord changes. */
+export function isChord(heard, chord, other) {
+  const pcs = [...new Set([...heard].map(pcOf))], fit = c => { const mine = new Set(c.iv.map(x => pcOf(c.root + x))), hit = pcs.filter(p => mine.has(p)).length; return hit / pcs.length + hit / mine.size; };
+  return heardFits(chord, heard).ok && fit(chord) > fit(other) + 0.01;
+}
 /* Did the notes the mic heard play this chord? heard: pitch classes (or MIDI notes). A guitar leaves out the
    root and the 5th as often as not, and a pianist's 9th or 13th on a plain 7th chord is no mistake, so: the 3rd
    (or the sus note) and the 7th or 6th must sound, at least two of the chord's notes in all, and at most one

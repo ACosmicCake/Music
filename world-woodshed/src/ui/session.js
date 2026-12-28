@@ -80,7 +80,7 @@ hooks.signal = (curId, data) => {
 // its title, the item its signals count for, the rating it asks for and the key and pattern logged are what was
 // played, not what was planned. A scale the plan doesn't track (Hơi Bắc) is played without a rating; a raga with
 // another scale's notes counts as that scale, as the planner counts it.
-const FOLLOWS = { scalewarm: 'warm', arpwarm: 'arp', phrases: 'phrase' };
+const FOLLOWS = { scalewarm: 'warm', arpwarm: 'arp', arpchanges: 'changes', phrases: 'phrase' };
 hooks.follow = (type, ref, params) => {
   const b = cur(); if (!b || b.type !== type || b.rated || !FOLLOWS[type]) return;
   if (b.planned === undefined) { if (!b.cur) return; b.planned = b.cur; }
@@ -110,6 +110,7 @@ function applyGrade(b, grade) {
     info.bpm = g.clean || g.notClean ? base : base + ({ easy: 4, good: 2, hard: -4, again: -8 }[grade] || 0);
     info.key = b.params.tonic ?? b.params.root; info.pattern = b.params.pattern;
   }
+  if (b.type === 'arpchanges' && b.params) { info.bpm = (g.bpm || b.params.bpm || 60) + ({ easy: 4, good: 2, hard: -4, again: -8 }[grade] || 0); info.key = b.params.key; }
   Cur.review(b.cur, grade, info);
   b.rated = grade; b.askRating = false;
 }

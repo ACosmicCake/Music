@@ -38,9 +38,9 @@ const num = x => (Number.isFinite(x) ? x : 0);
 /* The band: each member joins after an hour of the practice that trains their part, and grows with it */
 export const MEMBERS = [
   { id: 'drums', name: 'Rosa', role: 'drums', skills: ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], what: 'rhythm practice (Rhythm feel, Rhythm dictation, Rhythm ID, Internal clock, the Rhythm gym)' },
-  { id: 'bass', name: 'Teo', role: 'bass', skills: ['fretboard', 'notenames', 'degrees'], what: 'the neck and the degrees (Fretboard notes, Note names, Scale degrees)' },
-  { id: 'keys', name: 'Mei', role: 'piano', skills: ['chords', 'progressions', 'intervals', 'compose', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], what: 'harmony by ear and on the page (Chord qualities, Progressions, Intervals, Composing)' },
-  { id: 'voice', name: 'Amara', role: 'vocals', skills: ['dictation', 'reading', 'scales', 'pieces'], what: 'melody (Dictation, Sight-reading, World scales, songs)' },
+  { id: 'bass', name: 'Teo', role: 'bass', skills: ['fretboard', 'neckname', 'nearby', 'notenames', 'degrees', 'degMinor', 'inversions'], what: 'the neck and the degrees (Fretboard notes, Name this spot, Chord tones nearby, Note names, Scale degrees, Bass and inversions)' },
+  { id: 'keys', name: 'Mei', role: 'piano', skills: ['chords', 'progressions', 'changes', 'intervals', 'compose', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey'], what: 'harmony by ear and on the page (Chord qualities, Changes by ear, Progressions, Intervals, Composing)' },
+  { id: 'voice', name: 'Amara', role: 'vocals', skills: ['singplay', 'dictation', 'reading', 'scales', 'pieces'], what: 'melody (Sing, then play, Dictation, Sight-reading, World scales, songs)' },
   { id: 'horn', name: 'Jonah', role: 'saxophone', skills: ['repertoire', 'callresp', 'improv', 'transcribe'], what: 'tunes and improvising (Repertoire, Call & response, Constraint roll, Transcribe)' },
   { id: 'perc', name: 'Ilan', role: 'congas', skills: ['technique', 'atlas'], what: 'technique and the world\'s styles (Technique, World knowledge)' }
 ];

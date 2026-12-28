@@ -343,3 +343,28 @@ describe('favourites in the plan', () => {
     expect(favBlocks(Cur.planSession(60).blocks)).toHaveLength(0);
   });
 });
+
+describe('arpeggio changes in the plan', () => {
+  it('has an item per progression, easiest first, with a key, a tempo and bars', () => {
+    const it0 = Cur.catalog().filter(x => x.kind === 'changes');
+    expect(it0.length).toBeGreaterThan(8);
+    const d = Cur.changeDetails(it0[0]);
+    expect(d).toMatchObject({ prog: it0[0].ref, bars: 2, bpm: 60, smart: true });
+  });
+  it('comes back in another key, and at the tempo it was left at', () => {
+    const it0 = Cur.catalog().find(x => x.kind === 'changes'), k = Cur.changeDetails(it0).key;
+    Cur.review(it0.id, 'good', { bpm: 72, key: k });
+    const d = Cur.changeDetails(it0);
+    expect(d.bpm).toBe(72); expect(d.key).not.toBe(k);
+  });
+});
+
+describe('a tempo per variation', () => {
+  it('raises only the variation played, and keeps the best of all for the exercise', () => {
+    E.setTechBpm('altpick', 80, 0); E.setTechBpm('altpick', 60, 2);
+    E.techResult('altpick', true, 0);
+    expect(E.techVar('altpick', 0)).toMatchObject({ bpm: 84, best: 80 });
+    expect(E.techVar('altpick', 2)).toMatchObject({ bpm: 60, best: 0 });
+    expect(E.techState('altpick').best).toBe(80);
+  });
+});

@@ -626,7 +626,7 @@ const EXERCISES = [
   { id: 'legato', name: '3-notes-per-string legato', unit: '16th triplets', target: 120, start: 70, how: 'Pick once per string, hammer and pull the rest. Match the volume of picked and legato notes.' },
   { id: 'strskip', name: 'String-skipping arpeggios', unit: '8ths', target: 160, start: 90, how: 'Triad arpeggios that skip a string. Mute the strings you skip.' },
   { id: 'sweep', name: '3-string sweep arpeggios', unit: '8th triplets', target: 140, start: 70, how: 'One continuous pick motion through the strings. Lift each finger as soon as the note sounds.' },
-  { id: 'chords', name: 'Chord changes per minute', unit: 'changes/min', target: 60, start: 0, mode: 'count', how: 'Pick two chords. Switch between them for 60 seconds and tap once per clean change.' },
+  { id: 'chords', name: 'Chord changes per minute', unit: 'changes/min', target: 60, start: 0, mode: 'count', how: 'Pick two chords. Switch between them for 60 seconds, one strum each. The mic counts the changes, or tap the pad once per clean change.' },
   { id: 'travis', name: 'Travis picking', unit: '8ths', target: 120, start: 70, how: 'Thumb alternates bass strings on every beat; fingers pinch melody notes between.' },
   { id: 'bossarh', name: 'Bossa nova right hand', unit: '8ths', target: 140, start: 80, how: 'Thumb on 1 and 3, fingers play the syncopated pattern. Keep the thumb steady.' },
   { id: 'rasg', name: 'Flamenco rasgueado (e-a-m-i)', unit: '16ths', target: 120, start: 60, how: 'Flick each finger out from a loose fist, little finger first. Aim for an even roll.' },
