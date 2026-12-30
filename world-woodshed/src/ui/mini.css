@@ -250,6 +250,10 @@ html.mini .sr-ask { gap: 4px; }
 html.mini .sr-ask > .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 html.mini .sr-ask > .row .btn { padding: 4px 2px; min-width: 0; font-size: 0.8rem; white-space: nowrap; }
 html.mini .sr-ask > .row + .row { display: none; }
+html.mini .sr-result .feedback { padding: 6px 8px; gap: 3px; font-size: 0.82rem; }
+html.mini .sr-result .feedback .row { gap: 4px; }
+html.mini .sr-result .feedback .row .btn { padding: 3px 8px; min-height: 0; font-size: 0.78rem; }
+html.mini .sr-result .sr-legend { display: none; }
 html.mini .sr-staff.sr-card { padding: 0; background: none; }
 html.mini .cr-now { padding: 2px 0; gap: 4px; }
 html.mini .cr-nowcell { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: start; text-align: left; }

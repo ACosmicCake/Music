@@ -926,7 +926,7 @@ function rhythmMode(root, lv, ctx, first) {
   const phase = h('div', { class: 'phase', role: 'status' });
   const padBox = h('div', { class: 'sr-padbox' });
   const runList = h('ul', { class: 'sr-run', hidden: true, 'aria-label': 'Pieces read in this run' });
-  const result = h('div', { class: 'stack' });
+  const result = h('div', { class: 'stack sr-result' });
   const tempo = tempoControl(() => bpm, v => { bpm = v; lv.saveBpm(v); });
   const startBtn = h('button', { class: 'btn brass' }, 'Start: count-in, then tap');
   const hearBtn = h('button', { class: 'btn' }, '▶ Hear it');
@@ -999,7 +999,7 @@ function rhythmMode(root, lv, ctx, first) {
       result.append(h('div', { class: 'feedback ' + (ok ? 'ok' : 'no') },
         h('div', { class: 'spread' }, h('b', { text: scores.length > 1 ? scores.length + ' rhythms · average ' + Math.round(avg * 100) + '%' : 'Score ' + Math.round(res.score * 100) + '%' }), h('span', { class: 'mono small', text: (scores.length > 1 ? 'last one: ' : '') + Math.round(res.hitRate * 100) + '% of notes hit' + (res.extra ? ' · ' + res.extra + ' extra' : '') })),
         h('span', { text: describeOffset(res.mean * 1000) }),
-        h('span', { class: 'small', text: 'Green notes landed on time; red ones were early, late or missed.' }),
+        h('span', { class: 'small sr-legend', text: 'Green notes landed on time; red ones were early, late or missed.' }),
         h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => startBtn.onclick() }, scores.length > 1 ? 'Read this one again' : 'Try again'),
           ok && avg >= 0.85 ? h('button', { class: 'btn small', onclick: () => { tempo.bump(4); toast('Up to ' + bpm + ' bpm'); newBtn.onclick(); } }, '+4 bpm, next rhythm') : '',
           starButton(lastRes.c),
@@ -1063,7 +1063,7 @@ function melodyMode(root, lv, ctx, own, first) {
   const info = h('span', { class: 'small muted' });
   const phase = h('div', { class: 'phase', role: 'status' });
   const runList = h('ul', { class: 'sr-run', hidden: true, 'aria-label': 'Pieces read in this run' });
-  const result = h('div', { class: 'stack' });
+  const result = h('div', { class: 'stack sr-result' });
   const live = h('span', { class: 'mono small' });
   const tempo = tempoControl(() => bpm, v => { bpm = v; if (own) { saveOwnTempo(v); own.saveBpm(v); } else lv.saveBpm(v); }, own && lv.range);
   const startBtn = h('button', { class: 'btn brass' }, '▶ Start reading');
