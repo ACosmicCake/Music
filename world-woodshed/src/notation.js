@@ -326,12 +326,20 @@ export function renderStaff(opts) {
 
   /* 4. beams and stems */
   const ypos = p => (8 - p) * 5;
+  // where a beam may start: each beat, or the groups of an uneven time when they are given (opts.grp, '2+2+3' in
+  // eighths); in 2/2 and 3/2 by the half note, or by the quarter where there are sixteenths
+  const groups = opts.grp ? String(opts.grp).split('+').reduce((a, n) => a.concat(a[a.length - 1] + n / 2), [0]) : null;
+  const beatOf = (b, on) => {
+    if (groups && b.ts.den === 8) { let k = 0; while (k + 1 < groups.length && groups[k + 1] <= on + 1e-6) k++; return k; }
+    if (b.ts.den === 2 && b.list.some(it => it.n.dur === '16')) return Math.floor(on + 1e-6);
+    return Math.floor(on / b.ts.beatQ + 1e-6);
+  };
   barInfo.forEach(b => {
     let grp = [];
     const flush = () => { if (grp.length > 1) { const g = { notes: grp }; grp.forEach(it => { it.beam = g; }); } grp = []; };
     b.list.forEach(it => {
       const beamable = !it.rest && (it.n.dur === '8' || it.n.dur === '16') && !it.full;
-      const beat = Math.floor(it.onset / b.ts.beatQ + 1e-6), endBeat = Math.floor((it.onset + it.q) / b.ts.beatQ - 1e-6);
+      const beat = beatOf(b, it.onset), endBeat = beatOf(b, it.onset + it.q - 1e-3);
       if (!beamable || beat !== endBeat) { flush(); return; }
       if (grp.length && grp[0].beat !== beat) flush();
       it.beat = beat; grp.push(it);
