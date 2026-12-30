@@ -28,6 +28,7 @@ import './tools/scales.js';
 import './tools/arpeggio.js';
 import './tools/constraint.js';
 import './tools/phrases.js';
+import './tools/pocket.js';
 import './tools/reading.js';
 import './tools/notenames.js';
 import './tools/composing.js';

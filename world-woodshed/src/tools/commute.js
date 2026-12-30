@@ -92,7 +92,7 @@ tool('commute', {
     const mine = () => (Array.isArray(pref.mine) && pref.mine.length ? pref.mine : DEFAULT_MINE);
     const rebuild = () => {
       // your own commute shows at its own length until you pick a ride
-      if (pref.mode === 'mine') { blocks = mineBlocks(mine(), minutes); minutes = totalOf(blocks) || minutes; } else blocks = minutes ? planRide(minutes, pref.skip || []) : null;
+      if (pref.mode === 'mine') { blocks = mineBlocks(mine(), minutes); minutes = totalOf(blocks) || minutes; } else blocks = minutes ? planRide(minutes, pref.skip || [], !!pref.pocket) : null;
     };
     // an edit to your own commute is saved as it is made; an edit to the smart plan lasts until the next plan
     const edited = () => {
@@ -135,11 +135,12 @@ tool('commute', {
       if (pref.mode === 'smart') {
         const skip = new Set(pref.skip || []);
         plan.append(h('div', { class: 'stack mn-aside', 'data-name': 'What to include' }, h('span', { class: 'eyebrow', text: 'What to include' }),
-          h('div', { class: 'chips' }, Object.entries(GO_GROUPS).map(([g, def]) => h('button', { class: 'chip', 'aria-pressed': String(!skip.has(g)), onclick: () => {
+          h('div', { class: 'chips' }, Object.entries(GO_GROUPS).filter(([, def]) => !def.extra).map(([g, def]) => h('button', { class: 'chip', 'aria-pressed': String(!skip.has(g)), onclick: () => {
             if (skip.has(g)) skip.delete(g);
-            else if (skip.size >= Object.keys(GO_GROUPS).length - 1) { toast('Keep at least one'); return; } else skip.add(g);
+            else if (skip.size >= Object.values(GO_GROUPS).filter(x => !x.extra).length - 1) { toast('Keep at least one'); return; } else skip.add(g);
             pref.skip = [...skip]; save(); rebuild(); drawPlan();
-          } }, def.name)))));
+          } }, def.name))),
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pref.pocket ? true : null, onchange: e => { pref.pocket = e.target.checked; save(); rebuild(); drawPlan(); } }), 'I have my pocket neck with me (six strings, five frets)')));
       }
       if (!blocks) {
         plan.append(h('p', { class: 'small muted mn-aside', 'data-name': 'How the plan works', text: pref.mode === 'mine'

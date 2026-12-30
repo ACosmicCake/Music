@@ -110,7 +110,7 @@ describe('the band and the set list', () => {
     expect(C.band(club).find(b => b.id === 'bass').level).toBe(0);
   });
   it('every practice skill belongs to a member', () => {
-    ['degMinor', 'changes', 'inversions', 'singplay', 'neckname', 'nearby', 'rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets', 'fretboard', 'notenames', 'degrees', 'chords', 'progressions', 'intervals', 'dictation', 'reading', 'scales', 'repertoire', 'callresp', 'technique', 'atlas', 'improv', 'pieces', 'transcribe', 'compose', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'finish', 'spell', 'theory', 'chartread']
+    ['degMinor', 'changes', 'inversions', 'singplay', 'neckname', 'nearby', 'rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets', 'fretboard', 'notenames', 'degrees', 'chords', 'progressions', 'intervals', 'dictation', 'reading', 'scales', 'repertoire', 'callresp', 'technique', 'atlas', 'improv', 'pieces', 'transcribe', 'compose', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'finish', 'spell', 'theory', 'chartread', 'switching']
       .forEach(k => expect(C.groupOf(k), k).toBeTruthy());
   });
   it('only tunes and pieces learned since the club opened go on the set', () => {

@@ -42,7 +42,7 @@ export const MEMBERS = [
   { id: 'keys', name: 'Mei', role: 'piano', skills: ['chords', 'progressions', 'changes', 'intervals', 'compose', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'chartread', 'theory'], what: 'harmony by ear and on the page (Chord qualities, Changes by ear, Progressions, Intervals, Composing)' },
   { id: 'voice', name: 'Amara', role: 'vocals', skills: ['singplay', 'dictation', 'reading', 'scales', 'pieces'], what: 'melody (Sing, then play, Dictation, Sight-reading, World scales, songs)' },
   { id: 'horn', name: 'Jonah', role: 'saxophone', skills: ['repertoire', 'callresp', 'finish', 'improv', 'transcribe'], what: 'tunes and improvising (Repertoire, Call & response, Finish the phrase, Constraint roll, Transcribe)' },
-  { id: 'perc', name: 'Ilan', role: 'congas', skills: ['technique', 'atlas'], what: 'technique and the world\'s styles (Technique, World knowledge)' }
+  { id: 'perc', name: 'Ilan', role: 'congas', skills: ['technique', 'switching', 'atlas'], what: 'technique, chord switching and the world\'s styles (Technique, Pocket neck, World knowledge)' }
 ];
 export const MEMBER_LEVELS = [60, 180, 420, 900, 1800]; // minutes for levels 1 (joins) … 5
 const GROUP = {};

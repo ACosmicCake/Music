@@ -3,6 +3,7 @@ import D from './data.js';
 import E from './engine.js';
 import Cur from './curriculum.js';
 import { LENGTHS as PHRASE_LENGTHS } from './phrases.js';
+import { POCKET } from './content/pocket.js';
 
 /* Block categories: colour tokens live in styles.css as --c-<id> */
 export const CATS = {
@@ -76,6 +77,7 @@ export const BLOCKS = {
   listening: { name: 'Active listening', cat: 'study', tool: 'listening', skill: null, minutes: 10, fields: ['style'], desc: 'Hear a key recording from a style with a guide to what to listen for.' },
   atlasquiz: { name: 'World music quiz', cat: 'study', tool: 'atlasquiz', skill: 'atlas', minutes: 5, fields: ['style'], desc: 'Questions on rhythms, scales, instruments and players.' },
   away: { name: 'No-guitar drill', cat: 'tech', tool: 'away', skill: null, minutes: 8, fields: ['drill'], desc: 'Practice without the instrument: finger independence on a table, konnakol, seeing the neck in your head, singing degrees.' },
+  pocket: { name: 'Pocket neck', cat: 'tech', tool: 'pocket', skill: 'switching', minutes: 6, fields: ['drill'], desc: 'Chord switching and other exercises for a portable neck with five frets.' },
   break: { name: 'Break', cat: 'rest', tool: 'rest', skill: null, minutes: 5, fields: [], fixed: true, desc: 'Rest your hands, stretch, drink water.' }
 };
 /* A block's definition. A routine synced from a newer app on another device can hold a block type this app
@@ -89,7 +91,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'chartread', 'notenames', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'finish', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'chartread', 'notenames', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'finish', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'pocket', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',
@@ -146,6 +148,7 @@ export function describe(b) {
       parts.push(D.NOTE_NAMES[src.root ?? 0] + ' ' + ((D.CHORDS.find(c => c.id === src.chord) || {}).name || '').toLowerCase(), (src.bpm || 72) + ' bpm');
       break;
     }
+    case 'pocket': parts.push((POCKET.find(x => x.id === (st.drill || (b.params || {}).ex)) || { name: 'The exercise you did last' }).name); break;
     case 'drone': parts.push(st.scale ? D.NOTE_NAMES[st.tonic ?? 2] + ' ' + scale(st.scale) : 'Pick on the day'); break;
     case 'technique': { const ex = st.exercise || (b.params && b.params.exercise); parts.push(ex && ex !== 'auto' ? (D.EXERCISES.find(e => e.id === ex) || {}).name : 'Smart choice: rotates for you'); break; }
     case 'rhythms': { const rid = st.rhythm || (b.params && b.params.rhythm); parts.push(rid && rid !== 'auto' ? (D.RHYTHMS.find(r => r.id === rid) || E.listRhythms().find(r => r.id === rid || 'mine:' + r.id === rid) || {}).name : 'Smart choice: rotates for you'); break; }
@@ -228,6 +231,7 @@ export function paramsFor(b, used = new Set()) {
     case 'listening': case 'atlasquiz': out.region = st.style && st.style !== 'auto' ? st.style : (out.region || rw.id); break;
     case 'free': Object.assign(out, { title: st.title || 'Free practice', notes: st.notes || '', bpm: st.bpm || 0 }); break;
     case 'metronome': if (st.bpm) out.bpm = st.bpm; break;
+    case 'pocket': out.ex = !auto(st.drill) ? st.drill : out.ex || (E.state.settings.pocket || {}).ex || 'time'; break;
     case 'gym': if (!out.ex) out.auto = true; break;
     case 'away': Object.assign(out, { drill: st.drill || Object.keys(DRILLS)[Math.floor(Math.random() * Object.keys(DRILLS).length)] }); ['scale', 'tonic', 'chord', 'root', 'mode'].forEach(k => { if (st[k] !== undefined) out[k] = st[k]; }); break;
   }

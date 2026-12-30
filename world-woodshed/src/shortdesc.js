@@ -36,6 +36,7 @@ export const SHORT = {
   scalefinder: 'Tap or play notes, see what they could be',
   technique: 'Exercises that speed up as you play clean',
   fretboard: 'Find the named note on the neck',
+  pocket: 'Chord changes and more on five frets',
   tuner: 'Any tuning, by mic or by ear',
   away: 'Fingers, konnakol and the neck in your head',
   frets: 'Fret places for any tuning system',
