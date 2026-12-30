@@ -97,7 +97,24 @@ function followAlong(staff, x) {
   const box = staff && staff.el.parentElement;
   if (!box || !staff.el.isConnected) return;
   const px = x * staff.el.getBoundingClientRect().width / staff.width, w = box.clientWidth;
-  if (px - box.scrollLeft > w * 0.45 || px < box.scrollLeft + 10) box.scrollTo({ left: Math.max(0, px - w * 0.2), behavior: 'smooth' });
+  if (px - box.scrollLeft <= w * 0.45 && px >= box.scrollLeft + 10) return;
+  // a long way (back to a repeat's start) in one jump: a phone can't draw all the music sliding past, and shows blank
+  const left = Math.max(0, px - w * 0.2);
+  box.scrollTo({ left, behavior: Math.abs(left - box.scrollLeft) > w * 1.5 ? 'auto' : 'smooth' });
+}
+
+/* Read to its end: back to the first bar, ready to read again. `result` (how it went) stands under the music;
+   under a piece taller than most of the screen it would be out of sight then, so it goes above. */
+function backToStart(staff, result) {
+  if (!staff || !staff.el.isConnected) return;
+  if (staff.home) { staff.home(); return; }
+  const box = staff.el.parentElement;
+  if (staff.line) { box.scrollTo({ left: 0, behavior: 'auto' }); return; }
+  const vh = window.innerHeight, tall = staff.el.getBoundingClientRect().height > vh * 0.55 && result && result.childElementCount;
+  if (tall) box.before(result);
+  const top = (tall ? result : staff.el).getBoundingClientRect().top;
+  const under = !isMini() ? 110 : window.innerWidth > vh ? 6 : 46; // clear of the bar at the top
+  if (top < under - 10 || top > vh * (tall ? 0.3 : 0.62)) window.scrollBy({ top: top - under, behavior: 'auto' });
 }
 
 /* Plays one piece, or a run of them, on a grid of twelfths of a quarter (so sixteenths and triplets both land
@@ -188,8 +205,9 @@ function playRun(o) {
   };
   const preAt = (seg, kk) => inBar(seg, kk % seg.preBar, seg.preBar, seg.preBeat);
   make(o.first, 0, o.from);
-  let nowEl = null, nowSys = -1, ended = false;
+  let nowEl = null, nowSys = -1, nowSeg = null, nowI = null, ended = false, dropped = false;
   const setNow = (seg, i) => {
+    nowSeg = seg; nowI = i;
     // o.cursor(): 'note' (default) follows every note, 'bar' shows only where each bar starts, 'bar2', 'bar3'…
     // only where every 2nd, 3rd… bar starts (counted from the piece's first bar), 'off' none; the page or line
     // still follows the music either way
@@ -255,15 +273,29 @@ function playRun(o) {
       if (ended) return; ended = true;
       const last = segs[segs.length - 1];
       setNow(last, null); if (o.phase) o.phase.textContent = '';
-      setTimeout(() => { finish(last); if (o.onEnd) o.onEnd(); }, o.tail || 120);
+      quiet();
+      // stopped, or started again, while the last notes were still being listened for: whatever plays now is not this
+      // run, so its end must not stop it
+      // (stopped from outside, as the notification's Stop does, a piece not read to its end is not scored)
+      const whole = !!opts.maxSteps;
+      setTimeout(() => { if (whole) finish(last); if (!dropped && o.onEnd) o.onEnd(); }, o.tail || 120);
     }
   });
   const loop = A.Loop(opts);
+  const quiet = () => setTimeout(() => clickBus.disconnect(), 3000); // once the last click has rung out
   const startAt = loop.start(A.now() + 0.15);
   return {
     segs, startAt,
+    // the piece on screen drawn again while it plays (the screen turned, the printed page opened): draw() gives its staff
+    redraw(draw) {
+      const seg = segs.filter(sg => sg.staff).pop();
+      if (!seg || ended) { draw(); return; }
+      nowEl = null; nowSys = -1;
+      seg.staff = draw();
+      if (nowSeg === seg && nowI !== null) setNow(seg, nowI);
+    },
     // stopping keeps the pieces already read to the end; the one under way is left unscored
-    stop() { if (ended) return; ended = true; loop.stop(); const cur = segs.find(sg => !sg.done && sg.staff); if (cur) setNow(cur, null); if (o.phase) o.phase.textContent = ''; }
+    stop() { if (ended) { dropped = true; return; } ended = dropped = true; loop.stop(); quiet(); const cur = segs.find(sg => !sg.done && sg.staff); if (cur) setNow(cur, null); if (o.phase) o.phase.textContent = ''; }
   };
 }
 
@@ -905,10 +937,12 @@ function rhythmMode(root, lv, ctx, first) {
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Read this rhythm' }), info), src, staffBox, padBox,
     h('div', { class: 'row sr-under' }, hearBtn, libBtn.el), runList, result, lib.el);
   ctx.dock({ play: goBtn.el, focus: staffBox, extra: [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) } });
+  let marks = {}; // how the piece shown was tapped, for drawing it again: { piece, list: [[attack, class]] }
   function draw() {
     staffBox.innerHTML = '';
     staff = renderStaff({ bars: piece.bars, key: 'C', time: piece.time, width: staffWidth(staffBox), repeat: piece.repeat, repeats: piece.repeats, barsPerLine: piece.bars.length <= 2 ? 2 : undefined, grp: piece.grp, lyrics: showCounts() ? countLabels(piece) : null, label: 'A rhythm of ' + piece.bars.length + ' bars' });
     staffBox.append(staff.el);
+    if (marks.piece === piece) marks.list.forEach(([e, cls]) => markAttack(staff, piece, e, cls));
     sourceLine(src, cur, 'r'); libBtn.paint();
     info.textContent = piece.time + ' · ' + (parseTime(piece.time).compound ? '♩.' : '♩') + ' = ' + bpm;
     return staff;
@@ -925,12 +959,12 @@ function rhythmMode(root, lv, ctx, first) {
     if (byHand && f) setTimeout(() => { if (mine === stops) f(); }, late + 60); // after the piece that just ended is scored
   }
   hearBtn.onclick = () => {
-    stop(); draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live'); goBtn.paint(true);
-    run = playRun({ first: { piece }, staff, bpm, countIn: true, click: true, notes: true, phase, onEnd: () => { run = null; stop(); } });
+    stop(); marks = {}; draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live'); goBtn.paint(true);
+    run = playRun({ first: { piece }, staff, bpm, countIn: true, click: true, notes: true, phase, onEnd: () => { run = null; stop(); backToStart(staff); } });
   };
   newBtn.onclick = () => { const c = make(); if (c.error) return; stop(); cur = c; piece = cur.piece; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; draw(); };
   startBtn.onclick = () => {
-    stop(); draw(); result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true;
+    stop(); marks = {}; draw(); runList.after(result); result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true;
     A.ensure(); ctx.setActive(true);
     startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
     const taps = [], scores = [], exp = [];
@@ -941,13 +975,15 @@ function rhythmMode(root, lv, ctx, first) {
     const lat = (E.state.settings.latencyMs || 0) / 1000;
     pad = TapPad(ev => { if (ev.micTime !== undefined) usedMic = true; else taps.push(A.eventToAudioTime(ev) - lat); }, 'Tap the rhythm here (or space bar)', { mic: true });
     padBox.append(pad.el); padBox.classList.add('live');
-    const chained = runOn();
+    const chained = lv.cfg.on; // the setup's own switch
     const score = seg => {
       myEar.settle();
       const c = seg.item.cur, p = seg.piece, spq = seg.spq;
       const win = Math.max(0.05, Math.min(0.15, minGapQ(seg.expected) * spq * 0.45));
       const res = scoreTaps(seg.expected, taps, win);
-      if (seg.staff) res.errs.forEach(x => markAttack(seg.staff, p, x.e, x.d !== null && Math.abs(x.d) <= Math.max(0.035, win * 0.55) ? 'good' : 'bad'));
+      const list = res.errs.map(x => [x.e, x.d !== null && Math.abs(x.d) <= Math.max(0.035, win * 0.55) ? 'good' : 'bad']);
+      if (seg.staff) list.forEach(([e, cls]) => markAttack(seg.staff, p, e, cls));
+      marks = { piece: p, list };
       const ok = res.score >= 0.7;
       lv.record(c, res.score, bpm); libBtn.paint(); if (!lib.el.hidden) lib.draw();
       if (c === cur) sourceLine(src, cur, 'r');
@@ -976,7 +1012,7 @@ function rhythmMode(root, lv, ctx, first) {
       tail: Mic.state === 'on' || Mic.wanted ? MIC_TAIL : 0,
       onExpected: e => { exp.push(e); myEar.expect({ id: exp.length - 1, t: e.t, any: true }); },
       onPieceEnd: score,
-      onEnd: () => { const f = summary; run = null; stop(); if (f) f(); }
+      onEnd: () => { const f = summary; run = null; stop(); if (f) f(); backToStart(staff, result); }
     });
   };
   draw();
@@ -992,7 +1028,7 @@ function rhythmMode(root, lv, ctx, first) {
     { on: ['ArrowDown'], shift: true, label: '1 bpm slower', run: () => tempo.bump(-1) },
     { on: ['c'], label: 'Show the counts, or hide them', when: () => !run, run: () => { E.setSetting('readingCounts', !showCounts()); draw(); } }
   ];
-  return { redraw: () => { if (!run) draw(); }, keys, busy: () => !!run, cleanup: () => stop() };
+  return { redraw: () => { if (run) run.redraw(draw); else draw(); }, keys, busy: () => !!run, cleanup: () => stop() };
 }
 
 /* ======================================================
@@ -1055,7 +1091,7 @@ function melodyMode(root, lv, ctx, own, first) {
   const paged = own && own.page;
   let pv = null, pvLoading = null, gone = false;
   const usePages = () => !!(full && paged && paged.on() && pv);
-  const fsPages = h('button', { class: 'btn small', hidden: !paged, onclick: () => { paged.set(!paged.on()); if (paged.on()) loadPages(); paintFs(); if (!run) draw(); } });
+  const fsPages = h('button', { class: 'btn small', hidden: !paged, onclick: () => { paged.set(!paged.on()); if (paged.on()) loadPages(); paintFs(); redraw(); } });
   // the cursor in full screen: on every note, only at the start of each bar or of every 2nd, 3rd… bar, or none
   // (settings.readingCursor, CURSORS)
   // for new music it is one of the setup's switches, on the page as well
@@ -1113,14 +1149,32 @@ function melodyMode(root, lv, ctx, own, first) {
       if (gone) { source.close(); return; }
       pv = PV.PageView(source, paged.layout, { zoom: E.state.settings.readingZoom, onZoom: z => { E.setSetting('readingZoom', z); paintFs(); } });
       pv.onTurn = () => paintFs();
-      if (full && !run) draw();
+      if (full) redraw();
       paintFs();
     }).catch(e => { console.error(e); toast('Could not open the ' + paged.kind + ': ' + (e && e.message ? e.message : 'unknown error')); paged.set(false); paintFs(); })
       .finally(() => { pvLoading = null; });
     return pvLoading;
   }
-  let resizeT = 0;
-  const onResize = () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (full && !run) draw(); }, 200); };
+  // drawn again, also while it plays
+  const redraw = () => { if (run) run.redraw(draw); else draw(); };
+  /* full screen: the music fitted to the room it has, whenever that changes (the phone turned, the bars of the
+     browser gone, how it went shown under it), also while it plays */
+  let fitted = '';
+  const roomNow = () => staffBox.offsetWidth + 'x' + staffBox.offsetHeight;
+  function fitLine() {
+    // larger than on the page, as the height allows, but not so large that too little of what comes next shows
+    const room = staffBox.clientHeight - 8, most = staffBox.clientWidth < 600 ? 1.4 : 2;
+    const sc = room > 40 ? Math.max(0.45, Math.min(most, room / staff.height)) : 1.2, was = staff.el.getBoundingClientRect().width;
+    const w = Math.round(staff.width * sc), at = was ? staffBox.scrollLeft / was : 0;
+    staff.el.setAttribute('width', w);
+    staffBox.scrollLeft = at * w;
+  }
+  function refit() {
+    if (!full || !staff || roomNow() === fitted) return;
+    fitted = roomNow();
+    if (staff.line) fitLine(); else if (pv && staff.home) pv.fit(staffBox.clientWidth, staffBox.clientHeight);
+  }
+  const room = typeof ResizeObserver === 'function' ? new ResizeObserver(refit) : null;
   const onFsChange = () => { if (full && !document.fullscreenElement && full.wasFull) setFull(false); else if (full && document.fullscreenElement) full.wasFull = true; };
   function setFull(on) {
     if (on === !!full) return;
@@ -1133,13 +1187,13 @@ function melodyMode(root, lv, ctx, own, first) {
       document.body.append(box);
       full = { box, moved, wasFull: false };
       document.addEventListener('fullscreenchange', onFsChange);
-      window.addEventListener('resize', onResize);
+      if (room) room.observe(staffBox); else window.addEventListener('resize', refit);
       if (paged && paged.on()) loadPages();
-      fullScreen(true, box).then(() => { if (full) onResize(); });
+      fullScreen(true, box).then(refit);
     } else {
       const f = full; full = null;
       document.removeEventListener('fullscreenchange', onFsChange);
-      window.removeEventListener('resize', onResize);
+      if (room) room.disconnect(); else window.removeEventListener('resize', refit);
       f.moved.forEach(([el, ph]) => ph.replaceWith(el));
       result.classList.remove('sr-fsresult');
       f.box.remove();
@@ -1172,6 +1226,7 @@ function melodyMode(root, lv, ctx, own, first) {
   });
   function draw() {
     staffBox.innerHTML = '';
+    fitted = roomNow();
     staffBox.classList.toggle('sr-pagebox', usePages());
     if (full) full.box.classList.toggle('sr-paper', paperOn() || usePages());
     if (usePages()) {
@@ -1188,10 +1243,7 @@ function melodyMode(root, lv, ctx, own, first) {
     staff = renderStaff({ bars: piece.bars, key: piece.key, time: piece.time, times: piece.times, clef: piece.clef, width: staffWidth(staffBox), chords: chartChords(piece), repeat: piece.repeat, repeats: piece.repeats, grp: piece.grp, tab: !own && cur.cfg.marks.tab && cur.cfg.ex === 'melody' ? tabFor(piece) : null, oneLine: !!full, label: (own ? own.title + ', ' + cur.label : piece.bars.length + ' bars') + ' in ' + keyName(piece.key) });
     staffBox.append(staff.el);
     if (full) {
-      // larger than on the page, as the height allows, but not so large that too little of what comes next shows
-      const room = staffBox.clientHeight - 8, most = staffBox.clientWidth < 600 ? 1.4 : 2;
-      const sc = room > 40 ? Math.max(0.8, Math.min(most, room / staff.height)) : 1.2;
-      staff.el.setAttribute('width', Math.round(staff.width * sc));
+      fitLine();
       staffBox.scrollLeft = 0;
     }
     attacks(piece).forEach(a => { if (marks[a.i]) markAttack(staff, piece, a, marks[a.i]); });
@@ -1217,11 +1269,11 @@ function melodyMode(root, lv, ctx, own, first) {
     const f = onStop, mine = ++stops; onStop = null;
     if (byHand && f) setTimeout(() => { if (mine === stops) f(); }, wasMic ? MIC_TAIL + 60 : 320); // after the piece that just ended is scored
   }
-  function fresh() { stop(); marks = {}; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; live.textContent = ''; draw(); }
+  function fresh() { stop(); marks = {}; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; if (!full) runList.after(result); live.textContent = ''; draw(); }
   hearBtn.onclick = () => {
     const f = takeFrom();
     fresh(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
-    run = playRun({ first: { piece }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: true, quarters: !own, how: (own || lv).how, phase, onEnd: () => { run = null; stop(); } });
+    run = playRun({ first: { piece }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: true, quarters: !own, how: (own || lv).how, phase, onEnd: () => { run = null; stop(); backToStart(staff); } });
     hearing = true;
     const sg = run.segs[0];
     if (mic.on) Mic.muteUntil(A.now() + 0.2 + sg.end * G * sg.spq + 1.5);
@@ -1293,7 +1345,7 @@ function melodyMode(root, lv, ctx, own, first) {
       result.innerHTML = '';
       const n = read.length;
       const choose = (score, clean) => { read.forEach(x => record(x.seg, score)); feedback(score, null, null, clean, read[n - 1].seg.item.cur); };
-      result.append(h('div', { class: 'stack' }, h('b', { text: n > 1 ? 'How did those ' + n + (own ? ' sections' : ' pieces') + ' go?' : 'How did that go?' }),
+      result.append(h('div', { class: 'stack sr-ask' }, h('b', { text: n > 1 ? 'How did those ' + n + (own ? ' sections' : ' pieces') + ' go?' : 'How did that go?' }),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', onclick: () => choose(1, true) }, 'Got it all'),
           h('button', { class: 'btn small', onclick: () => choose(0.7, false) }, 'Most of it'),
@@ -1325,7 +1377,7 @@ function melodyMode(root, lv, ctx, own, first) {
       },
       onPieceEnd: pieceEnd,
       tail: listening ? MIC_TAIL : 0,
-      onEnd: () => { run = null; stop(); finishAll(); }
+      onEnd: () => { run = null; stop(); finishAll(); backToStart(staff, full ? null : result); }
     });
     paintFs();
   };
@@ -1358,5 +1410,5 @@ function melodyMode(root, lv, ctx, own, first) {
     { on: ['0'], label: 'The whole page', when: usePages, run: () => pv.setZoom('page') },
     { on: ['w'], label: 'As wide as the screen', when: usePages, run: () => fsFitW.click() }
   ];
-  return { redraw: () => { if (!run) draw(); }, keys, busy: () => !!(run || full), host: () => (full ? full.box : null), cleanup: () => { stop(); if (full) setFull(false); mic.cleanup(); gone = true; if (pv) pv.destroy(); pv = null; } };
+  return { redraw: () => { if (!full) redraw(); }, keys, busy: () => !!(run || full), host: () => (full ? full.box : null), cleanup: () => { stop(); if (full) setFull(false); mic.cleanup(); gone = true; if (pv) pv.destroy(); pv = null; } };
 }

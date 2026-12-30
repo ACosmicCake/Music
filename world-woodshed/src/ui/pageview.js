@@ -14,7 +14,7 @@ const MAX_PX = 8e6; // the most pixels one page's canvas may have
 const free = c => { if (c && c.tagName === 'CANVAS') { c.width = 0; c.height = 0; } };
 
 /* The pages of a PDF (blob) or of photos (blobs, in page order): { count, size(i) → [w, h], unit (CSS px per unit of
-   size at 100%), draw(i, cssH) → canvas } */
+   size at 100%), draw(i, cssH, q) → canvas, q under 1 for a coarser one } */
 export async function openSource(src) {
   if (src.pdf) {
     const task = pdfjs.getDocument({ data: new Uint8Array(await src.pdf.arrayBuffer()), isEvalSupported: false });
@@ -23,9 +23,9 @@ export async function openSource(src) {
     for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); const v = p.getViewport({ scale: 1 }); sizes.push([v.width, v.height]); }
     return {
       count: doc.numPages, size: i => sizes[i], unit: 96 / 72, // points, at 96 CSS px to the inch
-      async draw(i, cssH) {
+      async draw(i, cssH, q = 1) {
         const page = await doc.getPage(i + 1), [w, hh] = sizes[i], scale = cssH / hh;
-        const dpr = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(MAX_PX / (w * hh * scale * scale)));
+        const dpr = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(MAX_PX / (w * hh * scale * scale))) * q;
         const v = page.getViewport({ scale: scale * dpr });
         const c = h('canvas', { width: Math.floor(v.width), height: Math.floor(v.height) });
         await page.render({ canvasContext: c.getContext('2d'), viewport: v, canvas: c }).promise;
@@ -40,8 +40,8 @@ export async function openSource(src) {
   return {
     count: bmps.length, size: i => [bmps[i].width, bmps[i].height],
     unit: bmps.length ? 794 / bmps[0].width : 1, // a photo has no printed size: as wide as A4 at 96 to the inch
-    async draw(i, cssH) {
-      const bm = bmps[i], dpr = Math.min(window.devicePixelRatio || 1, 2);
+    async draw(i, cssH, q = 1) {
+      const bm = bmps[i], dpr = Math.min(window.devicePixelRatio || 1, 2) * q;
       const f = Math.min(1, cssH * dpr / bm.height, Math.sqrt(MAX_PX / (bm.width * bm.height)));
       const c = h('canvas', { width: Math.round(bm.width * f), height: Math.round(bm.height * f) });
       c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
@@ -67,7 +67,7 @@ export function PageView(source, layout, opts = {}) {
   const slots = [];
   for (let i = 0; i < pages; i++) {
     const over = h('div', { class: 'sr-pover' });
-    slots.push({ el: h('div', { class: 'sr-page', 'data-page': i + 1 }, over), over, canvas: null, at: 0, job: 0 });
+    slots.push({ el: h('div', { class: 'sr-page', 'data-page': i + 1 }, over), over, canvas: null, at: 0, want: 0, tries: 0 });
   }
   const cur = h('div', { class: 'sr-pcur', hidden: true });
   let two = false, column = false, shown = [], pageH = 0, spotsNow = [], rowEnd = [], notes = [], ahead = null, gone = false;
@@ -77,18 +77,57 @@ export function PageView(source, layout, opts = {}) {
   const realH = ph0 * (source.unit || 1);
   const now = () => performance.now();
 
-  async function paint(i) {
+  /* A page is drawn once at the size it is shown, one page at a time, those on screen first. Asked for again
+     while its drawing is under way (as every frame of a scroll does) it is left to finish: starting it over each
+     time kept the page white for as long as it moved. */
+  const queue = []; // pages waiting to be drawn, the most wanted first
+  let drawing = -1;
+  function paint(i, first) {
     const s = slots[i];
-    if (!s || !pageH || s.at === pageH) return;
-    const my = ++s.job;
-    let c;
-    try { c = await source.draw(i, pageH); } catch (e) { console.error(e); return; }
-    if (gone || my !== s.job) { free(c); return; }
-    free(s.canvas); if (s.canvas) s.canvas.remove();
-    s.canvas = c; s.at = pageH;
-    s.el.insertBefore(c, s.over);
+    if (!s || !pageH || gone) return;
+    const k = queue.indexOf(i);
+    if (s.at === pageH || s.tries > 2 || (drawing === i && s.want === pageH)) { if (k >= 0) queue.splice(k, 1); return; }
+    if (k >= 0) { if (!first) return; queue.splice(k, 1); }
+    if (first) queue.unshift(i); else queue.push(i);
+    pump();
   }
-  function drop(s) { s.job++; free(s.canvas); if (s.canvas) s.canvas.remove(); s.canvas = null; s.at = 0; }
+  async function pump() {
+    if (drawing >= 0 || gone) return;
+    const i = queue.shift(), s = slots[i];
+    if (!s) return;
+    if (s.at === pageH) { pump(); return; }
+    drawing = i;
+    const at = s.want = pageH;
+    let c = null;
+    try { c = await source.draw(i, at, 1 / (1 + s.tries)); } catch (e) { console.error(e); }
+    drawing = -1;
+    if (gone) { free(c); return; }
+    if (!c) {
+      // a phone short of memory: let go of every page not on screen, then try again, a little coarser
+      s.tries++;
+      slots.forEach((x, j) => { if (j !== i && !onScreen(j)) drop(x); });
+      paint(i, true);
+    } else {
+      free(s.canvas); if (s.canvas) s.canvas.remove();
+      s.canvas = c; s.at = at; s.tries = 0;
+      // Android can take a canvas's picture away (the app in the background, memory short), which leaves the page
+      // white: draw it again when the canvas is given back
+      c.addEventListener('contextrestored', () => { if (s.canvas === c) { s.at = 0; paint(i, onScreen(i)); } });
+      s.el.insertBefore(c, s.over);
+      if (at !== pageH) paint(i, onScreen(i)); // zoomed while it was drawn
+    }
+    pump();
+  }
+  const onScreen = i => { if (!shown.includes(i)) return false; if (!column) return true; const b = boxOf(i); return b.top + b.h > el.scrollTop && b.top < el.scrollTop + el.clientHeight; };
+  function drop(s) { s.tries = 0; free(s.canvas); if (s.canvas) s.canvas.remove(); s.canvas = null; s.at = 0; }
+  // back from the background: whatever lost its picture there and wasn't given it back
+  const wake = () => {
+    if (document.hidden || gone) return;
+    slots.forEach((s, i) => { const g = s.canvas && s.canvas.getContext('2d'); s.tries = 0; if (g && g.isContextLost && g.isContextLost()) { s.at = 0; paint(i, onScreen(i)); } });
+    shown.forEach(i => { if (!column) paint(i, true); });
+    if (column) near();
+  };
+  document.addEventListener('visibilitychange', wake);
   function show(p) {
     p = Math.max(0, Math.min(pages - 1, p));
     const want = spreadOf(p, two, pages);
@@ -96,9 +135,14 @@ export function PageView(source, layout, opts = {}) {
       shown = want;
       inView = shown[0];
       inner.innerHTML = '';
+      queue.length = 0;
       shown.forEach(i => { inner.append(slots[i].el); paint(i); });
-      // the next pages drawn ahead, so a page turn shows at once
-      spreadOf(Math.min(pages - 1, shown[shown.length - 1] + 1), two, pages).forEach(paint);
+      // the next pages drawn ahead, so a page turn shows at once, and the first ones kept for going back to the
+      // start; the rest let go, as a long score's pages together are more than a phone's memory holds
+      const next = spreadOf(Math.min(pages - 1, shown[shown.length - 1] + 1), two, pages);
+      next.forEach(i => paint(i));
+      const keep = new Set([...shown, ...next, ...spreadOf(0, two, pages), shown[0] - 1]);
+      slots.forEach((x, i) => { if (!keep.has(i)) drop(x); });
       el.setAttribute('aria-label', label());
       if (api.onTurn) api.onTurn();
     }
@@ -122,8 +166,13 @@ export function PageView(source, layout, opts = {}) {
     slots.forEach((s, i) => {
       const b = boxOf(i), seen = Math.min(b.top + b.h, top + hh) - Math.max(b.top, top);
       if (seen > bv) { bv = seen; best = i; }
-      if (b.top + b.h > top - hh && b.top < top + hh * 2) paint(i);
-      else if (b.top + b.h < top - hh * 3 || b.top > top + hh * 4) drop(s);
+      if (seen > 0) paint(i, true);
+      else if (b.top + b.h > top - hh && b.top < top + hh * 2) paint(i);
+      else {
+        const k = queue.indexOf(i);
+        if (k >= 0) queue.splice(k, 1); // scrolled past before its turn came
+        if (b.top + b.h < top - hh * 3 || b.top > top + hh * 4) drop(s);
+      }
     });
     if (best !== inView) { inView = best; el.setAttribute('aria-label', label()); if (api.onTurn) api.onTurn(); }
   }
@@ -155,7 +204,7 @@ export function PageView(source, layout, opts = {}) {
     const was = column ? inView : shown.length ? shown[0] : 0;
     column = hh > fitH + 1 || hh * pw / ph > W - 12 + 1;
     el.classList.toggle('sr-column', column);
-    slots.forEach((s, i) => { const [a, b] = source.size(i) || [pw, ph]; s.el.style.height = hh + 'px'; s.el.style.width = Math.floor(hh * a / b) + 'px'; if (changed) s.at = 0; });
+    slots.forEach((s, i) => { const [a, b] = source.size(i) || [pw, ph]; s.el.style.height = hh + 'px'; s.el.style.width = Math.floor(hh * a / b) + 'px'; if (changed) { s.at = 0; s.tries = 0; } });
     shown = [];
     if (column) {
       inner.innerHTML = '';
@@ -173,8 +222,10 @@ export function PageView(source, layout, opts = {}) {
   api.fit = (w, hh) => {
     W = w; H = hh;
     const p = column ? inView : shown.length ? shown[0] : 0;
+    const was = column ? pageH : 0, top = el.scrollTop, left = el.scrollLeft;
     layoutPages();
-    if (column) scrollToPage(p, false);
+    if (column && pageH === was && top + left > 0) { el.scrollTop = top; el.scrollLeft = left; near(); } // only more or less room: the same place
+    else if (column) scrollToPage(p, false);
   };
   function scrollToPage(p, smooth = true) {
     p = Math.max(0, Math.min(pages - 1, p));
@@ -319,6 +370,13 @@ export function PageView(source, layout, opts = {}) {
         }
         return null;
       },
+      /* back to the piece's first note, when it has been read to its end */
+      home() {
+        const i = spotsNow.findIndex(Boolean);
+        ahead = null;
+        if (i < 0) return;
+        if (column) reveal(i, false); else show(spotsNow[i].p);
+      },
       /* the note being played (whether or not the cursor shows it): turns the page, or scrolls the pages */
       follow(i) {
         const sp = i === null || i === undefined ? null : spotsNow[i];
@@ -346,6 +404,6 @@ export function PageView(source, layout, opts = {}) {
     };
     return staff;
   };
-  api.destroy = () => { gone = true; if (nearT) cancelAnimationFrame(nearT); if (wheel) clearTimeout(wheel.t); slots.forEach(s => { free(s.canvas); s.canvas = null; }); el.remove(); try { source.close(); } catch (e) { /* closed */ } };
+  api.destroy = () => { gone = true; document.removeEventListener('visibilitychange', wake); if (nearT) cancelAnimationFrame(nearT); if (wheel) clearTimeout(wheel.t); slots.forEach(s => { free(s.canvas); s.canvas = null; }); el.remove(); try { source.close(); } catch (e) { /* closed */ } };
   return api;
 }
