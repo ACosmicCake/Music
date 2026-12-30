@@ -80,9 +80,96 @@ function ensure() {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  wake();
   return ctx;
 }
+
+/* Keeping the sound alive. The browser can take the audio away at any time: the screen locks, a call or Siri
+   comes in, another app plays, headphones are unplugged. The context is then 'suspended', or 'interrupted' on
+   an iPhone, or (a WebKit bug, 276016) says 'running' while its clock stands still, and nothing sounds until it
+   is resumed. So every sound asks for it (ensure), and so do coming back to the page and any tap or key. */
+const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+const wall = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+let parked = false, probing = false, probedAt = -1e9, askedAt = -1e9;
+function resume() { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed yet: the next tap asks again */ } }
+function wake() {
+  if (!ctx || ctx.state === 'closed') return;
+  parked = false;
+  if (ctx.state !== 'running') resume(); else probe();
+}
+/* Is a context that says it is running really running? Its clock must move within 0.4 s. If not, it is
+   suspended and resumed, which starts the output again. Looked at once in 2 s at most. */
+function probe() {
+  if (probing || wall() - probedAt < 2000 || !ctx.suspend) return;
+  probing = true; probedAt = wall();
+  const t = ctx.currentTime;
+  setTimeout(() => {
+    probing = false;
+    if (ctx.state !== 'running' || ctx.currentTime !== t || parked) return;
+    // a stuck context may never answer suspend(), so don't wait for it long
+    let done = false;
+    const go = () => { if (!done) { done = true; if (!parked) resume(); } };
+    try { Promise.resolve(ctx.suspend()).then(go, go); } catch (e) { /* resume anyway */ }
+    setTimeout(go, 300);
+  }, 400);
+}
+/* While a loop runs: a call or Siri that ends without the page hearing of it leaves the sound off, so look every second */
+function watch() {
+  if (ctx.state === 'running') { probe(); return; }
+  if (ctx.state === 'closed' || wall() - askedAt < 1000) return;
+  askedAt = wall(); resume();
+}
+/* The kind of sound this page makes, for an iPhone or iPad (navigator.audioSession, Safari only). 'playback'
+   sounds with the ringer switch on silent and goes on when the screen locks; without it Web Audio does neither.
+   The mic needs 'play-and-record' while it is open (src/listen.js), or the iPhone refuses it. */
+function session(type) {
+  try { if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch (e) { /* not supported */ }
+}
+
+/* Out of sight (the screen locked, another app or tab in front). Something playing: a page out of sight has its
+   timers slowed to one a second, so loops schedule further ahead (HIDDEN_AHEAD) and a worker, whose timers aren't
+   slowed, wakes them. Nothing playing: after a few seconds the audio is put to rest, so it neither uses the
+   battery nor holds up another app's music; coming back, or the next sound, starts it again. */
+const HIDDEN_AHEAD = 2.5, PARK_MS = 5000;
+let ticker = null, parkTimer = null;
+const busyFns = new Set();
+function busyWhen(fn) { busyFns.add(fn); return () => busyFns.delete(fn); } // the mic is open, say
+const busy = () => loops.size > 0 || holds.size > 0 || voices.size > 0 || shotTimers.size > 0 || [...busyFns].some(fn => fn());
+function park() {
+  clearTimeout(parkTimer); parkTimer = null;
+  if (!ctx || !hidden()) return;
+  parkTimer = setTimeout(() => {
+    parkTimer = null;
+    if (!hidden() || parked) return;
+    if (busy()) { park(); return; }
+    if (ctx.state !== 'running' || !ctx.suspend) return;
+    parked = true;
+    try { Promise.resolve(ctx.suspend()).catch(() => {}); } catch (e) { /* leave it running */ }
+  }, PARK_MS);
+}
+const tickAll = () => [...loops].forEach(lp => lp.tick());
+function background() {
+  const want = hidden() && loops.size > 0;
+  if (want && !ticker && typeof Worker === 'function' && typeof Blob === 'function') {
+    try {
+      const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 200)'], { type: 'application/javascript' }));
+      ticker = new Worker(url); ticker.onmessage = tickAll;
+      URL.revokeObjectURL(url);
+    } catch (e) { ticker = null; } // the look-ahead alone carries it
+  } else if (!want && ticker) { ticker.terminate(); ticker = null; }
+}
+function onSight() {
+  background();
+  if (hidden()) { tickAll(); park(); } // fill the look-ahead before the timers slow down
+  else { clearTimeout(parkTimer); parkTimer = null; wake(); }
+}
+session('playback');
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', onSight);
+  // an iPhone lets audio start again only from the end of a tap; capture, so a tool that stops the event can't stop this
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, wake, { capture: true, passive: true }));
+}
+if (typeof window !== 'undefined' && window.addEventListener) ['pageshow', 'focus'].forEach(t => window.addEventListener(t, () => { if (!hidden()) wake(); }));
 const now = () => (ctx ? ctx.currentTime : 0);
 const latency = () => (ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0);
 /* The audio-clock time of the sound coming out of the speakers right now. getOutputTimestamp pairs a frame
@@ -316,10 +403,19 @@ const loops = new Set();
 const playingFns = new Set();
 let playingWas = false;
 function playingCheck() {
-  const on = [...loops].some(lp => !lp.shot);
+  background();
+  if (hidden()) park();
+  const on = holds.size > 0 || [...loops].some(lp => !lp.shot);
   if (on === playingWas) return;
   playingWas = on;
   playingFns.forEach(fn => { try { fn(on); } catch (e) { console.error(e); } });
+}
+/* Sound that isn't a Loop but goes on until stopped (a song in Transcribe, a score, a recording, hands-free
+   practice) says so here, with how to stop it, so it counts as playing too. who: any key of its own. */
+const holds = new Map();
+function hold(who, on, stop) {
+  if (on) holds.set(who, stop || null); else if (!holds.delete(who)) return;
+  playingCheck();
 }
 /* a tool's own beat starts (a rhythm, the band, a reading run): the stand's click gives way to it */
 const toolLoopFns = new Set();
@@ -328,6 +424,7 @@ function onPlaying(fn) { playingFns.add(fn); return () => playingFns.delete(fn);
 function Loop(opts) {
   let timer = null, nextTime = 0, step = 0, running = false, raf = null;
   const ahead = opts.ahead || 0.12;
+  let run = 0; // which start this is, so the end of an earlier one can't stop it
   const vis = [], mine = new Set(), scope = { mine, shot: !!opts.shot, keep: !!opts.keep };
   const frames = typeof requestAnimationFrame === 'function';
   // the steps whose sound has reached the speakers, in order
@@ -343,9 +440,11 @@ function Loop(opts) {
   function end() {
     const endDelay = Math.max(0, (nextTime - heard()) * 1000);
     clearInterval(timer); timer = null;
-    setTimeout(() => { if (running) { drain(true); running = false; shotLoops.delete(api); loops.delete(api); playingCheck(); opts.onEnd && opts.onEnd(); } }, endDelay + 30);
+    const mineRun = run;
+    setTimeout(() => { if (running && run === mineRun) { drain(true); running = false; shotLoops.delete(api); loops.delete(api); playingCheck(); opts.onEnd && opts.onEnd(); } }, endDelay + 30);
   }
   function tick() {
+    watch();
     if (opts.onVisual) drain(); // where frames don't run (a hidden page)
     // The page slept (screen off, the app in the background) while the audio clock ran on: skip the steps
     // that are already past instead of scheduling them all at once, which played minutes of clicks or band
@@ -356,13 +455,15 @@ function Loop(opts) {
         if (opts.maxSteps && step >= opts.maxSteps) { end(); return; }
       }
     }
-    while (nextTime < ctx.currentTime + ahead) {
+    const far = hidden() ? Math.max(ahead, HIDDEN_AHEAD) : ahead;
+    while (nextTime < ctx.currentTime + far) {
       const i = step % opts.steps, cycle = Math.floor(step / opts.steps);
       const t = nextTime;
       if (opts.onStep) {
         const outer = inLoop;
         inLoop = scope;
-        try { opts.onStep(i, t, cycle); } finally { inLoop = outer; }
+        // one step that fails must not silence the rest of the loop
+        try { opts.onStep(i, t, cycle); } catch (e) { console.error(e); } finally { inLoop = outer; }
       }
       if (opts.onVisual) vis.push({ t, i, cycle });
       nextTime += opts.stepDur(i);
@@ -377,7 +478,7 @@ function Loop(opts) {
       if (!opts.shot && !opts.keep && !opts.drone) toolLoopFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
       loops.add(api);
       playingCheck();
-      running = true; step = 0; vis.length = 0; nextTime = Math.max(at || 0, ctx.currentTime + 0.08);
+      running = true; run++; step = 0; vis.length = 0; nextTime = Math.max(at || 0, ctx.currentTime + 0.08);
       api.startTime = nextTime;
       tick();
       if (!timer && running) timer = setInterval(tick, 25);
@@ -398,6 +499,7 @@ function Loop(opts) {
     },
     /* stopped by A.fresh: as stop, and onEnd runs so whoever started it can reset its button */
     halt() { const was = running; api.stop(); if (was && opts.onEnd) opts.onEnd(); },
+    tick() { if (running && timer) tick(); },
     get running() { return running; },
     shot: !!opts.shot,
     keep: !!opts.keep
@@ -463,7 +565,7 @@ function Drone(tonicMidi, fifth = 7, o = {}) {
 function stopLoops() { [...loops].forEach(lp => { if (!lp.keep) lp.stop(); }); if (drone && !drone.keep) drone = null; }
 /* The "playing" notification's Stop: every loop stops as its own button would (onEnd runs) */
 const haltFns = new Set();
-function haltLoops() { [...loops].forEach(lp => lp.halt()); drone = null; haltFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
+function haltLoops() { [...loops].forEach(lp => lp.halt()); [...holds.values()].forEach(fn => { try { if (fn) fn(); } catch (e) { console.error(e); } }); drone = null; haltFns.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
 /* a tool whose loop has no onEnd hears that it was stopped from outside, to reset its play button */
 function onHalt(fn) { haltFns.add(fn); return () => haltFns.delete(fn); }
 
@@ -508,4 +610,4 @@ function eventToAudioTime(ev) {
 /* An instrument's channel input (guitar, perc), for a caller that wants its own node on that channel */
 const channel = name => { ensure(); return chan[name]; };
 
-export default { out: () => master, channel, setOutput, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, onSound, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, onToolLoop, fresh, later, eventToAudioTime };
+export default { out: () => master, channel, setOutput, session, busyWhen, hold, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, onSound, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, onToolLoop, fresh, later, eventToAudioTime };
