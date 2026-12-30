@@ -1101,6 +1101,7 @@ html.compact .seg.big:has(> button:nth-child(4):last-child) { display: grid; gri
 .sr-fsbar .phase { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-fs .sr-staff { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; display: flex; align-items: center; padding: 0 8px; border-radius: 0; }
 .sr-fs .sr-staff svg { flex: none; }
+.sr-fs .ww-staff .st-cur { transition: none; } /* moving it smoothly made a layer as long as the whole line, more than a phone can hold */
 .sr-fs .sr-fsresult { max-height: 45%; overflow: auto; padding: 4px 8px; }
 .sr-fs .sr-fsresult:empty { display: none; }
 /* full screen from the printed page (src/ui/pageview.js): the PDF or photo as it is, one page or two side by side */
