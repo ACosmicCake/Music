@@ -9,6 +9,7 @@ import { startSession, runCurrent, discardSession } from './ui/session.js';
 import { creditMin, creditNote, minutesLeft } from './outside.js';
 import { blockTitle, totalOf, fmtMin, describe, blockDef } from './routines.js';
 import { micSettingsCard } from './ui/mic.js';
+import { phonesCard } from './ui/phones.js';
 import { remindersCard } from './ui/reminders.js';
 import Cur from './curriculum.js';
 import { shareFile, isNative } from './native.js';
@@ -331,7 +332,7 @@ export function settingsPage() {
   danger.append(h('h3', { text: 'Reset progress' }), h('div', { class: 'spread' }, h('span', { class: 'small muted', text: E.storageNote() + '. Timing correction: ' + (st.settings.latencyMs || 0) + ' ms.' }),
     h('button', { class: 'btn small ghost', onclick: () => { if (!danger.querySelector('.confirm')) danger.append(resetConfirm()); } }, 'Reset progress')));
   view.append(h('div', { class: 'stack settings' }, [
-    ['Your guitar', guitarCard()], ['Your music taste', tasteSettingsCard()], ['Display and sounds', displayCard()], ['Microphone', micSettingsCard()], ['Reminders', remindersCard()],
+    ['Your guitar', guitarCard()], ['Your music taste', tasteSettingsCard()], ['Display and sounds', displayCard()], ['Bluetooth earphones', phonesCard().el], ['Microphone', micSettingsCard()], ['Reminders', remindersCard()],
     ['Your progress on every device', backupCard()], ['Real impact for your practice', impactSettingsCard()], ['App updates', h('div', { class: 'card' }, updateBox())], ['Reset progress', danger]
   ].map(([title, card]) => { const el = fold(card, title); el.dataset.sec = title; return el; })));
   if (isMini()) foldParts(view.querySelector('.settings'));

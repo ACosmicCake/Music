@@ -1,5 +1,6 @@
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import { h, s, hooks } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from './rhythm.js';
@@ -128,7 +129,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
     // the window from a copy of the run, so looking ahead doesn't make bars before Hear it again can change them
     const w = windowFor(ex.make(run, Object.assign(mkOpts(), { ctl: {} })), bpm, two);
     const total = mode === 'test' ? B.count(T.bars) : 0;
-    const lat = (E.state.settings.latencyMs || 0) / 1000, unit = mix ? 'round' : 'bar';
+    const lat = tapLag(E.state.settings), unit = mix ? 'round' : 'bar';
     let shift = 0; // the steady delay learned as you play
     const landed = [];
     const expected = [], taps = [], tapsBy = { l: [], r: [] };
@@ -206,7 +207,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
       note.textContent = 'On your own: ' + Math.round(score * 100) + '%' + (bpm > was ? '. Up to ' + bpm + ' bpm.' : bpm < was ? '. Down to ' + bpm + ' bpm for now.' : '.');
     }
     function liveStats() {
-      const now = A.now(), recent = expected.filter(e => e.t > now - 6 * 4 * 60 / bpm && e.t < now - 0.1);
+      const now = A.heard(), recent = expected.filter(e => e.t > now - 6 * 4 * 60 / bpm && e.t < now - 0.1);
       if (!recent.length) { stats.textContent = ''; return; }
       const J = judged(recent);
       shift = J[0].off || (J[1] && J[1].off) || 0;

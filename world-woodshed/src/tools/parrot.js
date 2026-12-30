@@ -4,6 +4,7 @@
    ones from five beats on. Every round counts in the gym's Echo exercises. Rules in src/games.js. */
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import { h, s, tool, hooks } from '../ui/core.js';
 import { TapPad, tapTime } from './rhythm.js';
 import { matchShifted, delayTracker, parrotCell, phraseNotes, echoPassed, echoPoints } from '../games.js';
@@ -80,7 +81,7 @@ tool('parrot', {
       ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
-      const bpm = bpmNow(), bd = 60 / bpm, lat = (E.state.settings.latencyMs || 0) / 1000, win = Math.max(0.05, Math.min(0.09, bd / 4 * 0.45));
+      const bpm = bpmNow(), bd = 60 / bpm, lat = tapLag(E.state.settings), win = Math.max(0.05, Math.min(0.09, bd / 4 * 0.45));
       const cells = [parrotCell(Math.random, 1), parrotCell(Math.random, 2)];
       let feathers = 3, score = 0, best = 0, alive = true, ended = false, raf = 0, taps = [], plan = null;
       const timers = [], sounds = [];
@@ -113,7 +114,7 @@ tool('parrot', {
         const total = 4 + 2 * L;
         for (let b = 0; b < total; b++) sounds.push(A.hit(b === 0 || b === 4 || b === 4 + L ? 'clickHi' : 'click', t0 + b * bd, b < 4 ? 0.9 : 0.6));
         notes.forEach((b, i) => sounds.push(whistle(SONG[(i * 3 + Math.round(b * 4)) % SONG.length], phrase + b * bd)));
-        later(() => judge(), (endT + win - A.now()) * 1000 + 80);
+        later(() => judge(), (endT + win - A.now() + A.latency()) * 1000 + 80);
       }
       function judge() {
         const p = plan; plan = null;

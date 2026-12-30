@@ -40,7 +40,7 @@ const SETTINGS = [
   ['Favourite players', 'Your music taste', 'musicians'], ['Spotify', 'Your music taste', 'connect listening'],
   ['Layout', 'Display and sounds', 'compact small phone jelly star'], ['Text size', 'Display and sounds', 'bigger font letters'], ['3D scenes', 'Display and sounds', 'battery flat club island'], ['Sound output', 'Display and sounds', 'crackle latency audio'],
   ['Guitar sound', 'Display and sounds', 'nylon steel synth'], ['Sounds', 'Display and sounds', 'download offline samples piano drums'], ['Daily reminder', 'Display and sounds', 'notification'],
-  ['Microphone', 'Microphone', 'listen input'], ['Rhythm timing', 'Microphone', 'latency calibrate calibration delay'], ['Sensitivity', 'Microphone', 'mic quiet loud'],
+  ['Bluetooth earphones', 'Bluetooth earphones', 'headphones earbuds airpods wireless late delay latency lag rhythm timing'], ['Microphone', 'Microphone', 'listen input'], ['Rhythm timing', 'Microphone', 'latency calibrate calibration delay'], ['Sensitivity', 'Microphone', 'mic quiet loud'],
   ['Reminders', 'Reminders', 'sing it posture straight back'],
   ['Sync between devices', 'Your progress on every device', 'github token phone laptop', 'Automatic sync'], ['Link another device', 'Your progress on every device', 'qr code', 'Automatic sync'], ['Backup', 'Your progress on every device', 'export import restore save file', 'Send my progress'],
   ['Real impact', 'Real impact for your practice', 'trees kelp plastic bottles'], ['Check for updates', 'App updates', 'version'], ['Reset progress', 'Reset progress', 'erase delete start over']

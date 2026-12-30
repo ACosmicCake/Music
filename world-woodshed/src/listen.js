@@ -116,7 +116,8 @@ function on(type, fn) {
 /* Delay from a scheduled sound to the moment the mic stamps you playing along with it (ms). */
 function latencyMs() {
   const s = E.state.settings.micLatencyMs;
-  if (typeof s === 'number') return s;
+  // calibrated through the speakers: on Bluetooth earphones you play that much later still
+  if (typeof s === 'number') return s + Math.round(A.phones() * 1000);
   return Math.round(A.latency() * 1000 + 25); // rough guess until calibrated
 }
 

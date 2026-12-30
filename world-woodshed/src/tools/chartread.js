@@ -357,7 +357,7 @@ tool('chartread', {
         const count = bpb() === 2 ? 4 : bpb(); // a bar counts you in, two when the bar has only two beats
         for (let i = 0; i < count; i++) {
           A.hit(i % bpb() === 0 ? 'clickHi' : 'click', t + i * bd, 1);
-          A.later(() => countLbl(String(i % bpb() + 1)), Math.max(0, (t + i * bd - A.now()) * 1000));
+          A.later(() => countLbl(String(i % bpb() + 1)), Math.max(0, (t + i * bd - A.now() + A.latency()) * 1000));
         }
         // Loop is read as each pass ends, so switching it while playing counts from that pass
         const loop = A.Loop({ steps: cycleLen, stepDur: () => bd,

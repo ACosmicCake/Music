@@ -5,6 +5,7 @@
    comes again. After the last one the run goes round again 8 bpm faster. Rules in src/games.js. */
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import { h, s, tool, hooks, covered } from '../ui/core.js';
 import { tapTime } from './rhythm.js';
 import { GYM } from '../content/gym.js';
@@ -67,7 +68,7 @@ tool('twodrums', {
       ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
-      const startBpm = bpmNow(), lat = (E.state.settings.latencyMs || 0) / 1000;
+      const startBpm = bpmNow(), lat = tapLag(E.state.settings);
       let idx = first, lap = 1, hearts = 3, score = 0, passed = 0, loop = null, raf = 0, alive = true, ended = false;
       let exp = { l: [], r: [] }, taps = { l: [], r: [] }, barStart = 0, barDur = 1, curCycle = 0;
       const clock = Clock();

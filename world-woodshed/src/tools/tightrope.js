@@ -4,6 +4,7 @@
    of every other bar, every fourth bar. Lean too far and you fall into the net. Rules in src/games.js. */
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import { h, s, tool, hooks } from '../ui/core.js';
 import { TapPad, tapTime } from './rhythm.js';
 import { ROPE_STAGES, ROPE_BARS, ropeStage, ropeClick, leanAfter, ropeFell, ropePoints, delayTracker } from '../games.js';
@@ -69,7 +70,7 @@ tool('tightrope', {
       ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
-      const bpm = bpmNow(), bd = 60 / bpm, lat = (E.state.settings.latencyMs || 0) / 1000;
+      const bpm = bpmNow(), bd = 60 / bpm, lat = tapLag(E.state.settings);
       let lean = 0, score = 0, walked = 0, over = false, ended = false, raf = 0, stage = 0;
       const beats = new Map(); // beat number → { t, err }
       const errs = [];

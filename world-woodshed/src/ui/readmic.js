@@ -10,7 +10,9 @@ let current = null;                              // the one whose delay the anal
 export function listenAlong(onVerdict) {
   const lat = Mic.latencyMs() / 1000;
   // what the delay really was the last time this device listened, on top of the one set or guessed in Settings
-  const known = E.state.settings.micHeardMs, start = typeof known === 'number' ? Math.max(-0.1, Math.min(0.4, known / 1000 - lat)) : 0;
+  // (kept apart for Bluetooth earphones, whose delay is another)
+  const key = A.phones() > 0 ? 'micHeardPhonesMs' : 'micHeardMs';
+  const known = E.state.settings[key], start = typeof known === 'number' ? Math.max(-0.1, Math.min(0.4, known / 1000 - lat)) : 0;
   let right = 0;
   const ear = ReadEar(A.ensure().sampleRate, { offset: start, onVerdict: v => { if (v.right) right++; onVerdict(v); } });
   const me = current = {}, delay = () => { if (current === me) Mic.setExtraDelay(ear.offset); };
@@ -28,7 +30,7 @@ export function listenAlong(onVerdict) {
     settle: () => ear.finish(),
     stop() {
       offs.forEach(f => f()); if (current === me) { current = null; Mic.setExtraDelay(0); }
-      if (right >= 8) { const ms = Math.round((lat + ear.offset) * 1000); if (Math.abs(ms - (known ?? 1e4)) > 5) E.setSetting('micHeardMs', ms); }
+      if (right >= 8) { const ms = Math.round((lat + ear.offset) * 1000); if (Math.abs(ms - (known ?? 1e4)) > 5) E.setSetting(key, ms); }
     }
   };
 }

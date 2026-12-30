@@ -171,11 +171,17 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 if (typeof window !== 'undefined' && window.addEventListener) ['pageshow', 'focus'].forEach(t => window.addEventListener(t, () => { if (!hidden()) wake(); }));
 const now = () => (ctx ? ctx.currentTime : 0);
-const latency = () => (ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0);
+/* What Bluetooth earphones add that the browser doesn't know about, in seconds (src/phones.js; 0 without them) */
+let phonesSecs = 0;
+const setPhones = secs => { phonesSecs = Math.max(0, +secs || 0); };
+const phones = () => phonesSecs;
+const reported = () => (ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0);
+const latency = () => (ctx ? reported() + phonesSecs : 0);
 /* The audio-clock time of the sound coming out of the speakers right now. getOutputTimestamp pairs a frame
    with the moment the device played it, so this counts the output path's real delay (Android, Bluetooth,
    where outputLatency is often missing or wrong) and runs smoothly between the audio callbacks, where
-   currentTime jumps by a whole buffer (tens of ms on a phone). currentTime − latency() where it is missing. */
+   currentTime jumps by a whole buffer (tens of ms on a phone). currentTime − latency() where it is missing.
+   The earphones' own delay (phones()) comes off either way. */
 function heard() {
   if (!ctx) return 0;
   const c = ctx.currentTime;
@@ -184,7 +190,7 @@ function heard() {
       const ts = ctx.getOutputTimestamp();
       if (ts && ts.contextTime > 0 && ts.performanceTime > 0) {
         const t = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
-        if (t <= c + 0.05 && t > c - 1) return t;
+        if (t <= c + 0.05 && t > c - 1) return t - phonesSecs;
       }
     } catch (e) { /* not there */ }
   }
@@ -610,4 +616,4 @@ function eventToAudioTime(ev) {
 /* An instrument's channel input (guitar, perc), for a caller that wants its own node on that channel */
 const channel = name => { ensure(); return chan[name]; };
 
-export default { out: () => master, channel, setOutput, session, busyWhen, hold, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, onSound, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, onToolLoop, fresh, later, eventToAudioTime };
+export default { out: () => master, channel, setOutput, session, busyWhen, hold, outputUsed: () => outputUsed, outputFor: pref => latencyHintFor(pref, onAndroid()), ensure, now, latency, reported, setPhones, phones, heard, mtof, note, strum, strumPlan, hit, setHitSampler, setNoteSampler, onClick, onSound, tone, Loop, Drone, stopAll, stopLoops, haltLoops, onHalt, onPlaying, onToolLoop, fresh, later, eventToAudioTime };

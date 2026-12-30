@@ -632,6 +632,8 @@ html.compact .ph-stage { padding: 8px 10px; }
 .micmeter { display: inline-block; width: 46px; height: 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 25%, transparent); overflow: hidden; }
 .micmeter > i { display: block; height: 100%; width: 0; background: currentColor; border-radius: 99px; transition: width .08s; }
 .micmeter.big { width: 120px; height: 8px; color: var(--patina); }
+.ph-light { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); }
+.ph-light.on { background: var(--brass); border-color: var(--brass); }
 .miccard > summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .miccard > summary::-webkit-details-marker { display: none; }
 .miccard > summary::after { content: "+"; margin-left: auto; font-family: var(--font-mono); color: var(--muted); }
