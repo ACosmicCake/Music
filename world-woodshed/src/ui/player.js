@@ -6,6 +6,7 @@
    why), asked for at the first tap; open: the bar shows before that. Only one plays at a time, and taking the bar off
    the page stops it. */
 import { h, toast } from './core.js';
+import A from '../audio.js';
 import { clock } from '../recorder.js';
 import './player.css';
 
@@ -50,6 +51,8 @@ export function Player({ load, name = 'the recording', open = false, cls = 'btn 
   // a file that would not play is read again at the next tap
   function letGo() { if (url) { URL.revokeObjectURL(url); url = ''; audio.removeAttribute('src'); } }
   ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange', 'seeked'].forEach(t => audio.addEventListener(t, paint));
+  // a recording plays on with the screen locked
+  ['play', 'pause', 'ended', 'emptied'].forEach(t => audio.addEventListener(t, () => A.hold(audio, !audio.paused && !audio.ended, () => audio.pause())));
   seek.addEventListener('input', () => { held = true; if (len()) audio.currentTime = seek.value / 1000 * len(); });
   seek.addEventListener('change', () => { held = false; paint(); });
   if (open) ready().catch(failed); // its length shows before the first tap

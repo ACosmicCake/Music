@@ -11,6 +11,7 @@ import { describe, totalOf, fmtMin, blockDef } from '../routines.js';
 import { GO_GROUPS, keyTitle, goTitle, goBlock, planRide, mineBlocks, toMine, DEFAULT_MINE } from '../commuteplan.js';
 import { startSession, autoAdvanceToggle } from '../ui/session.js';
 import { ribbon } from '../ui/routine.js';
+import { silentAudio } from '../lockscreen.js';
 import { speak, stopSpeaking, keepAwake, isNative } from '../native.js';
 import './commute.css';
 
@@ -62,17 +63,6 @@ function question(skill) {
     play() { const at = cadence(tonic, A.now() + 0.08); A.note(tonic + d.semi, at + 0.5, 0.85, 1.6); return at - A.now() + 2.2; }
   };
 }
-/* a silent looping <audio> keeps a media session alive, so headphone buttons and the lock screen reach us */
-function silentAudio() {
-  const sr = 8000, n = sr, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  const a = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
-  a.loop = true; a.volume = 0.01;
-  return a;
-}
-
 tool('commute', {
   quiet: true, tab: 'skills', skill: null, title: 'On the go', eyebrow: 'Commute · headphones, no guitar',
   desc: 'Practice on the bus or train: a session that needs only the phone, or hands-free ear training you can do with the screen in your pocket.',
@@ -216,6 +206,7 @@ tool('commute', {
       scr.append(h('div', { class: 'pk-top' }, status, h('div', { class: 'row' }, pauseBtn, stopBtn)), h('div', { class: 'pk-mid' }, big, sub), h('div', { class: 'pk-halves' }, left, right));
       document.body.append(scr);
       keepAwake(true, 'handsfree');
+      A.hold('handsfree', true, () => stopHf()); // it goes on with the phone in your pocket
       const grade = ok => { if (r.grade) { const g = r.grade; r.grade = null; g(ok); } };
       left.onclick = () => grade(false); right.onclick = () => grade(true);
       // headphone buttons through a media session (the browser and the installed web app)
@@ -233,7 +224,7 @@ tool('commute', {
       r.cleanup = () => {
         if (silent) { silent.pause(); silent = null; }
         if ('mediaSession' in navigator) ['nexttrack', 'previoustrack', 'pause', 'play'].forEach(a => { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* ignore */ } });
-        keepAwake(false, 'handsfree'); stopSpeaking(); scr.remove();
+        keepAwake(false, 'handsfree'); A.hold('handsfree', false); stopSpeaking(); scr.remove();
       };
       const sleep = s => new Promise(res => { const id = setTimeout(res, s * 1000); r.wake = () => { clearTimeout(id); res(); }; });
       const waitWhilePaused = async () => { const t0 = Date.now(); while (r.alive && r.paused) await sleep(60); r.pausedFor += Date.now() - t0; };

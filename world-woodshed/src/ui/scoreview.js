@@ -433,6 +433,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
   api.playerStateChanged.on(e => {
     const playing = e.state === alphaTab.synth.PlayerState.Playing;
     fo.playing = playing;
+    A.hold('score', playing && !closed, () => api.pause());
     if (playing && fo.on && !fo.f) { clearColors(); startPass(); }
     else if (!playing && fo.on && fo.f) drawFollow();
     playBtn.textContent = playing ? '⏸' : '▶'; playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
@@ -443,6 +444,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
     closed = true;
     saveFixes();
     if (fo.off) fo.off();
+    A.hold('score', false);
     try { api.destroy(); } catch (e) { /* already gone */ }
     box.remove(); document.removeEventListener('keydown', key);
     if (onClose) onClose();

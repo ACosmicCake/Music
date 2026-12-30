@@ -2169,6 +2169,7 @@ export default function transcribe(UI) {
         const on = !!P.wantPlay;
         if (on !== lastPlay) {
           lastPlay = on; wake(on);
+          A.hold('transcribe', on && P.alive, () => stop()); // it plays on with the screen locked
           if (MS) { try { MS.playbackState = on ? 'playing' : 'paused'; } catch (e) { /* ignore */ } }
         }
         msPosition();
@@ -2197,7 +2198,7 @@ export default function transcribe(UI) {
       }
       const onVis = () => { if (document.visibilityState === 'visible' && P.wantPlay) wake(true); };
       document.addEventListener('visibilitychange', onVis);
-      cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); P.wantPlay = false; wake(false); msClear(); });
+      cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); P.wantPlay = false; wake(false); A.hold('transcribe', false); msClear(); });
 
       /* ----- start ----- */
       (async () => {
