@@ -385,10 +385,10 @@ function example(ex, loops) {
           const ms = shapes[i];
           A.note(28 + (((c.root - 28) % 12) + 12) % 12, t + i * bar, 0.7, bar * 0.9); // bass: that root from E1 up
           A.strum(ms, t + i * bar, 0.55, 0.02, bar * 0.45); A.strum(ms, t + i * bar + bar / 2, 0.45, 0.02, bar * 0.4, { dir: 'up' });
-          A.later(() => chips.forEach((ch, k) => ch.setAttribute('aria-pressed', k === i ? 'true' : 'false')), (t + i * bar - A.now()) * 1000);
+          A.later(() => chips.forEach((ch, k) => ch.setAttribute('aria-pressed', k === i ? 'true' : 'false')), (t + i * bar - A.now() + A.latency()) * 1000);
         });
         const off = () => chips.forEach(ch => ch.setAttribute('aria-pressed', 'false'));
-        A.later(off, (t + chords.length * bar - A.now()) * 1000, off); // cut short by another play button: unlight too
+        A.later(off, (t + chords.length * bar - A.now() + A.latency()) * 1000, off); // cut short by another play button: unlight too
       };
       break;
     }

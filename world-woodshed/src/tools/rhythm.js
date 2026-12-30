@@ -3,12 +3,14 @@ import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
 import E from '../engine.js';
+import { tapLag, phonesOf } from '../phones.js';
 import { h, s, shuffle, regionName, tool, pickFor, Quiz, hooks, toast, isMini, covered, onTouch } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import Mic from '../listen.js';
 import { MicToggle, micSettingsCard } from '../ui/mic.js';
 import { Click, ClickCard, onKeep } from '../ui/keep.js';
+import { phonesCard } from '../ui/phones.js';
 import { soloAt, SOLO_LENS, SOLO_EVERY } from '../solobreak.js';
 import { sayRow, takaRow, sayLegend, isOdd, oddRow } from '../syllables.js';
 import { SOUNDS, MIN_STEPS, MAX_STEPS, MINE, soundName, blankRhythm, resize, cycleCell, addSound, removeSound, checkRhythm, toAtlas } from '../myrhythms.js';
@@ -501,7 +503,7 @@ tool('rhythms', {
       const beats = new Set(beatSteps(r));
       const sd = 60 / bpm / r.spb;
       const expected = [], taps = [];
-      const lat = (E.state.settings.latencyMs || 0) / 1000;
+      const lat = tapLag(E.state.settings);
       padObj = TapPad(ev => { taps.push(tapTime(ev, lat)); }, undefined, { mic: true });
       padHolder.append(padObj.el);
       phase.hidden = false;
@@ -612,7 +614,7 @@ tool('clock', {
       if (loop) { stop(); info.textContent = ''; return; }
       stop(); A.ensure(); result.innerHTML = ''; startBtn.textContent = '■ Stop';
       const bpm = +item.id, beat = 60 / bpm, taps = [], expected = [], heard = [], gap = gapOf(), back = 8 + gap * 4;
-      const lat = (E.state.settings.latencyMs || 0) / 1000;
+      const lat = tapLag(E.state.settings);
       padObj = TapPad(ev => taps.push(tapTime(ev, lat)), undefined, { mic: true }); padHolder.append(padObj.el);
       const total = back + 4;
       loop = A.Loop({
@@ -660,11 +662,15 @@ tool('metronome', {
     ctx.setActive(Click.on);
 
     const cal = h('div', { class: 'card mn-aside' }); body.append(cal);
-    const calInfo = h('p', { class: 'small', text: 'Current correction: ' + (E.state.settings.latencyMs || 0) + ' ms.' });
+    const calInfo = h('p', { class: 'small' });
     const calBtn = h('button', { class: 'btn' }, 'Calibrate');
     const calPadHolder = h('div');
+    // Bluetooth earphones are measured on their own card, and count instead of this while they are on
+    const paintCal = () => { const on = phonesOf(E.state.settings).on; calBtn.disabled = on; calInfo.textContent = on ? 'Not used while Bluetooth earphones are on: their own delay is.' : 'Current correction: ' + (E.state.settings.latencyMs || 0) + ' ms.'; };
+    const phones = phonesCard({ onChange: () => { if (calPad) { calPad.cleanup(); calPad = null; calPadHolder.innerHTML = ''; } if (calLoop) { calLoop.stop(); calLoop = null; } paintCal(); } });
+    phones.el.classList.add('mn-aside'); body.insertBefore(phones.el, cal); paintCal();
     const micCard = micSettingsCard(); micCard.classList.add('mn-aside'); body.append(micCard);
-    cal.append(h('h2', { text: 'Tap calibration' }), h('p', { class: 'small muted', text: 'Phones and Bluetooth headphones add delay. Tap along with 12 clicks; the app measures your device and subtracts it from every timing test.' }), calInfo, calBtn, calPadHolder);
+    cal.append(h('h2', { text: 'Tap calibration' }), h('p', { class: 'small muted', text: 'For the speaker or a cable. Tap along with 12 clicks; the app measures this device’s delay and subtracts it from every timing test.' }), calInfo, calBtn, calPadHolder);
     calBtn.onclick = () => {
       Click.stop(); A.ensure(); calBtn.disabled = true;
       const taps = [], clicks = [], beat = 60 / 90;
@@ -681,6 +687,6 @@ tool('metronome', {
       } });
       calLoop.start();
     };
-    return () => { offKeep(); click.cleanup(); if (calLoop) calLoop.stop(); if (calPad) calPad.cleanup(); };
+    return () => { offKeep(); click.cleanup(); phones.cleanup(); if (calLoop) calLoop.stop(); if (calPad) calPad.cleanup(); };
   }
 });

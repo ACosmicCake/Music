@@ -49,7 +49,7 @@ export function steadyDelay(expected, taps, max = 0.12) {
   return errs.length % 2 ? errs[k] : (errs[k - 1] + errs[k]) / 2;
 }
 /* Said beside a score when a delay was taken off it */
-export const delayText = d => (Math.abs(d) < 0.02 ? '' : 'Your taps came a steady ' + Math.round(Math.abs(d) * 1000) + ' ms ' + (d > 0 ? 'late' : 'early') + '. That is usually the screen or speaker, so it was taken off the score.');
+export const delayText = d => (Math.abs(d) < 0.02 ? '' : 'Your taps came a steady ' + Math.round(Math.abs(d) * 1000) + ' ms ' + (d > 0 ? 'late' : 'early') + '. That is usually the screen or speaker, so it was taken off the score.' + (d > 0.06 ? ' On Bluetooth earphones? Turn them on in Settings → Bluetooth earphones.' : ''));
 
 /* The window for a line of notes (positions in beats): under half its closest two notes, 35 to 90 ms */
 export function windowOf(line, beats, beatSecs) {

@@ -3,6 +3,7 @@
    note cards, rhythms, and everything with pitches or chords (melodyMode), which also reads Your scores. */
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import Mic from '../listen.js';
 import { h, tool, toast, Fretboard, hooks, isCompact, isMini, TOOLS, openTool, covered } from '../ui/core.js';
 import { pick as pickLine } from '../ui/lines.js';
@@ -972,7 +973,7 @@ function rhythmMode(root, lv, ctx, first) {
     // played on the guitar: each written note is looked for in the sound around its time, so the click from the
     // speakers is not taken for a note, and the mic's own delay is found as you play
     const myEar = ear = listenAlong(v => { if (v.right && usedMic) taps.push(exp[v.id].t + v.d); });
-    const lat = (E.state.settings.latencyMs || 0) / 1000;
+    const lat = tapLag(E.state.settings);
     pad = TapPad(ev => { if (ev.micTime !== undefined) usedMic = true; else taps.push(A.eventToAudioTime(ev) - lat); }, 'Tap the rhythm here (or space bar)', { mic: true });
     padBox.append(pad.el); padBox.classList.add('live');
     const chained = lv.cfg.on; // the setup's own switch

@@ -6,6 +6,7 @@
    score the rhythm. Each line counts in Sight-reading, as show:<step>. */
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import Lib from '../readlib.js';
 import { h, tool } from '../ui/core.js';
 import { listenAlong } from '../ui/readmic.js';
@@ -63,7 +64,7 @@ tool('opening', {
       holder.innerHTML = ''; A.ensure(); A.fresh();
       let L = saved();
       const bpm = SHOW_STEPS[L].bpm, qd = 60 / bpm, writers = new Map();
-      const lat = (E.state.settings.latencyMs || 0) / 1000;
+      const lat = tapLag(E.state.settings);
       let crowd = 100, silentRun = 0, score = 0, streak = 0, bestStreak = 0, barsDone = 0, over = false, ended = false, slipped = false, usedMic = false;
       const lines = []; // { piece, L, q0 (start, quarters from t0), len, ats, bars: [{ q0, len, notes: [exp] }] }
       const exp = [];   // every expected note: { t, a, line, bar, hit, pitch }

@@ -10,6 +10,7 @@ import './styles.css';
 
 import E from './engine.js';
 import A from './audio.js';
+import { phonesDelay } from './phones.js';
 import Cur from './curriculum.js';
 import './drumkit.js';
 import Guitars from './guitars.js';
@@ -104,6 +105,9 @@ E.onChange(applyDisplay);
 // which output path the audio asks for (Settings → Display → Sound output), read when the audio first starts
 A.setOutput(E.state.settings.audioOutput);
 E.onChange(st => A.setOutput(st.settings.audioOutput));
+// Bluetooth earphones: how late their sound is (Settings → Bluetooth earphones)
+A.setPhones(phonesDelay(E.state.settings));
+E.onChange(st => A.setPhones(phonesDelay(st.settings)));
 // the recorded guitar the player chose (Settings → Display → Sounds), loaded on the first tap
 Guitars.setVoice(E.state.settings.guitarSound);
 E.onChange(st => Guitars.setVoice(st.settings.guitarSound));

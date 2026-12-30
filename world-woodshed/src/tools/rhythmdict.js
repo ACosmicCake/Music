@@ -38,11 +38,11 @@ tool('rhythmdict', {
       const bd = 60 / opts().bpm, times = btn === hearBtn ? 2 : 1, start = A.now() + 0.12, text = btn.textContent, lit = b => grid.querySelectorAll('.rd-beat').forEach((x, i) => x.classList.toggle('now', i === b));
       for (let b = 0; b < 4 + times * q.beats; b++) {
         const first = b < 4 ? b === 0 : (b - 4) % 4 === 0; A.hit(first ? 'clickHi' : 'click', start + b * bd, b < 4 ? 0.8 : 0.5);
-        if (b >= 4) A.later(() => lit((b - 4) % q.beats), (start - A.now() + b * bd) * 1000);
+        if (b >= 4) A.later(() => lit((b - 4) % q.beats), (start - A.now() + A.latency() + b * bd) * 1000);
       }
       for (let k = 0; k < times; k++) [...mask].forEach((c, i) => { if (c === 'x') A.note(64, start + (4 + k * q.beats + i / q.per) * bd, 0.9, Math.min(0.3, bd / q.per * 1.2)); });
       const over = () => { if (playing === over) playing = null; btn.textContent = text; lit(-1); };
-      btn.textContent = '■ Stop'; playing = over; A.later(over, (start - A.now() + (4 + times * q.beats) * bd) * 1000 + 150, over);
+      btn.textContent = '■ Stop'; playing = over; A.later(over, (start - A.now() + A.latency() + (4 + times * q.beats) * bd) * 1000 + 150, over);
     }
     function draw(res) {
       const want = maskOf(q), show = done;

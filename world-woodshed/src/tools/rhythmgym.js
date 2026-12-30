@@ -1,5 +1,6 @@
 import A from '../audio.js';
 import E from '../engine.js';
+import { tapLag } from '../phones.js';
 import { h, s, tool, hooks, pickFor, openTool, TOOLS, covered, onTouch } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { SOUND_FOR, TapPad, tapTime, OffsetChart, describeOffset, feel16On, tlWidth } from './rhythm.js';
@@ -219,7 +220,7 @@ tool('gym', {
         const nBars = test ? test.bars + 1 : Infinity;
         const two = twoOn();
         const expected = [], taps = [], tapsBy = { l: [], r: [] };
-        const lat = (E.state.settings.latencyMs || 0) / 1000;
+        const lat = tapLag(E.state.settings);
         let barStart = 0, curBar = null, rafId = 0, shift = 0; // shift: the steady delay learned as you play
         const less = (tp, d) => (d ? tp.map(t => t - d) : tp);
         const guide = mode === 'practice' && fades ? GuideRun(ex.beats, guideOf(E.state.settings.gymGuide)) : null, alone = Stretches();
@@ -275,7 +276,7 @@ tool('gym', {
               status.className = 'phase' + (bar.guided || bar.k < 0 ? '' : ' ghost');
               // running accuracy over the last few bars
               if (mode !== 'test' && expected.length) {
-                const recent = expected.filter(e => e.t > A.now() - 8 * ex.beats * beatDur() && e.t < A.now() - 0.1);
+                const recent = expected.filter(e => e.t > A.heard() - 8 * ex.beats * beatDur() && e.t < A.heard() - 0.1);
                 const mine = recent.filter(e => e.hand === 'r');
                 shift = steadyDelay(mine, two ? tapsBy.r : taps);
                 if (two) {

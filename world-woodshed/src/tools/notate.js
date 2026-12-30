@@ -114,7 +114,7 @@ tool('notate', {
           A.hit(down ? 'clickHi' : 'click', r.nextClick, down ? 0.9 : 0.6, undefined, { synth: true });
           r.nextClick += beatS; r.beat++;
         }
-        const el = now - r.t0;
+        const el = A.heard() - r.t0;
         if (el < 0) status.textContent = 'Count-in… ' + Math.max(1, Math.ceil(-el / beatS));
         else {
           const bar = Math.floor(r.at / ts.barQ + el / (beatS * ts.beats)) + 1, beat = Math.floor(el / beatS) % ts.beats + 1;
