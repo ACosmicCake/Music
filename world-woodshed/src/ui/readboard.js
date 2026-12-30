@@ -73,7 +73,7 @@ export function ReadBoard(o) {
   const chips = (...kids) => h('div', { class: 'sb-chips' }, kids);
   const seg = (id, label, opts, v, tap) => h('div', { class: 'seg sb-seg', role: 'group', 'aria-label': label }, opts.map(([k, t]) => h('button', { type: 'button', 'data-k': id + ':' + k, 'aria-pressed': k === v ? 'true' : 'false', onclick: () => { if (k !== v) tap(k); } }, t)));
   const row = (label, ctl, note) => h('div', { class: 'sb-row' }, h('span', { class: 'sb-label', text: label }), ctl, note ? h('span', { class: 'small muted sb-note', text: note }) : null);
-  const amount = (id, label, v, tap) => row(label, seg(id, label, AMOUNT.map((t, i) => [i, t]), v, tap));
+  const amount = (id, label, v, tap) => row(label, seg(id, label, (id === 'sync' ? ['Off', 'A little', 'Some', 'A lot'] : AMOUNT).map((t, i) => [i, t]), v, tap));
   const check = (id, label, v, tap) => h('label', { class: 'check sb-check' }, h('input', { type: 'checkbox', 'data-k': id, checked: v ? true : null, onchange: e => tap(e.target.checked) }), label);
   const sub = (k, v, x) => ({ [k]: Object.assign({}, o.get()[k], { [v]: x }) });
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);

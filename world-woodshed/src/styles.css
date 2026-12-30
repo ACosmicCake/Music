@@ -722,7 +722,7 @@ html.compact .tn-note { font-size: 2.4rem; }
 .sr-letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .sr-letters .choice { min-height: 54px; padding: 8px 2px; }
 .sr-acc button { font-size: 1.15rem; min-width: 46px; min-height: 40px; }
-.ww-staff .st-tupn { font-family: var(--font-display); font-weight: 700; font-style: italic; font-size: 12px; fill: currentColor; }
+:is(.ww-staff, .sb) .st-tupn { font-family: var(--font-display); font-weight: 700; font-style: italic; font-size: 12px; fill: currentColor; }
 .sr-opts { gap: 8px; }
 @media (max-width: 480px) { .sr-modes button { padding-left: 4px; padding-right: 4px; } }
 html.compact .seg.sr-modes { flex-wrap: nowrap; }
