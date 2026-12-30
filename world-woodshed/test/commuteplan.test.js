@@ -2,7 +2,7 @@ import './env.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import E from '../src/engine.js';
 import { BLOCKS, totalOf, paramsFor } from '../src/routines.js';
-import { GO_GROUPS, GO_KEYS, groupOf, goBlock, commuteBlocks, planRide, mineBlocks, toMine, DEFAULT_MINE } from '../src/commuteplan.js';
+import { GO_GROUPS, GO_KEYS, groupOf, keyOf, goBlock, commuteBlocks, planRide, mineBlocks, toMine, DEFAULT_MINE } from '../src/commuteplan.js';
 
 /* On the go (src/commuteplan.js): no guitar blocks in a ride, what to include, and your own commute. */
 
@@ -54,6 +54,22 @@ describe('planRide', () => {
     expect(totalOf(blocks)).toBe(15);
     blocks.forEach(b => expect(groupOf(b)).toBe('rhythm'));
   });
+});
+
+describe('a ride with the pocket neck', () => {
+  it('has chord switching in it, and real practice where the neck was only pictured', () => {
+    for (let k = 0; k < 10; k++) {
+      const long = planRide(30, [], true), short = planRide(5, [], true);
+      expect(totalOf(long)).toBe(30); expect(totalOf(short)).toBe(5);
+      expect(long.map(keyOf)).toEqual(expect.arrayContaining(['pocket:race', 'pocket:time']));
+      expect(short.map(keyOf)).toContain('pocket:race');
+    }
+    const [a, b] = commuteBlocks([{ type: 'scalewarm', minutes: 5, cur: 'warm:major', params: {} }, { type: 'technique', minutes: 5, params: {} }], true);
+    expect([a, b].map(keyOf)).toEqual(['pocket:scale', 'pocket:fingers']);
+    expect(a.cur).toBeUndefined(); // five frets of it isn't the planned warm-up
+    expect(paramsFor(b).ex).toBe('fingers');
+  });
+  it('leaves it out until you say you have it', () => { for (let k = 0; k < 10; k++) expect(planRide(30, ['ear', 'tunes']).some(b => b.type === 'pocket')).toBe(false); });
 });
 
 describe('your own commute', () => {

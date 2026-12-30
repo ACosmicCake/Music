@@ -7,6 +7,7 @@ import { noteNameItems } from './content/notenames.js';
 import { intervalItems, chordItems, jobItems } from './content/composing.js';
 import { minorDegreeItems, changeItems, inversionItems } from './content/changes.js';
 import { nearbyItems, spotDegreeItems } from './content/neckdrills.js';
+import { switchItems } from './content/pocket.js';
 import { finishItems } from './content/respond.js';
 import { spellItems } from './content/spell.js';
 import { chartItems } from './chartgen.js';
@@ -51,6 +52,7 @@ const SKILLS = {
   fretboard: { name: 'Fretboard notes', cat: 'play', tool: 'fretboard', qpm: 10 },
   neckname: { name: 'Name this spot', cat: 'play', tool: 'spot', after: ['fretboard', 2], qpm: 10 },
   nearby: { name: 'Chord tones nearby', cat: 'play', tool: 'nearby', after: ['fretboard', 2], qpm: 8 },
+  switching: { name: 'Chord switching', cat: 'play', tool: 'pocket', qpm: 2 },
   callresp: { name: 'Call & response', cat: 'play', tool: 'callresp', qpm: 4 },
   finish: { name: 'Finish the phrase', cat: 'play', tool: 'finish', after: ['callresp', 2], qpm: 2 },
   repertoire: { name: 'Repertoire', cat: 'play', tool: 'repertoire', qpm: 6 },
@@ -161,6 +163,7 @@ function universe(skill) {
       break;
     case 'neckname': list = universe('fretboard').map(x => ({ id: x.id, label: x.label + ', by sight', tier: x.tier })).concat(spotDegreeItems()); break;
     case 'nearby': list = nearbyItems(); break;
+    case 'switching': list = switchItems(); break;
     case 'singplay': list = D.DEGREES.map(d => ({ id: d.id, label: 'Sing and find ' + d.id, tier: d.tier })); break;
     case 'finish': list = finishItems(); break;
     case 'spell': list = spellItems(); break;

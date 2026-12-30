@@ -1,0 +1,60 @@
+/* The Pocket neck (src/tools/pocket.js) */
+.pk-where, .pk-tip, .pk-result { margin: 0; }
+.pk-tip { min-height: 2.7em; }
+.pk-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pk-shape { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); min-width: 0; }
+.pk-shape.now { border: 2px solid var(--brass); }
+.pk-shape.next { opacity: 0.8; }
+.pk-name { font: 800 1.7rem/1.1 var(--font-display); overflow-wrap: anywhere; }
+.pk-shape.air .pk-name { color: var(--muted); }
+.pk-shape.air .chordbox { opacity: 0.35; }
+.pk-box { width: 100%; max-width: 190px; aspect-ratio: 112 / 154; display: grid; place-items: center; }
+.pk-blank { font: 800 3rem var(--font-display); color: var(--muted); }
+.pk-beats { display: flex; gap: 6px; }
+.pk-beats i { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.pk-beats i.on { background: var(--brass); }
+.pk-result { min-height: 1.4em; font-weight: 700; }
+.pk-pad .tappad { min-height: 96px; font-size: 1.15rem; }
+.pk-own { width: 100%; }
+.pk-neck { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; touch-action: manipulation; }
+.pk-neck .wood { fill: var(--wood, var(--sunk)); }
+.pk-neck .inlay { fill: var(--wood-line); opacity: 0.6; }
+.pk-neck .fret { stroke: var(--wood-line); stroke-width: 2; }
+.pk-neck .nut { stroke: var(--ink); stroke-width: 5; }
+.pk-neck .str { stroke: var(--string); }
+.pk-neck .fnum { fill: var(--muted); font: 600 12px var(--font-mono); text-anchor: middle; }
+.pk-dot.now, .pk-dot.good { fill: var(--brass); }
+.pk-dot.good { fill: var(--good); }
+.pk-dot.bad { fill: var(--bad); }
+.pk-dot.after { fill: var(--surface); stroke: var(--brass); stroke-width: 2.5; }
+.pk-dot.hold { fill: var(--patina); }
+.pk-dot.faint { fill: var(--surface); stroke: var(--patina); stroke-width: 1.5; }
+.pk-lbl { fill: #fff; font: 800 14px var(--font-body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pk-lbl.after, .pk-lbl.faint { fill: var(--ink); }
+.pk-lbl.faint { font-size: 9px; }
+/* the Jelly Star: the diagrams take the height that is left, so a change fits on the screen */
+html.mini .pk-card :is(.pk-shape .eyebrow, .pk-where) { display: none; }
+html.mini .pk-pair { gap: 6px; }
+html.mini .pk-shape { padding: 3px 4px; gap: 0; }
+html.mini .pk-name { font-size: 1.25rem; }
+html.mini .pk-box { width: auto; max-width: 100%; height: min(150px, var(--room) - 142px); }
+html.mini .pk-box .chordbox { width: 100%; height: 100%; min-height: 0; }
+html.mini .pk-tip { font-size: 0.8rem; line-height: 1.25; min-height: 2.5em; }
+html.mini .pk-how { flex-wrap: nowrap; margin-top: auto; }
+html.mini .pk-how .btn { flex: 1; min-height: 38px; padding: 4px 6px; }
+html.mini .pk-title { margin: 0; }
+html.mini .pk-neck { max-height: calc(var(--room) - 108px); }
+html.mini .pk-pad .tappad { min-height: 0; height: 72px; font-size: 1.05rem; }
+html.mini .pk-pad { margin-top: auto; }
+/* on its side: what you play from at the left, the words and buttons beside it */
+html.mini-side .stage > .st-play > .pk-card:first-child { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: repeat(4, max-content) minmax(0, 1fr); align-content: start; gap: 4px 8px; min-height: 0; height: var(--room); }
+html.mini-side .pk-card > :is(.pk-pair, .pk-neck) { grid-column: 1; grid-row: 1 / span 5; align-self: center; }
+html.mini-side .pk-card > :not(.pk-pair, .pk-neck) { grid-column: 2; }
+html.mini-side .pk-box { height: 122px; }
+html.mini-side .pk-neck { max-height: none; }
+html.mini-side .pk-title { font-size: 0.85rem; line-height: 1.15; }
+html.mini-side .pk-tip { font-size: 0.75rem; line-height: 1.15; min-height: 0; }
+html.mini-side .pk-how { flex-direction: column; align-items: stretch; gap: 4px; }
+html.mini-side .pk-how .btn { font-size: 0.78rem; flex: none; }
+html.mini-side .pk-result { font-size: 0.85rem; min-height: 3.6em; }
+html.mini-side .pk-pad .tappad { height: 110px; font-size: 0.95rem; }

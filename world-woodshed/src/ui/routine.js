@@ -1,4 +1,5 @@
 /* World Woodshed — Routine tab: build, edit and start custom practice routines */
+import { POCKET } from '../content/pocket.js';
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
@@ -322,8 +323,9 @@ function field(f, b, set, redraw) {
     }
     case 'lesson': return sel('Lesson', [auto('Smart choice: new lessons and reviews')].concat(['Foundations', 'Intermediate', 'Advanced', 'World traditions'].map(lv => ({ group: lv, items: D.LESSONS.filter(l => l.level === lv).map(l => ({ value: l.id, text: l.title })) }))), st.lesson || 'auto', v => set('lesson', v));
     case 'drill': {
-      // two block types share this field: a no-guitar drill, or a style drill
+      // three block types share this field: a no-guitar drill, a style drill, or a Pocket neck exercise
       if (b.type === 'away') return sel('Drill', [auto('A different one each time')].concat(Object.entries(DRILLS).map(([k, v]) => ({ value: k, text: v }))), st.drill || 'auto', v => set('drill', v));
+      if (b.type === 'pocket') return sel('Exercise', [auto('The one you did last')].concat(POCKET.map(x => ({ value: x.id, text: x.name }))), st.drill || 'auto', v => set('drill', v));
       const groups = D.REGIONS.map(r => ({ group: r.name, items: (D.DRILLS || []).filter(d => d.style === r.id).map(d => ({ value: d.id, text: d.name })) })).filter(g => g.items.length);
       return sel('Drill', [auto('Smart choice: from the styles you put first')].concat(groups), st.drill || 'auto', v => set('drill', v));
     }
