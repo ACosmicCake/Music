@@ -518,6 +518,7 @@ export function Band(o) {
     prepare(['hat'].concat(Object.keys(g.perc || {})), kit.kit, kit.region);
     if (engine !== 'pattern') ['ride', 'hatfoot', 'kick', 'snare'].forEach(id => Samples.load(id));
     if (!rideBuf) { rideBuf = buildRide(bus.ctx); chickBuf = buildChick(bus.ctx); }
+    if (loop) loop.stop(); // started again without a stop: never two at once
     clearTimeout(stopTimer);
     live.forEach(n => { try { n.stop(); } catch (e) { /* already stopped */ } }); live.clear();
     const ctx = bus.ctx;
@@ -559,11 +560,14 @@ export function Band(o) {
     return t0;
   }
   function stop() {
-    if (loop) loop.stop(); loop = null;
+    // the bus is shared: a band that isn't playing (a tool tidying up an old one) must not silence the one that is
+    if (!loop) return;
+    loop.stop(); loop = null;
     countTimers.forEach(clearTimeout); countTimers = [];
     if (!bus) return;
     const t = bus.ctx.currentTime;
     bus.out.gain.cancelScheduledValues(t); bus.out.gain.setTargetAtTime(0, t, 0.03);
+    clearTimeout(stopTimer);
     stopTimer = setTimeout(() => {
       live.forEach(n => { try { n.stop(); } catch (e) { /* already stopped */ } }); live.clear();
       bus.out.gain.setValueAtTime(0.9, bus.ctx.currentTime);

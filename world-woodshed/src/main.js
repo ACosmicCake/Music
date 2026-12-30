@@ -13,7 +13,7 @@ import A from './audio.js';
 import Cur from './curriculum.js';
 import './drumkit.js';
 import Guitars from './guitars.js';
-import { h, s, tool, openTool, go, Fretboard, positionsOfPc, toast, bar, noteName, TOOLS, PAGES, TABS, ICONS, renderTabs, ui, paintSync, applyDisplay, watchErrors, openRoute, canGoBack } from './ui/core.js';
+import { hooks, h, s, tool, openTool, go, Fretboard, positionsOfPc, toast, bar, noteName, TOOLS, PAGES, TABS, ICONS, renderTabs, ui, paintSync, applyDisplay, watchErrors, openRoute, canGoBack } from './ui/core.js';
 import './tools/ear.js';
 import './tools/dictation.js';
 import './tools/rhythm.js';
@@ -70,6 +70,7 @@ import { keepLabel } from './ui/keep.js';
 import transcribe from './tools/transcribe-lazy.js';
 import { registerApp } from './pwa.js';
 import { isNative, onBack, backgroundSound } from './native.js';
+import { lockScreenSound } from './lockscreen.js';
 import { initGitHubSync } from './ghsync.js';
 import { initLibSync } from './libsync.js';
 import { initGarden } from './ui/garden.js';
@@ -136,7 +137,13 @@ window.addEventListener('hashchange', () => {
 if (!isNative()) registerApp(toast);
 // the Android app: a "playing" notification while a rhythm, the metronome, the band or a drone plays, so
 // Android doesn't end the app when it plays in the background; its Stop stops them as their buttons would
-A.onPlaying(on => backgroundSound(on, keepLabel() || (ui.runner && TOOLS[ui.runner.id] && TOOLS[ui.runner.id].title) || 'Playing', () => A.haltLoops()));
+// (on an iPhone, src/lockscreen.js does the same for the lock screen). The tool's own Stop is pressed first, so its
+// button and its state follow
+A.onPlaying(on => {
+  const title = keepLabel() || (ui.runner && TOOLS[ui.runner.id] && TOOLS[ui.runner.id].title) || 'Playing';
+  const stop = () => { if (hooks.stopPlaying) hooks.stopPlaying(); A.haltLoops(); };
+  backgroundSound(on, title, stop); lockScreenSound(on, title, stop);
+});
 // a full-screen view inside a tool marks its close button with data-back-close: back closes that first
 // (the last one: a panel opened over a full-screen view, such as Name it over Transcribe, closes before it)
 onBack(() => { const x = [...document.querySelectorAll('[data-back-close]')].pop(); if (x) { x.click(); return true; } if (canGoBack()) { history.back(); return true; } if (ui.runner) { go(ui.tab || 'today'); return true; } if (ui.tab !== 'today') { go('today'); return true; } return false; });

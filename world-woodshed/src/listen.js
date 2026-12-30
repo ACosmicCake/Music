@@ -65,6 +65,7 @@ async function start() {
   starting = (async () => {
     try {
       const ctx = A.ensure();
+      A.session('play-and-record'); // an iPhone refuses the mic to a page that only plays
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       srcNode = ctx.createMediaStreamSource(stream);
       makeAnalyzer = () => Analyzer(ctx.sampleRate, { emit: dispatch, sensitivity: E.state.settings.micSensitivity ?? 0.5 });
@@ -97,11 +98,13 @@ async function start() {
 function stopNow() {
   try { if (srcNode) srcNode.disconnect(); if (node) { if (node.port) node.port.onmessage = null; node.disconnect(); } if (sink) sink.disconnect(); } catch (e) { /* ignore */ }
   if (stream) stream.getTracks().forEach(t => t.stop());
+  A.session('playback'); // or the sound stays as quiet as a call
   if (clickOff) { clickOff(); clickOff = null; }
   if (soundOff) { soundOff(); soundOff = null; }
   stream = srcNode = node = sink = analyzer = null;
   if (state === 'on' || state === 'starting') setState('off');
 }
+A.busyWhen(() => state === 'on' || state === 'starting');
 // Close the mic shortly after the last tool stops listening (so moving between tools doesn't re-prompt)
 function maybeStop() { clearTimeout(stopTimer); if (!listenerCount()) stopTimer = setTimeout(() => { if (!listenerCount()) stopNow(); }, 1500); }
 

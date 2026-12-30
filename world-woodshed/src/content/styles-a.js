@@ -477,7 +477,7 @@ export default {
     practice: [
       'Count 7/8 as “1-2, 1-2, 1-2-3” over the rachenitsa in the Rhythm atlas and strum down at the start of each group.',
       'Play kalamatianos (3+2+2) and rachenitsa (2+2+3) back to back: the same 7 pulses with a different feel.',
-      'Say kopanitsa (2+2+3+2+2) as “ta-ka ta-ka ta-ki-ta ta-ka ta-ka”, then play a Phrygian dominant scale in that grouping.',
+      'Say kopanitsa (2+2+3+2+2) as “ta-ki ta-ki ga-ma-la ta-ki ta-ki”, then play a Phrygian dominant scale in that grouping.',
       'Practise clarinet-style ornaments over the Hijaz / freygish vamp: quick hammer-on trills and three-note turns, then work up the legato Technique ladder.',
       'Try a şelpe-style passage: tap notes with both hands on the top strings while an open string keeps sounding.'
     ]
