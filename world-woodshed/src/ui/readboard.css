@@ -1,0 +1,129 @@
+/* Sight-reading: the switchboard (src/ui/readboard.js) and the setups above the staff (src/ui/readdesk.js).
+   Every switch is at least 44 px high. Off: an outline; on: black; more: gold; dashed: on, with no place to come now. */
+
+/* ---------- the row of setups ---------- */
+.sd-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 2px 0; }
+.sd-chips::-webkit-scrollbar { display: none; }
+.sd-chip, .sd-all { flex: none; min-height: 40px; padding: 6px 14px; }
+.sd-chip { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+.sd-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sd-all { font-weight: 700; }
+.sd-dot { margin-left: 5px; color: var(--brass); font-size: 1.3em; line-height: 0; }
+.sd-acts[hidden] { display: none; }
+.sd-acts input { flex: 1 1 180px; min-width: 0; min-height: 40px; }
+
+/* what you will get, and the way down to the switches (they are beside the staff from 1100 px) */
+.sr-said { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 2px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.9rem; line-height: 1.3; text-align: left; cursor: pointer; }
+.sr-said span { flex: 1; min-width: 0; color: var(--muted); }
+.sr-said b { flex: none; color: var(--brass); }
+@media (min-width: 1100px) { .sr-said { display: none; } }
+@media (max-width: 480px) { .sr-under .btn { padding: 8px 12px; font-size: 0.88rem; min-height: 42px; } .sr-src.fresh { display: none; } }
+
+/* ---------- all setups ---------- */
+.sd-list { display: grid; gap: 6px; }
+.sd-list h3 { margin: 10px 0 0; }
+.sd-list p, .sd-foot { margin: 0; }
+.sd-item { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); display: grid; }
+.sd-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.sd-row .mbtn { flex: none; min-width: 44px; min-height: 44px; font-size: 1.1rem; }
+.sd-open { flex: 1; min-width: 0; min-height: 52px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; text-align: left; background: none; border: 0; padding: 8px 2px; cursor: pointer; color: inherit; font: inherit; }
+.sd-open .small { flex-basis: 100%; }
+.sd-how { color: var(--patina); }
+.sd-more { padding: 0 10px 10px; }
+.sd-more input { flex: 1 1 160px; min-width: 0; min-height: 40px; }
+label.sd-row { gap: 10px; padding: 6px 4px; min-height: 52px; }
+label.sd-row > span { display: grid; }
+
+/* ---------- the board ---------- */
+.sb { padding: 0; display: block; min-width: 0; }
+.sb-top { padding: 12px 14px 10px; display: grid; gap: 6px; }
+.sb-title { margin: 0; font-size: 1.15rem; }
+.sb-words { margin: 0; font-size: 0.92rem; line-height: 1.35; }
+.sb-probs { display: grid; gap: 6px; padding: 0 14px 10px; }
+.sb-probs[hidden] { display: none; }
+.sb-prob { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border-left: 3px solid var(--brass); background: var(--brass-soft); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 0.9rem; }
+.sb-prob > span { flex: 1 1 180px; }
+.sb-prob .btn { min-height: 40px; }
+.sb-group { border-top: 1px solid var(--line); }
+.sb-group[hidden], .sb-body[hidden] { display: none; }
+.sb-head { width: 100%; min-height: 50px; padding: 8px 14px; display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; color: inherit; font: inherit; text-align: left; }
+.sb-head b { flex: none; }
+.sb-say { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-lock:empty { display: none; }
+.sb-lock { font-size: 0.8rem; }
+.sb-chev { flex: none; color: var(--muted); transition: transform .15s; }
+.sb-head[aria-expanded="true"] .sb-chev { transform: rotate(180deg); }
+.sb-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 14px 16px; min-width: 0; }
+.sb-body > .row { margin: 0; }
+
+.sb-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.sb-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.sb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-chips.dim { opacity: 0.45; }
+.sb-chip { min-width: 46px; min-height: 46px; padding: 4px 11px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); cursor: pointer; font: inherit; font-size: 0.92rem; font-weight: 700; line-height: 1.1; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.sb-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sb-chip.more { background: var(--brass); border-color: var(--brass); color: #fff; }
+.sb-chip.none { border-style: dashed; opacity: 0.6; }
+.sb-chip:focus-visible { outline: 3px solid var(--patina); outline-offset: 2px; }
+.sb-count { font-size: 0.66rem; font-weight: 500; opacity: 0.8; }
+.sb-keys .sb-chip { flex: 1 0 48px; max-width: 72px; padding: 4px 4px; }
+.sb-fig { display: block; overflow: visible; color: inherit; }
+.sb-fig .nt, .sb-fig .st-beam, .sb-fig .st-tup, .sb-fig .st-tie, .sb-fig .nt *, .sb-fig .st-bar { color: inherit; }
+.sb-measure { position: absolute; visibility: hidden; left: 0; top: 0; pointer-events: none; }
+.sb-seg { display: flex; border-radius: 12px; max-width: 460px; }
+.sb-seg button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 6px; line-height: 1.1; }
+.sb-check { min-height: 44px; display: flex; align-items: center; gap: 10px; margin: 0; }
+.sb-check input { flex: none; width: 22px; height: 22px; }
+.sb-keep { border-top: 1px dashed var(--line); padding-top: 6px; color: var(--muted); }
+.sb-type { width: 90px; min-height: 44px; }
+.sb-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sb-inline .btn { min-height: 44px; }
+
+.sb-fam { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.sb-fam > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 6px 12px; cursor: pointer; }
+.sb-fam > :not(summary) { margin: 0 12px 12px; }
+.sb-figs { display: grid; gap: 8px; }
+.sb-figrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.sb-figrow .sb-chip { min-width: 96px; }
+.sb-figrow > .small { display: grid; }
+
+.sb-rangebox { display: flex; align-items: center; gap: 8px; max-width: 340px; }
+.sb-range { flex: 1; min-width: 0; touch-action: none; cursor: ns-resize; background: var(--bg); border-radius: 10px; display: grid; justify-items: center; user-select: none; -webkit-user-select: none; }
+.sb-range svg { max-width: 100%; height: auto; pointer-events: none; }
+.sb-nudge { display: grid; gap: 6px; }
+.sb-nudge .btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; text-align: center; }
+.sb .fretboard .dot.sb-dim { opacity: 0.3; }
+.sb .fretboard .dot.sb-out { fill: var(--surface); stroke: var(--bad); stroke-dasharray: 4 3; opacity: 0.8; }
+
+/* beside the switches the music stays in view while you go down them */
+@media (min-width: 1100px) and (min-height: 600px) { .sr-wrap .stage > .st-play { position: sticky; top: calc(84px + env(safe-area-inset-top, 0px)); align-self: start; } }
+@media (max-width: 420px) {
+  .sb-seg button { font-size: 0.82rem; padding: 4px 3px; }
+}
+
+/* ---------- the smallest screens (html.mini, 240 px across) ---------- */
+html.mini :is(.sd-chips, .sr-said) { display: none; }
+/* new music leaves the switch to Your scores behind •••, so a note and its seven letters fit */
+html.mini .sr-new > .sr-modes { display: none; }
+html.mini .sr-pick2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+html.mini .sr-pick2 .mn-pick { min-height: 38px; padding: 2px 10px; }
+html.mini .sr-pick2 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+html.mini .sr-wrap .sr-top { gap: 0; }
+html.mini .sb { border: 0; box-shadow: none; background: none; }
+html.mini .sb-title { display: none; }
+html.mini .sb-top { padding: 0 2px 8px; }
+html.mini .sb-top .spread { justify-content: flex-start; }
+html.mini .sb-words { font-size: 0.86rem; }
+html.mini .sb-head { min-height: 46px; padding: 4px 2px; flex-wrap: wrap; gap: 0 8px; }
+html.mini .sb-head b { flex: 1 1 auto; }
+html.mini .sb-chev { order: 2; }
+html.mini .sb-lock { order: 1; }
+html.mini .sb-say { order: 3; flex: 1 0 100%; text-align: left; font-size: 0.8rem; }
+html.mini .sb-body { padding: 2px 2px 14px; gap: 12px; }
+html.mini .sb-probs { padding: 0 2px 8px; }
+html.mini .sb-chip { padding: 4px 8px; min-width: 44px; min-height: 44px; font-size: 0.86rem; }
+html.mini .sb-seg button { font-size: 0.76rem; padding: 3px 2px; }
+html.mini .sb-figrow .sb-chip { min-width: 78px; }
+html.mini .sb-fam > :not(summary) { margin: 0 8px 10px; }
+html.mini .sd-open { min-height: 46px; }
+html.mini .sr-runbar .phase { font-size: 0.76rem; }

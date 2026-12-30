@@ -309,7 +309,7 @@ describe('loading a save from every past format', () => {
     expect(E.state.settings.gymBpm).toEqual({ p34: 92, p54: 66 });
     expect(E.state.settings.favs).toEqual(['gym:p34', 'tool:gym']);
   });
-  it('schema 18 (current): the joined exercises and the new skill load as saved', async () => {
+  it('schema 18: the joined exercises and the new skill load as saved', async () => {
     const saved = JSON.parse(fixture(18));
     localStorage.setItem(LS_KEY, fixture(18));
     const E = await boot();
@@ -318,6 +318,26 @@ describe('loading a save from every past format', () => {
     expect(E.state.skills.rhythmDict).toEqual(saved.skills.rhythmDict);
     expect(E.state.settings.gymBpm).toEqual(saved.settings.gymBpm);
     expect(E.state.studies).toEqual(saved.studies);
+  });
+  it('schema 18: sight-reading of the old levels is all kept, with no setups yet', async () => {
+    const saved = JSON.parse(fixture(18));
+    localStorage.setItem(LS_KEY, fixture(18));
+    const E = await boot();
+    expect(E.state.readLib).toEqual(saved.readLib);
+    expect(E.state.skills.reading.items).toEqual(saved.skills.reading.items);
+    expect(E.state.settings.readingBpm).toEqual(saved.settings.readingBpm);
+    expect(E.state.readSetups).toEqual({});
+  });
+  it('schema 19 (current): your reading setups, what you read with them and their deletions load as saved', async () => {
+    const saved = JSON.parse(fixture(19));
+    localStorage.setItem(LS_KEY, fixture(19));
+    const E = await boot();
+    expect(E.state.schema).toBe(SCHEMA);
+    expect(E.state.readSetups).toEqual(saved.readSetups);
+    expect(E.getSetup('u1')).toEqual(saved.readSetups.u1);
+    expect(E.getSetup('r:first')).toMatchObject({ name: 'First notes', last: 1761040000000 });
+    expect(E.state.tomb['setup:ugone']).toBe(saved.tomb['setup:ugone']);
+    expect(E.state.settings.reading).toEqual(saved.settings.reading);
   });
   it('schema 11 gets empty setting times', async () => {
     localStorage.setItem(LS_KEY, fixture(11));

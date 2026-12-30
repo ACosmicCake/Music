@@ -41,7 +41,7 @@ export const SHORT = {
   away: 'Fingers, konnakol and the neck in your head',
   frets: 'Fret places for any tuning system',
   firefly: 'Catch a note everywhere on the neck',
-  sightread: 'Notes, rhythms and melodies, level by level',
+  sightread: 'New music from the switches you set',
   chartread: 'Read a chord chart in time with the band',
   notenames: 'Notes and chords on both staves',
   study: 'Take a score you like apart yourself',

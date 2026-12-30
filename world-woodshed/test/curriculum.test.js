@@ -126,6 +126,13 @@ describe('new material per day', () => {
 });
 
 describe('planSession', () => {
+  it('opens Sight-reading on a pinned setup, else the one read last, else a first one', () => {
+    const read = () => { for (let k = 0; k < 12; k++) { const b = Cur.planSession(60).blocks.find(x => x.type === 'sightread'); if (b) return b.params.setup; } return null; };
+    expect(read()).toBe('r:first');
+    E.readWith('r:odd', 0.8, 60); expect(read()).toBe('r:odd');
+    const mine = E.saveSetup({ name: 'Mine', cfg: {}, pin: true }); expect(read()).toBe(mine.id);
+    E.deleteSetup(mine.id); expect(read()).toBe('r:odd');
+  });
   const total = blocks => blocks.reduce((a, b) => a + b.minutes, 0);
   it('fills exactly the minutes asked for, for short and long sessions', () => {
     [10, 15, 20, 30, 45, 60, 90, 120].forEach(m => {

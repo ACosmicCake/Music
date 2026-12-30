@@ -4,6 +4,7 @@
    - mineBlocks: your own commute (a saved list of block kinds and minutes), fitted to the ride.
    No DOM, so it can be tested (test/commuteplan.test.js). */
 import D from './data.js';
+import E from './engine.js';
 import Cur from './curriculum.js';
 import { POCKET } from './content/pocket.js';
 import { BLOCKS, DRILLS, newBlock, fitTo, totalOf, blockDef } from './routines.js';
@@ -72,7 +73,11 @@ export function commuteBlocks(blocks, pocket = false) {
       case 'repertoire': return as('repertoire', Object.assign({}, p, { ear: true }), 'Follow the form by ear with headphones', true);
       case 'transcribe': return as('listening', {});
       case 'metronome': return as('clock', {});
-      case 'sightread': return as('sightread', Object.assign({}, p, { mode: p.mode === 'melody' ? 'rhythm' : (p.mode || 'notes') }), b.reason, true);
+      case 'sightread': { // a setup that is read without playing stays; the others become a rhythm to tap
+        const r = p.setup && E.getSetup(p.setup), quiet = r && r.cfg && ['notes', 'rhythm', 'sigs'].includes(r.cfg.ex);
+        if (!quiet && p.setup) delete b.title;
+        return quiet ? b : as('sightread', { mode: p.setup || p.mode === 'melody' ? 'rhythm' : (p.mode || 'notes') }, b.reason, true);
+      }
       default: return b;
     }
   });

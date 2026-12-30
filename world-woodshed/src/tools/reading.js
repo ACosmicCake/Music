@@ -1,4 +1,6 @@
-/* World Woodshed — Sight-reading: note flash cards, rhythm reading and melodies, level by level */
+/* World Woodshed — Sight-reading: a switchboard. The setup that is open (src/ui/readdesk.js) says what the writer
+   (src/content/readgen.js) makes and how it is read; the switches are src/ui/readboard.js. The modes below read it:
+   note cards, rhythms, and everything with pitches or chords (melodyMode), which also reads Your scores. */
 import A from '../audio.js';
 import E from '../engine.js';
 import Mic from '../listen.js';
@@ -10,23 +12,24 @@ import { fullScreen } from '../native.js';
 import { MicToggle, noteLabel } from '../ui/mic.js';
 import { TapPad } from './rhythm.js';
 import { renderStaff, parseTime, keyName, durQ, KEYS, keyAlters } from '../notation.js';
-import { LEVELS, STAGES, HOW_TO, readingItems, withAccidentals, withChords, chordsFit, chordsOk, chordsFrom, CHORD_KINDS, genMelody, rhythmPiece, noteCard, attacks, playLength, playOrder, eventStarts, barTime, barLength } from '../content/reading.js';
+import { HOW_TO, attacks, playLength, playOrder, eventStarts, barTime, barLength } from '../content/reading.js';
 import { placeFrets } from '../notate.js';
 import { parseChord } from '../theory.js';
 import { guitarMidis } from '../voicings.js';
 import Lib from '../readlib.js';
 import { windowOf } from '../readear.js';
 import { listenAlong } from '../ui/readmic.js';
-import { keysMode } from './readingkeys.js';
+import { signaturesMode } from './readingkeys.js';
+import { Writer, cardPool, cardFor, problems, tidy } from '../content/readgen.js';
+import { surprise, placeOf, words } from '../content/readsetup.js';
+import { groupsOf } from '../content/readfigures.js';
+import { ReadBoard, clickRows, strings } from '../ui/readboard.js';
+import { Desk, SetupRow, SaveBar, setupsSheet } from '../ui/readdesk.js';
 
 const SKILL = 'reading';
-const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const ACC = { '-1': '♭', 0: '♮', 1: '♯' };
-const clampLevel = k => Math.max(1, Math.min(LEVELS.length, Math.round(+k) || 1));
-const universe = () => { const u = E.universe(SKILL); return u && u.length ? u : readingItems(); };
 const itemState = id => { const ss = E.skillState(SKILL); return ss && ss.items ? ss.items[id] : null; };
-const POS_NAME = p => p + (p === 1 ? 'st' : p === 2 ? 'nd' : p === 3 ? 'rd' : 'th');
 const soundName = m => noteLabel(m).split(' ')[0];
 /* written → sounding: guitar music sounds an octave lower than written; a bass clef line (a bass part or a
    piano's left hand from Your scores) is written where it sounds */
@@ -69,7 +72,7 @@ function countLabels(piece) {
     let q = 0;
     bar.forEach(n => {
       let t;
-      if (ts.compound) { const e = q / 0.5; t = Number.isInteger(Math.round(e * 1000) / 1000) ? String(Math.round(e) + 1) : '+'; }
+      if (ts.den === 8) { const e = q / 0.5; t = Number.isInteger(Math.round(e * 1000) / 1000) ? String(Math.round(e) + 1) : '+'; }
       else { const b = Math.floor(q + 1e-6), f = Math.round((q - b) * 12) % 12; t = f === 0 ? String(b + 1) : { 3: 'e', 6: '&', 9: 'a', 4: 'trip', 8: 'let' }[f] || '·'; }
       out.push(n.midi == null ? '(' + t + ')' : t);
       q += durQ(n);
@@ -112,16 +115,33 @@ const CURSORS = [['note', 'Cursor: every note'], ['bar', 'Cursor: each bar'],
   ...[2, 3, 4, 5, 6, 7, 8].map(n => ['bar' + n, 'Cursor: every ' + n + ' bars']), ['off', 'Cursor: off']];
 const cursorBars = mode => (mode === 'bar' ? 1 : /^bar\d+$/.test(mode) ? +mode.slice(3) : null);
 const G = 1 / 12;
+/* What clicks in a bar of a piece made here, in steps: every `step`, the ones in `strong` louder, counted on the page
+   every `shown`. The tempo is the quarter's (the dotted quarter's in 6/8 and the like) in every time, so a run that
+   changes time keeps its pulse: 7/8 clicks its eighths with its groups louder, 3/2 its quarters with the halves louder. */
+function pulsesOf(piece) {
+  const ts = parseTime(piece.time), bar = Math.round(ts.barQ / G);
+  if (ts.den === 8 && !ts.compound) {
+    const strong = new Set(); let at = 0;
+    (piece.grp ? String(piece.grp).split('+').map(Number) : groupsOf(piece.time)).forEach(g => { strong.add(at); at += g * 6; });
+    return { step: 6, shown: 6, strong };
+  }
+  const step = ts.compound ? 18 : 12, shown = ts.den === 2 ? 24 : step, strong = new Set();
+  for (let k = 0; k < bar; k += shown) strong.add(k);
+  return { step, shown, strong };
+}
 function playRun(o) {
   const actx = A.ensure();
   const segs = [];
   // the click at one fixed level into the percussion channel: how loud it is follows the device's own volume
   const clickBus = actx.createGain(); clickBus.gain.value = CLICK_LEVEL; clickBus.connect(A.channel('perc'));
   const click = (down, t, vel) => A.hit(down ? 'clickHi' : 'click', t, vel, clickBus);
+  // how it clicks, read as it plays so a change takes effect at once: { click: 'accent' or 'plain', clickBars: 1, 2 or 4 }
+  const how = () => Object.assign({ click: 'accent', clickBars: 1 }, o.how ? o.how() : null);
   const opts = { steps: 1e9, maxSteps: 0, ahead: 0.3 }; // the beat scheduled well ahead, so a slow phone or a long score can't make it stumble
   const make = (item, start, from) => {
     // piece.beatQ: the beat the click counts when the player chose another (6 quarters to a bar of 12/8)
-    const piece = item.piece, ts0 = parseTime(piece.time), ts = piece.beatQ ? Object.assign({}, ts0, { beatQ: piece.beatQ }) : ts0, spq = 60 / o.bpm / ts.beatQ;
+    const piece = item.piece, ts0 = parseTime(piece.time), ts = piece.beatQ ? Object.assign({}, ts0, { beatQ: piece.beatQ }) : ts0;
+    const pulses = o.quarters ? pulsesOf(piece) : null, spq = 60 / o.bpm / (pulses ? (ts0.compound ? 1.5 : 1) : ts.beatQ);
     const barSteps = Math.round(ts.barQ / G), beatSteps = Math.round(ts.beatQ / G), order = playOrder(piece);
     // from a tapped bar: the steps before it are skipped, and the count-in is a bar of that bar's own time
     const f = from > 0 && from < order.length ? from : 0;
@@ -147,20 +167,26 @@ function playRun(o) {
     // (barOf: each note's written bar, barStart: each bar's first note, for a cursor every n bars)
     const barFirst = [], barOf = [], barStart = [];
     piece.bars.forEach((bar, b) => { const f = barFirst.length; barStart.push(f); bar.forEach(() => { barFirst.push(f); barOf.push(b); }); });
-    const seg = { item, piece, order, barFirst, barOf, barStart, bars, k: segs.length, start, pre, preBar, preBeat, skip, from: f, end: start + pre + len, ts, spq, barSteps, beatSteps, byStep, evAt, ats, expected: [], staff: segs.length ? null : o.staff };
+    const seg = { item, piece, order, barFirst, barOf, barStart, bars, k: segs.length, start, pre, preBar, preBeat, skip, from: f, pulses, end: start + pre + len, ts, spq, barSteps, beatSteps, byStep, evAt, ats, expected: [], staff: segs.length ? null : o.staff };
     segs.push(seg);
     return seg;
   };
   const segAt = i => { for (let k = segs.length - 1; k >= 0; k--) if (segs[k].start <= i) return segs[k]; return segs[0]; };
-  // the beat at step kk of a piece (after its count-in): { beat (a click here), down (a bar's first), bar (as
-  // written), n (which beat of it) }
+  // the beat at step kk of a piece (after its count-in): { beat (a click here), down (a bar's first), weak (a click
+  // between the beats), bar (as written), nth (which bar as played), n (which beat of it, null between beats) }
+  const inBar = (seg, into, barSteps, beatSteps) => {
+    const u = seg.pulses;
+    if (!u) return { beat: into % beatSteps === 0, down: into === 0, weak: false, n: into / beatSteps + 1 };
+    return { beat: into % u.step === 0, down: into === 0, weak: !u.strong.has(into), n: into % u.shown === 0 ? into / u.shown + 1 : null };
+  };
   const beatAt = (seg, kk) => {
-    if (!seg.bars) return { beat: kk % seg.beatSteps === 0, down: kk % seg.barSteps === 0, bar: seg.order[Math.floor(kk / seg.barSteps)] || 0, n: (kk % seg.barSteps) / seg.beatSteps + 1 };
+    if (!seg.bars) { const nth = Math.floor(kk / seg.barSteps); return Object.assign(inBar(seg, kk % seg.barSteps, seg.barSteps, seg.beatSteps), { bar: seg.order[nth] || 0, nth }); }
     let k = 0;
     while (k + 1 < seg.bars.length && seg.bars[k + 1].at <= kk) k++;
-    const x = seg.bars[k], into = kk - x.at;
-    return { beat: into % x.beat === 0, down: into === 0, bar: x.b, n: into / x.beat + 1 };
+    const x = seg.bars[k];
+    return Object.assign(inBar(seg, kk - x.at, 0, x.beat), { bar: x.b, nth: k });
   };
+  const preAt = (seg, kk) => inBar(seg, kk % seg.preBar, seg.preBar, seg.preBeat);
   make(o.first, 0, o.from);
   let nowEl = null, nowSys = -1, ended = false;
   const setNow = (seg, i) => {
@@ -187,13 +213,10 @@ function playRun(o) {
       const seg = segAt(i), k = i - seg.start, inPre = k < seg.pre, kk = inPre ? k : k - seg.pre + seg.skip;
       // only the beats: in 12/8 four dotted quarters, never the eighths between, which at a slow beat
       // sound like a fast 3/4 (loud, soft, soft)
-      const bt = inPre ? { beat: kk % seg.preBeat === 0, down: kk % seg.preBar === 0 } : beatAt(seg, kk);
-      if (bt.beat) {
-        const down = bt.down;
-        // the click while reading as loud as the count-in: at 0.45 it was half as loud and took the woodblock's
-        // soft recording, too quiet to play along to
-        if (inPre || o.click) click(down, t, 0.95);
-      }
+      const bt = inPre ? preAt(seg, kk) : beatAt(seg, kk), c = how();
+      // the click while reading as loud as the count-in: at 0.45 it was half as loud and took the woodblock's
+      // soft recording, too quiet to play along to. The count-in always sounds, whatever bars the click is in.
+      if (bt.beat && (inPre || (o.click && bt.nth % c.clickBars === 0))) click(bt.down && c.click !== 'plain', t, bt.weak && c.click !== 'plain' ? 0.4 : 0.95);
       if (!inPre && seg.byStep.has(kk)) {
         const a = seg.byStep.get(kk), e = Object.assign({}, a, { t, dur: a.len * seg.spq });
         seg.expected.push(e);
@@ -220,11 +243,12 @@ function playRun(o) {
       if (inPre) {
         // started from a tapped bar: the cursor waits on it through the count-in
         if (kk === 0 && seg.skip && seg.evAt.has(seg.skip)) setNow(seg, seg.evAt.get(seg.skip));
-        if (o.phase && kk % seg.preBeat === 0) o.phase.textContent = (seg.k ? 'Next piece · count-in: ' : seg.skip ? 'From bar ' + (seg.order[seg.from] + 1) + ' · count-in: ' : 'Count-in: ') + (kk / seg.preBeat + 1) + ' …';
+        const pt = preAt(seg, kk);
+        if (o.phase && pt.beat && pt.n !== null) o.phase.textContent = (seg.k ? 'Next piece · count-in: ' : seg.skip ? 'From bar ' + (seg.order[seg.from] + 1) + ' · count-in: ' : 'Count-in: ') + pt.n + ' …';
         return;
       }
       const bt = beatAt(seg, kk);
-      if (o.phase && bt.beat) o.phase.textContent = (segs.length > 1 || o.next ? 'Piece ' + (seg.k + 1) + ' · ' : '') + 'Bar ' + (bt.bar + 1) + ' of ' + seg.piece.bars.length + (seg.bars ? ' · ' + seg.piece.times[bt.bar] : '') + ' · beat ' + bt.n;
+      if (o.phase && bt.beat && bt.n !== null) o.phase.textContent = (segs.length > 1 || o.next ? 'Piece ' + (seg.k + 1) + ' · ' : '') + 'Bar ' + (bt.bar + 1) + ' of ' + seg.piece.bars.length + (seg.bars ? ' · ' + seg.piece.times[bt.bar] : '') + ' · beat ' + bt.n;
       if (seg.evAt.has(kk)) setNow(seg, seg.evAt.get(kk));
     },
     onEnd: () => {
@@ -246,26 +270,7 @@ function playRun(o) {
 function staffWidth(holder) { return Math.max(260, (holder.clientWidth || 320) - 4); }
 
 const paperOn = () => !!E.state.settings.readingPaper;
-/* Sharps and flats on any level (settings.readingAcc): off, both (true, as the old switch saved it), or one kind */
-const ACC_MODES = [[false, 'Off'], [true, '♯ and ♭'], ['sharps', '♯ only'], ['flats', '♭ only']];
-const accMode = () => { const v = E.state.settings.readingAcc; return v === 'sharps' || v === 'flats' ? v : !!v; };
-const accOnly = () => ({ sharps: '#', flats: 'b' })[accMode()];
-/* Chords in the melodies of the levels still in C (settings.readingChords): off, or 'dyad', 'triad', 'melody' */
-const chordsMode = () => { const v = E.state.settings.readingChords; return CHORD_KINDS.some(k => k[0] === v) ? v : false; };
-const CHORD_NOTE = { dyad: 'Two notes at once, a third or a sixth apart, on notes of a quarter or longer.', triad: 'A chord on every note: three notes from this level, held in first position on three strings.', melody: 'A chord under the tune on the strong beats, made of the notes this level has taught.' };
-/* how many bars a rhythm or melody runs to, and whether the next one follows by itself */
-const LENGTHS = [4, 8, 16];
-const lenFor = kind => { const v = (E.state.settings.readingLen || {})[kind]; return LENGTHS.includes(v) ? v : 8; };
-const setLen = (kind, v) => E.setSetting('readingLen', Object.assign({}, E.state.settings.readingLen || {}, { [kind]: v }));
-const runOn = () => E.state.settings.readingRunOn !== false;
-function lengthControls(kind, onChange) {
-  const seg = h('div', { class: 'seg sr-len', role: 'group', 'aria-label': 'Length' });
-  const paint = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === lenFor(kind) ? 'true' : 'false'));
-  LENGTHS.forEach(n => seg.append(h('button', { 'data-n': n, onclick: () => { if (lenFor(kind) === n) return; setLen(kind, n); paint(); onChange(); } }, n ? n + ' bars' : 'Whole score')));
-  paint();
-  const keep = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: runOn() ? true : null, onchange: e => E.setSetting('readingRunOn', e.target.checked) }), 'Keep going: the next one follows after a count-in bar');
-  return h('div', { class: 'stack sr-opts' }, seg, keep);
-}
+const runOn = () => E.state.settings.readingRunOn !== false; // Your scores: the next section follows by itself
 
 /* ======================================================
    KEYBOARD: shortcuts on a computer keyboard. Each mode lists its keys ({ on, label, when, run }), which both
@@ -299,127 +304,176 @@ function keysSheet(host, groups, onClose) {
   return { close };
 }
 
+/* ---------- switches that can't be met: found on a thread of their own (src/readcheck.worker.js) ---------- */
+function Checker(onFound) {
+  let worker = null, n = 0, timer = 0, cache = '';
+  const here = (id, cfg, open) => { let found = []; try { found = problems(cfg, { open }); } catch (e) { console.error(e); } if (id === n) onFound(found); };
+  return {
+    look(cfg) {
+      const open = strings(), key = JSON.stringify([Object.assign({}, cfg, { bpm: 0, cursor: 0, click: 0, clickBars: 0, on: 0 }), open]); if (key === cache) return;
+      cache = key; const id = ++n; clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          if (!worker) {
+            worker = new Worker(new URL('../readcheck.worker.js', import.meta.url), { type: 'module' });
+            worker.onmessage = e => { if (e.data.id === n) onFound(e.data.found); };
+            worker.onerror = () => { worker = { postMessage: m => here(m.id, m.cfg, m.open), terminate() {} }; here(n, cfg, open); };
+          }
+          worker.postMessage({ id, cfg, open });
+        } catch (e) { here(id, cfg, open); }
+      }, 160);
+    },
+    stop() { clearTimeout(timer); n = -1; if (worker) worker.terminate(); worker = null; }
+  };
+}
+/* The notes you get wrong come back sooner: from the note cards' records, and from what the mic heard just now */
+const slips = new Map();
+const slip = (m, wrong) => slips.set(m, Math.max(0, Math.min(3, (slips.get(m) || 0) + (wrong ? 1 : -0.5))));
+const weigh = m => { const it = itemState('n:' + m); return 1 + (it && it.n ? (1 - it.ema) * 2 : 0) + (slips.get(m) || 0); };
+
+/* What a mode reads by: the open setup, asked as it goes, so the tempo, the click and the cursor take effect at once */
+function levelOf(desk) {
+  const parts = desk.mix ? desk.mix.map(x => ({ id: x.id, cfg: x.cfg })) : [{ id: desk.key, cfg: desk.cfg }];
+  const writers = parts.map(x => new Writer(x.cfg, { open: strings(), weight: weigh }));
+  let turn = 0;
+  const kindOf = cfg => (cfg.ex === 'rhythm' && !desk.mix ? 'r' : 'm');
+  return {
+    id: desk.key, kind: kindOf(parts[0].cfg), mixed: !!desk.mix,
+    get cfg() { return desk.cfg; },
+    bpm: () => desk.cfg.bpm, saveBpm: v => desk.set(Object.assign({}, desk.cfg, { bpm: v }), { music: false }),
+    set: v => desk.set(Object.assign({}, desk.cfg, v), { music: false }),
+    how: () => ({ click: desk.cfg.click, clickBars: desk.cfg.clickBars }),
+    /* the next piece: { piece, entry, review, setup, cfg }, or { error } when the switches can't make one */
+    make() {
+      const k = turn++ % parts.length, x = parts[k], W = writers[k];
+      let last = W.next(); if (last.error) return last;
+      let first = last;
+      const got = Lib.next(x.id, kindOf(x.cfg), () => { if (first) { const p = first; first = null; return p; } const p = W.next(); if (!p.error) last = p; return last; });
+      return Object.assign(got, { setup: x.id, cfg: x.cfg });
+    },
+    // one of the library's, opened again: read as the setup it came from has it
+    open(id) { const c = Lib.open(id), from = c && parts.find(x => x.id === c.entry.lv); return c && Object.assign(c, { setup: from ? from.id : c.entry.lv, cfg: from ? from.cfg : desk.cfg }); },
+    record(c, score, bpm) {
+      const known = c.setup !== 'mix' && E.getSetup(c.setup);
+      E.record(SKILL, 's:' + (known ? c.setup : 'mix'), score >= 0.75, { score });
+      if (known) E.readWith(c.setup, score, bpm);
+      Lib.record(c, known ? c.setup : 'mix', this.kind, score, bpm);
+    }
+  };
+}
+
 tool('sightread', {
-  tab: 'skills', skill: SKILL, title: 'Sight-reading', eyebrow: 'Reading · notes, rhythm, melody',
-  desc: 'Read standard notation on the guitar, level by level: name notes, tap rhythms, then play melodies at sight while a cursor keeps time. Drill one key signature at a time in Keys.',
+  tab: 'skills', skill: SKILL, title: 'Sight-reading', eyebrow: 'Reading',
+  desc: 'New music to read, made the way you set it: switch on the note values, rests, keys, chords and times you want, save the setups you like, or read your own scores.',
   render(body, ctx) {
     const p = ctx.params || {};
-    const unlocked = () => Math.max(1, Math.min(LEVELS.length, E.unlockedTier(SKILL) || 1));
-    let level = p.level ? clampLevel(p.level) : unlocked();
-    let mode = ['notes', 'rhythm', 'melody', 'keys', 'scores'].includes(p.mode) ? p.mode : (E.state.settings.readingMode || 'notes');
-    let modeApi = null, pathOpen = false, aboutOpen = false;
-
+    let view = p.mode === 'scores' ? 'scores' : p.setup || p.mode || p.key || ctx.block ? 'new' : E.state.settings.readingMode === 'scores' ? 'scores' : 'new';
+    let modeApi = null, found = [], board = null, desk = null, setups = null, save = null, stuck = null;
     const wrap = h('div', { class: 'stack sr-wrap' + (paperOn() ? ' sr-paper' : '') });
-    const levelCard = h('div', { class: 'card sr-level' });
-    const modeSeg = h('div', { class: 'seg big sr-modes', role: 'group', 'aria-label': 'What to read' });
+    const seg = h('div', { class: 'seg big sr-modes', role: 'group', 'aria-label': 'What to read' });
     const paper = h('label', { class: 'check small sr-papertoggle' }, h('input', { type: 'checkbox', checked: paperOn() ? true : null, onchange: e => { E.setSetting('readingPaper', e.target.checked); wrap.classList.toggle('sr-paper', e.target.checked); } }), 'White paper: black notes on a white page');
     const modeBody = h('div', { class: 'section' });
     const how = h('details', { class: 'card sr-how' },
       h('summary', {}, h('b', { text: 'How to sight-read' })),
       h('ul', { class: 'sr-howlist' }, HOW_TO.map(([t, d]) => h('li', {}, h('b', { text: t + '. ' }), d))));
-    const accSeg = h('div', { class: 'seg sr-accseg', role: 'group', 'aria-label': 'Sharps and flats' });
-    const paintAcc = () => accSeg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', ACC_MODES[i][0] === accMode() ? 'true' : 'false'));
-    ACC_MODES.forEach(([v, label]) => accSeg.append(h('button', { onclick: () => { if (accMode() === v) return; E.setSetting('readingAcc', v); paintAcc(); renderLevel(); renderMode(); } }, label)));
-    paintAcc();
-    const accBox = h('div', { class: 'sr-acctoggle' }, h('span', { class: 'small', text: 'Sharps and flats beside the notes, at any level' }), accSeg);
-    const chordSeg = h('div', { class: 'seg sr-accseg', role: 'group', 'aria-label': 'Chords' });
-    const chordLater = h('span', { class: 'small muted' });
-    const chordBox = h('div', { class: 'sr-acctoggle sr-chordtoggle' }, h('span', { class: 'small', text: 'Chords in the melodies, before the key signatures' }), chordSeg, chordLater);
-    const paintChords = () => {
-      chordSeg.innerHTML = '';
-      const base = LEVELS[level - 1], cur = chordsMode();
-      chordBox.hidden = !chordsFit(base) || mode === 'scores' || mode === 'keys';
-      accBox.hidden = mode === 'keys'; // a key drill keeps to the key's own notes
-      [[false, 'Off']].concat(CHORD_KINDS).forEach(([v, label]) => {
-        const ok = !v || chordsOk(base, v), from = v && chordsFrom(v);
-        chordSeg.append(h('button', { 'aria-pressed': v === cur ? 'true' : 'false', disabled: ok ? null : true, title: ok ? '' : label + ' start at level ' + from.id + ' (' + from.name + ')',
-          onclick: () => { if (chordsMode() === v) return; E.setSetting('readingChords', v); if (v && mode !== 'melody') { mode = 'melody'; E.setSetting('readingMode', mode); renderSeg(); } paintChords(); renderLevel(); renderMode(); } }, label));
-      });
-      const later = CHORD_KINDS.filter(([v]) => !chordsOk(base, v)).map(([v, label]) => label + ' from level ' + chordsFrom(v).id);
-      chordLater.textContent = later.length ? later.join(', ') + ', when the lower strings come in.' : '';
-      chordLater.hidden = !later.length;
-    };
     // shown only where there is a keyboard and a mouse (styles.css hides it on a touch screen)
     const keyHelp = h('button', { class: 'btn small ghost' }, '⌨ Keyboard shortcuts');
     const keyHint = h('p', { class: 'row small muted sr-keyhint' }, keyHelp, h('span', { text: 'or press ?' }));
-    // the switches go with each mode's own options: behind ⋯ in the dock on a phone, on the page where it is wide
-    ctx.toggles = h('div', { class: 'stack sr-toggles' }, accBox, chordBox, paper);
-    // what you read first, the level under it (beside it on a laptop)
-    const beside = h('div', { class: 'section', hidden: true }); // a key drill's own card
-    wrap.append(modeSeg, stage({ play: modeBody, side: [levelCard, beside, keyHint, how] }));
-    body.append(wrap);
+    const top = h('div', { class: 'stack sr-top' }), holder = h('div', { class: 'section' });
+    // the smallest screens leave the switch above out of New music, for the staff, and have it behind ••• (mini.css)
+    const toScores = h('button', { class: 'btn small ghost mn-act mn-only', onclick: () => show('scores') }, 'Your scores');
+    wrap.append(seg, toScores, top, holder); body.append(wrap);
     if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
       TOOLS.opening ? h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
       TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'skills' }) }, 'Chord charts →') : null));
 
-    // the chords switch changes melodies only; Notes and Rhythm stay as the level has them
-    const L = () => {
-      let lv = LEVELS[level - 1];
-      if (mode === 'melody' && chordsMode()) lv = withChords(lv, chordsMode());
-      return accMode() ? withAccidentals(lv, accOnly()) : lv;
-    };
-    const go = n => { level = clampLevel(n); paintChords(); renderLevel(); renderMode(); };
-    function renderLevel() {
-      const top = unlocked(), lv = L();
-      levelCard.innerHTML = '';
-      const part = STAGES.find(st => level >= st.from && level <= st.to);
-      const chip = x => {
-        const locked = x.id > top;
-        const st = itemState('L' + x.id + ':melody');
-        const b = h('button', { class: 'chip sr-lv' + (locked ? ' locked' : '') + (st && st.ema >= 0.75 ? ' done' : ''), 'aria-pressed': x.id === level ? 'true' : 'false', title: 'Level ' + x.id + ': ' + x.name + (locked ? ' (locked)' : ''), onclick: () => go(x.id) });
-        if (locked) { const ic = h('span', { class: 'sr-lock' }); ic.innerHTML = LOCK; b.append(ic); }
-        b.append(String(x.id));
-        return b;
-      };
-      const path = h('details', { class: 'sr-path', open: pathOpen ? true : null, ontoggle: e => { pathOpen = e.target.open; } },
-        h('summary', { class: 'small' }, 'All ' + LEVELS.length + ' levels'),
-        STAGES.map(st => h('div', { class: 'sr-stage' },
-          h('span', { class: 'small muted', text: st.name }),
-          h('div', { class: 'sr-levels', role: 'group', 'aria-label': st.name }, LEVELS.slice(st.from - 1, st.to).map(chip)))));
-      const locked = level > top;
-      levelCard.append(
-        h('div', { class: 'sr-step' },
-          h('button', { class: 'btn small', 'aria-label': 'Previous level', disabled: level <= 1 ? true : null, onclick: () => go(level - 1) }, '←'),
-          h('div', {}, h('span', { class: 'eyebrow', text: 'Level ' + level + ' of ' + LEVELS.length + (locked ? ' · preview' : '') }), h('h2', { text: lv.name })),
-          h('button', { class: 'btn small', 'aria-label': 'Next level', disabled: level >= LEVELS.length ? true : null, onclick: () => go(level + 1) }, '→')),
-        // one line until opened: the note or the melody is what the first screen is for
-        h('details', { class: 'sr-about', open: aboutOpen ? true : null, ontoggle: e => { if (e.target.classList.contains('sr-about')) aboutOpen = e.target.open; } }, h('summary', { class: 'small' }, 'About this level, tips and all levels'),
-        h('p', { class: 'small muted', text: (part ? part.name + '. ' : '') + 'Unlocked up to level ' + top + '.' }),
-        h('p', { text: lv.goal }),
-        lv.acc ? h('p', { class: 'small muted sr-accnote', text: lv.accOnly === '#' ? 'With sharps only: notes can carry a ♯ (and a ♮ to cancel it), which lasts to the end of the bar.' : lv.accOnly === 'b' ? 'With flats only: notes can carry a ♭ (and a ♮ to cancel it), which lasts to the end of the bar.' : 'With sharps and flats: notes can carry a ♯ or ♭ (and a ♮ to cancel it), which lasts to the end of the bar.' }) : '',
-        lv.fit ? h('p', { class: 'small muted sr-accnote', text: 'With chords: ' + CHORD_NOTE[lv.chords] + (lv.keys.includes('Am') ? ' In C major or A minor.' : '') }) : '',
-        mode !== 'melody' && chordsMode() && chordsOk(LEVELS[level - 1], chordsMode()) ? h('p', { class: 'small muted sr-accnote', text: 'Chords are on for Melody.' }) : '',
-        locked ? h('p', { class: 'small sr-preview', text: 'Preview: this level unlocks when you read level ' + top + ' reliably (notes, rhythm and melody). You can still try it.' }) : '',
-        h('details', { class: 'sr-tips' }, h('summary', { class: 'small' }, 'Tips for this level'), h('ul', {}, lv.tips.map(t => h('li', { class: 'small', text: t })))),
-        path));
+    const checker = Checker(list => { found = list; if (board) board.paint(); if (stuck) stuck(); });
+    const keepGroups = () => (Array.isArray(E.state.settings.readingKeep) ? E.state.settings.readingKeep : []);
+    const surpriseMe = () => { const open = strings(); desk.set(tidy(surprise(desk.cfg, keepGroups()), { open })); toast('A new mix. Lock a group to keep it as it is.'); };
+
+    function paintSeg() {
+      seg.replaceChildren(...[['new', 'New music'], ['scores', 'Your scores']].map(([k, t]) => h('button', { 'aria-pressed': view === k ? 'true' : 'false', onclick: () => show(k) }, t)));
+      wrap.classList.toggle('sr-new', view === 'new'); toScores.hidden = view !== 'new';
     }
-    function renderSeg() {
-      modeSeg.innerHTML = '';
-      [['notes', 'Notes'], ['rhythm', 'Rhythm'], ['melody', 'Melody'], ['keys', 'Keys'], ['scores', 'Your scores']].forEach(([k, t]) => modeSeg.append(h('button', { 'aria-pressed': mode === k ? 'true' : 'false', 'aria-label': t, onclick: () => { if (mode === k) return; mode = k; E.setSetting('readingMode', k); renderSeg(); paintChords(); renderLevel(); renderMode(); } }, k === 'scores' ? [h('span', { class: 'sr-long', text: 'Your ' }), h('span', { class: 'sr-cap', text: 'scores' })] : t)));
+    function show(k) { if (view === k) return; view = k; E.setSetting('readingMode', k); paintSeg(); layout(); }
+    // what the open setup gives, in words
+    const says = () => (desk.mix ? 'A mix, a piece from each in turn: ' + desk.mix.map(x => x.name).join(', ') + '.' : words(desk.cfg));
+    /* the page for what is read: new music with its setups and switches, or a score of yours */
+    function layout() {
+      endMode(); top.replaceChildren(); holder.replaceChildren(); board = null; setups = null;
+      if (view === 'scores') {
+        ctx.dock(null); // the last piece's Start goes; a score brings its own
+        ctx.toggles = h('div', { class: 'stack sr-toggles' }, paper);
+        holder.append(stage({ play: modeBody, side: [keyHint, how] }));
+        renderMode(); return;
+      }
+      desk = desk || Desk(p, heard => { if (board) board.paint(); if (setups) { setups.paint(); save.paint(); } paintMini(); checker.look(desk.cfg); if (heard) renderMode(); });
+      setups = SetupRow(desk); save = SaveBar(desk);
+      const counts = h('label', { class: 'check sb-check' }, h('input', { type: 'checkbox', checked: E.state.settings.readingCounts ? true : null, onchange: e => { E.setSetting('readingCounts', e.target.checked); if (modeApi && modeApi.redraw) modeApi.redraw(); } }), 'Show the counts under a rhythm');
+      paper.className = 'check sb-check sr-papertoggle';
+      board = ReadBoard({
+        say: says, note: () => (desk.mix ? 'The switches are those of ' + (desk.mix[0] ? desk.mix[0].name : 'the first') + '. Turning one makes a setup of its own.' : ''),
+        get: () => desk.cfg, set: (c, o) => desk.set(c, o), problems: () => found, bad: () => new Set(found.map(x => x.feature).filter(Boolean)),
+        keep: keepGroups, setKeep: l => E.setSetting('readingKeep', l), extra: { how: [counts, paper] },
+        surprise: h('button', { type: 'button', class: 'btn small', onclick: surpriseMe }, 'Surprise me'), save: save.el
+      });
+      top.append(setups.el, mini, said);
+      holder.append(stage({ play: modeBody, side: [board.el, keyHint, how] }));
+      checker.look(desk.cfg); paintMini(); renderMode();
     }
+    // what you will get in words, and the way down to the switches where they stand under the staff
+    const said = h('button', { type: 'button', class: 'sr-said', onclick: () => board.el.scrollIntoView({ block: 'start', behavior: 'smooth' }) });
+    // the smallest screens: the setup and the switches side by side, instead of the row and the board (mini.css)
+    const mini = h('div', { class: 'mn-only sr-pick2' });
+    function paintMini() {
+      if (!board) return;
+      said.replaceChildren(h('span', { text: says() }), h('b', { text: 'Switches ↓' }));
+      if (isMini()) mini.replaceChildren(h('button', { type: 'button', class: 'mn-pick', onclick: () => setupsSheet(desk) }, h('b', { text: desk.name + (desk.rec() && desk.changed() ? ' •' : '') }), h('span', { 'aria-hidden': 'true', text: '▾' })), pickLine('Switches', board.el, 'Switches'));
+      else mini.replaceChildren();
+    }
+
+    function endMode() { if (modeApi) { try { modeApi.cleanup(); } catch (e) { console.error(e); } } modeApi = null; stuck = null; modeBody.replaceChildren(); ctx.setActive(false); }
     function renderMode() {
-      if (modeApi) { try { modeApi.cleanup(); } catch (e) { console.error(e); } }
-      modeBody.innerHTML = ''; beside.innerHTML = ''; beside.hidden = mode !== 'keys';
-      levelCard.hidden = mode === 'scores' || mode === 'keys'; // your own scores and the key drills have no level
-      ctx.setActive(false);
-      if (mode === 'keys') { modeApi = keysMode(modeBody, ctx, p, { notes: notesMode, melody: melodyMode, beside }); return; }
-      modeApi = (mode === 'notes' ? notesMode : mode === 'rhythm' ? rhythmMode : mode === 'scores' ? scoresMode : melodyMode)(modeBody, L(), ctx, mode === 'scores' ? p : undefined);
+      // the page keeps its height while the next music is drawn, so nothing under it moves
+      modeBody.style.minHeight = modeBody.offsetHeight + 'px';
+      endMode();
+      if (view === 'scores') modeApi = scoresMode(modeBody, null, ctx, p);
+      else {
+        const ex = desk.mix ? 'melody' : desk.cfg.ex, lv = levelOf(desk);
+        if (ex === 'sigs') modeApi = signaturesMode(modeBody, ctx, { keys: desk.cfg.keys });
+        else {
+          const pool = ex === 'notes' ? cardPool(desk.cfg, strings()) : null, first = pool ? (pool.length ? {} : { error: 'notes' }) : lv.make();
+          if (first.error) modeApi = cantMode();
+          else modeApi = pool ? notesMode(modeBody, desk, pool, ctx) : ex === 'rhythm' ? rhythmMode(modeBody, lv, ctx, first) : melodyMode(modeBody, lv, ctx, null, first);
+        }
+      }
+      modeBody.style.minHeight = '';
+    }
+    /* nothing can be written with these switches: why, and the one change that mends it, where the staff would be */
+    function cantMode() {
+      const card = h('div', { class: 'card stack sr-cant', role: 'status' }); modeBody.append(card); ctx.dock(null);
+      stuck = () => {
+        const x = found.find(y => y.hard);
+        card.replaceChildren(h('b', { text: x ? x.text : 'These switches leave nothing to read.' }), ...(x && x.fix ? [h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn brass', onclick: () => desk.set(x.fix.cfg) }, x.fix.label))] : [h('p', { class: 'small muted', text: 'Turn something back on in the switches, or open a setup.' })]));
+      };
+      stuck();
+      return { cleanup() { stuck = null; } };
     }
     let rsz = null, lastW = window.innerWidth;
     const onResize = () => { clearTimeout(rsz); rsz = setTimeout(() => { if (Math.abs(window.innerWidth - lastW) < 40) return; lastW = window.innerWidth; if (modeApi && modeApi.redraw) modeApi.redraw(); }, 250); };
     window.addEventListener('resize', onResize);
-    // keys for the whole tool: ? lists every key; Shift + ← and → change the level. The mode's own keys first.
+    // keys for the whole tool: ? lists every key. The mode's own keys first.
     const busy = () => !!(modeApi && modeApi.busy && modeApi.busy());
     const toolKeys = [
       { on: ['?'], label: 'Show these keys' },
-      { on: ['ArrowLeft'], shift: true, label: 'Previous level', when: () => mode !== 'scores' && mode !== 'keys' && !busy() && level > 1, run: () => go(level - 1) },
-      { on: ['ArrowRight'], shift: true, label: 'Next level', when: () => mode !== 'scores' && mode !== 'keys' && !busy() && level < LEVELS.length, run: () => go(level + 1) }
+      { on: ['r'], label: 'Surprise me: a new mix of switches', when: () => view === 'new' && !busy(), run: surpriseMe },
+      { on: ['s'], label: 'All setups', when: () => view === 'new' && !busy(), run: () => setupsSheet(desk) }
     ];
     let sheet = null;
     const showKeys = () => {
       if (sheet) return;
       const mk = modeApi && modeApi.keys ? modeApi.keys() : [];
-      const name = { notes: 'Notes', rhythm: 'Rhythm', melody: 'Melody', keys: 'Keys', scores: 'Your scores' }[mode];
+      const name = view === 'scores' ? 'Your scores' : 'Reading';
       sheet = keysSheet((modeApi && modeApi.host && modeApi.host()) || document.body, [[name, mk.filter(x => !x.when || x.when() || x.list)], ['Sight-reading', toolKeys.filter(x => !x.when || x.when())]], () => { sheet = null; });
     };
     const onKey = e => {
@@ -439,18 +493,20 @@ tool('sightread', {
     };
     document.addEventListener('keydown', onKey, true);
     keyHelp.onclick = showKeys;
-    paintChords(); renderLevel(); renderSeg(); renderMode();
-    return () => { window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey, true); if (sheet) sheet.close(); clearTimeout(rsz); if (modeApi) modeApi.cleanup(); };
+    paintSeg(); layout();
+    return () => { window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey, true); if (sheet) sheet.close(); clearTimeout(rsz); checker.stop(); endMode(); };
   }
 });
 
 /* ======================================================
    NOTES: flash cards
    ====================================================== */
-function notesMode(root, lv, ctx) {
-  const usesAcc = lv.notes.some(m => ![0, 2, 4, 5, 7, 9, 11].includes(m % 12)) || lv.keys.some(k => k !== 'C');
-  // a key drill (lv.drill, src/content/keydrills.js) brings its own cards, those the signature changes more than once
-  const pool = lv.cards ? lv.cards.map(m => ({ id: 'n:' + m })) : universe().filter(x => x.id.startsWith('n:') && lv.notes.includes(+x.id.slice(2)));
+function notesMode(root, desk, notes, ctx) {
+  const cfg = desk.cfg, usesAcc = !!(cfg.acc || cfg.noSig || cfg.keys.some(k => KEYS[k].fifths));
+  const pool = notes.map(m => ({ id: 'n:' + m })), place = placeOf(cfg.place); // a note switched to “more” is in it several times
+  let before = null;
+  // the ones you miss sooner, or every note as likely as the next
+  const choose = () => { const free = pool.filter(x => x.id !== before), from = free.length ? free : pool, x = (cfg.missed && E.pick(SKILL, from)) || from[Math.floor(Math.random() * from.length)]; before = x.id; return x; };
   const card = h('div', { class: 'card' }); root.append(card);
   const staffBox = h('div', { class: 'sr-staff sr-card' });
   const keyLbl = h('span', { class: 'small muted' });
@@ -466,9 +522,8 @@ function notesMode(root, lv, ctx) {
   let micOff = null;
   const mic = MicToggle({ label: 'Answer by playing it', onLabel: 'Listening: play the note', hint: 'Play it where it sounds: guitar music sounds an octave lower than written.',
     onOn: () => { micOff = Mic.on('note', onHeard); }, onOff: () => { if (micOff) micOff(); micOff = null; } });
-  const setUp = optionsCard(ctx, lv.extra || ''); root.append(setUp);
   const nextBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => next() }, 'Next →');
-  ctx.dock({ play: nextBtn, mic, options: setUp });
+  ctx.dock({ play: nextBtn, mic });
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Name the note' }), tally), staffBox, keyLbl,
     usesAcc ? h('div', { class: 'row' }, accSeg, h('span', { class: 'small muted mn-gone', text: 'Pick ♯ or ♭ first if the note needs one, including from the key signature.' })) : '',
     letters, mic.el, fb, boardBox);
@@ -484,9 +539,8 @@ function notesMode(root, lv, ctx) {
   }
   function next() {
     clearTimeout(auto);
-    const item = E.pick(SKILL, pool) || pool[0];
-    const midi = +item.id.slice(2);
-    q = { midi, card: noteCard(lv, midi) };
+    const midi = +choose().id.slice(2);
+    q = { midi, card: cardFor(cfg, midi) };
     answered = false; accSel = 0; paintAcc(); nextBtn.disabled = true;
     keyLbl.textContent = q.card.key !== 'C' ? 'Key: ' + keyName(q.card.key) : '';
     letters.querySelectorAll('button').forEach(b => { b.disabled = false; b.classList.remove('correct', 'wrong'); });
@@ -498,7 +552,6 @@ function notesMode(root, lv, ctx) {
     answered = true; q.ok = ok; nextBtn.disabled = false;
     const rt = performance.now() - t0;
     E.record(SKILL, 'n:' + q.midi, ok, { rt });
-    if (lv.item) E.record(SKILL, lv.item, ok, { rt });
     ctx.tick(1);
     total++; if (ok) { right++; rtSum += rt; }
     tally.textContent = right + ' / ' + total + (right ? ' · ' + (rtSum / right / 1000).toFixed(1) + ' s avg' : '');
@@ -506,14 +559,16 @@ function notesMode(root, lv, ctx) {
     draw();
     const sounding = q.midi - 12;
     const places = [];
-    E.STRINGS.forEach((s, si) => { const f = sounding - s.midi; if (f >= 0 && f <= 12) places.push({ s: si, f }); });
-    const best = places.slice().sort((a, b) => a.f - b.f)[0];
-    fbBoard.mark(places.map(pl => ({ s: pl.s, f: pl.f, kind: pl === best ? 'root' : 'tone', label: q.card.letter + (q.card.alter ? ACC[q.card.alter] : '') })));
-    boardBox.hidden = false;
+    E.STRINGS.forEach((s, si) => { const f = sounding - s.midi; if (f >= 0 && f <= 17) places.push({ s: si, f }); });
+    // the place in the part of the neck you read in, else the lowest; the drawing ends at the 12th fret
+    const inPlace = pl => cfg.place !== 'all' && pl.f >= place.lo && pl.f <= place.hi;
+    const best = places.slice().sort((a, b) => inPlace(b) - inPlace(a) || a.f - b.f)[0], onNeck = places.filter(pl => pl.f <= 12);
+    fbBoard.mark(onNeck.map(pl => ({ s: pl.s, f: pl.f, kind: pl === best ? 'root' : 'tone', label: q.card.letter + (q.card.alter ? ACC[q.card.alter] : '') })));
+    boardBox.hidden = !onNeck.length;
     fb.hidden = false; fb.className = 'feedback ' + (ok ? 'ok' : 'no'); fb.innerHTML = '';
     fb.append(h('b', { text: (ok ? 'Correct: ' : 'It’s ') + q.card.name + '.' }));
     if (msg) fb.append(h('span', { text: msg }));
-    fb.append(h('span', { class: 'small', text: 'Sounds as ' + soundName(sounding) + '. ' + (best ? 'Lowest place: ' + E.STRINGS[best.s].name + ' string, ' + (best.f ? 'fret ' + best.f : 'open') + '.' : '') }));
+    fb.append(h('span', { class: 'small', text: 'Sounds as ' + soundName(sounding) + '. ' + (best ? 'Play it on the ' + E.STRINGS[best.s].name + ' string, ' + (best.f ? 'fret ' + best.f : 'open') + '.' : '') }));
     fb.append(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => { A.ensure(); A.fresh(); if (mic.on) Mic.muteUntil(A.now() + 1.8); A.note(sounding, A.now() + 0.02, 0.8, 1.4); } }, '▶ Hear it')));
     if (!mic.on) { A.ensure(); A.fresh(); A.note(sounding, A.now() + 0.02, 0.7, 1.2); }
     if (ok) auto = setTimeout(next, mic.on ? 1500 : 1300);
@@ -692,11 +747,15 @@ function scoresMode(root, lv, ctx, p) {
       const clickSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Click on' });
       CLICKS.forEach(c => clickSeg.append(h('button', { 'aria-pressed': c.q === beatQ ? 'true' : 'false', onclick: () => { if (c.q === beatQ) return; keep({ click: c.id }); load(idx); } },
         c.label + ' · ' + Math.round(ts.barQ / c.q) + ' a bar')));
+      // the click as the setups have it: beat 1 louder or every beat the same, and in which bars it sounds
+      const howRows = h('div', { class: 'stack' });
+      const paintHow = () => howRows.replaceChildren(...clickRows({ click: saved().clickHow, clickBars: saved().clickBars }, v => { keep('click' in v ? { clickHow: v.click } : v); paintHow(); }));
+      paintHow();
       const own = {
-        title,
+        title, how: () => ({ click: saved().clickHow || 'accent', clickBars: saved().clickBars || 1 }),
         // the whole score is one piece that scrolls as you read: nothing to start at, nothing to follow on
         single: secs.length === 1,
-        opts: h('div', { class: 'stack sr-opts' }, ts.compound ? h('div', { class: 'row small' }, 'Click on', clickSeg) : '', wholeBox, h('div', { class: 'row' }, perSeg, secs.length > 1 ? h('label', { class: 'row small' }, 'Start at', fromSel) : ''), secs.length > 1 ? runKeep : ''),
+        opts: h('div', { class: 'stack sr-opts' }, ts.compound ? h('div', { class: 'row small' }, 'Click on', clickSeg) : '', howRows, wholeBox, h('div', { class: 'row' }, perSeg, secs.length > 1 ? h('label', { class: 'row small' }, 'Start at', fromSel) : ''), secs.length > 1 ? runKeep : ''),
         make() {
           const i = idx, x = secs[i], label = barsLabel(x);
           idx = (i + 1) % secs.length;
@@ -717,7 +776,7 @@ function scoresMode(root, lv, ctx, p) {
       const ownBpm = E.state.settings.readingOwnBpm || {};
       own.bpm = () => (ownBpm[pick.e.id] > 0 ? Math.max(30, Math.min(220, Math.round(ownBpm[pick.e.id] / beatQ))) : null);
       own.saveBpm = v => E.setSetting('readingOwnBpm', Object.assign({}, E.state.settings.readingOwnBpm || {}, { [pick.e.id]: v * beatQ }));
-      const olv = { id: 'own', tempo: [60, 200], range: (bpm ? 'written at ' + bpm + ' bpm' : 'your tempo') + unit };
+      const olv = { id: 'own', range: (bpm ? 'written at ' + bpm + ' bpm' : 'your tempo') + unit };
       api = melodyMode(body, olv, ctx, own);
     }
     load(pick.f.id === want.file ? want.from || 0 : 0);
@@ -738,27 +797,29 @@ function sourceLine(el, cur, kind) {
     const d = Lib.describe(cur.entry);
     el.append(h('span', { class: 'badge ' + (cur.review ? 'brass' : ''), text: cur.review ? 'Re-read' : 'From your library' }),
       ' ' + KIND_NAME[kind] + ' ' + cur.entry.no + ' · first read ' + d.when + (d.last != null ? ' · last time ' + d.last + '%' : ''));
-  } else el.append(h('span', { class: 'badge', text: 'New' }), ' Unseen piece, made just now');
+  } else el.append(h('span', { class: 'badge', text: 'New' }), ' Made just now');
 }
-/* The list of kept pieces for this level, with filters; onOpen(entryId) loads one */
+/* where a kept piece came from: a setup, your own switches, or a level from before the switchboard */
+const fromWhere = lv => { if (typeof lv === 'number') return 'old level ' + lv; const r = lv !== 'mix' && E.getSetup(lv); return r ? r.name : 'your own switches'; };
+/* The list of kept pieces, this setup's first, with filters; onOpen(entryId) loads one */
 function libraryPanel(kind, lv, onOpen) {
   const box = h('div', { class: 'sr-lib', hidden: true });
-  let filter = 'all';
+  let filter = 'this';
   function draw() {
     box.innerHTML = '';
-    const all = Lib.list(lv.id, kind).sort((a, b) => b.last - a.last);
+    const all = Lib.list(null, kind).sort((a, b) => b.last - a.last), mine = all.filter(p => p.lv === lv.id);
     const due = all.filter(p => Lib.isDue(p));
-    const pick = { all, due, missed: all.filter(p => p.best < 0.9), star: all.filter(p => p.star) }[filter];
-    box.append(h('div', { class: 'spread' }, h('b', { text: 'Your ' + KIND_PLURAL[kind] + ' ' + (lv.libName || 'at level ' + lv.id) }), h('span', { class: 'small muted', text: all.length + ' kept' + (kind === 'm' ? '' : ' · ' + due.length + ' due') })),
-      h('p', { class: 'small muted', text: 'Every piece you read is kept here. A clean first read is done; anything less comes back after a day, then at longer gaps, until you read it cleanly. A retry straight away doesn’t count: by then you are partly playing from memory.' }),
-      h('div', { class: 'chips' }, [['all', 'All'], ...(kind === 'm' ? [] : [['due', 'Due (' + due.length + ')']]), ['missed', 'Not clean yet'], ['star', '★ Starred']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': k === filter ? 'true' : 'false', onclick: () => { filter = k; draw(); } }, t))));
+    const pick = { this: mine, all, due, missed: all.filter(p => p.best < 0.9), star: all.filter(p => p.star) }[filter];
+    box.append(h('div', { class: 'spread' }, h('b', { text: 'Your ' + KIND_PLURAL[kind] }), h('span', { class: 'small muted', text: all.length + ' kept' + (kind === 'm' ? '' : ' · ' + due.length + ' due') })),
+      h('p', { class: 'small muted', text: 'Every piece you read is kept here.' + (kind === 'm' ? ' The new ones are always new: a melody never comes back by itself.' : ' A clean first read is done; anything less comes back after a day, then at longer gaps, until you read it cleanly. A retry straight away doesn’t count: by then you are partly playing from memory.') }),
+      h('div', { class: 'chips' }, [['this', 'This setup (' + mine.length + ')'], ['all', 'All'], ...(kind === 'm' ? [] : [['due', 'Due (' + due.length + ')']]), ['missed', 'Not clean yet'], ['star', '★ Starred']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': k === filter ? 'true' : 'false', onclick: () => { filter = k; draw(); } }, t))));
     if (!pick.length) { box.append(h('p', { class: 'small', text: all.length ? 'Nothing here.' : 'Nothing kept yet: read a piece to the end and it lands here.' })); return; }
     box.append(h('ul', { class: 'sr-liblist' }, pick.slice(0, 40).map(p => {
       const d = Lib.describe(p), pc = Lib.decode(p.code);
       return h('li', {},
         h('button', { class: 'sr-libopen', onclick: () => onOpen(p.id) },
           h('b', { text: KIND_NAME[kind] + ' ' + p.no }),
-          h('span', { class: 'small muted', text: (kind === 'm' ? keyName(pc.key) + ' · ' : '') + pc.time + ' · ' + d.reads + ' read' + (d.reads === 1 ? '' : 's') + ' · best ' + d.best + '% · ' + d.when }),
+          h('span', { class: 'small muted', text: (kind === 'm' ? keyName(pc.key) + ' · ' : '') + pc.time + ' · ' + d.reads + ' read' + (d.reads === 1 ? '' : 's') + ' · best ' + d.best + '% · ' + d.when + (filter === 'this' ? '' : ' · from ' + fromWhere(p.lv)) }),
           Lib.isDue(p) ? h('span', { class: 'badge brass', text: 'due' }) : p.due && kind !== 'm' ? h('span', { class: 'small muted', text: 'back in ' + Math.max(1, Math.ceil((p.due - Date.now()) / 864e5)) + ' d' }) : ''),
         h('button', { class: 'mbtn', 'aria-label': p.star ? 'Unstar' : 'Star', title: p.star ? 'Starred: kept for good' : 'Star to keep it for good', onclick: () => { Lib.star(p.id, !p.star); draw(); } }, p.star ? '★' : '☆'),
         h('button', { class: 'mbtn', 'aria-label': 'Delete', title: 'Delete', onclick: e => {
@@ -788,12 +849,9 @@ function starButton(cur) {
 /* ======================================================
    RHYTHM: read and tap a two-bar rhythm
    ====================================================== */
-function bpmFor(lv, kind) {
-  const all = E.state.settings.readingBpm || {};
-  const v = all[kind + lv.id];
-  return typeof v === 'number' ? v : lv.tempo[0];
-}
-function saveBpm(lv, kind, v) { const all = Object.assign({}, E.state.settings.readingBpm || {}); all[kind + lv.id] = v; E.setSetting('readingBpm', all); }
+/* Your scores: the tempo of any score never read before (settings.readingBpm.mown); a setup keeps its own */
+const ownTempo = () => { const v = (E.state.settings.readingBpm || {}).mown; return typeof v === 'number' ? v : 60; };
+const saveOwnTempo = v => E.setSetting('readingBpm', Object.assign({}, E.state.settings.readingBpm || {}, { mown: v }));
 /* how loud the click is while reading: the woodblock at full velocity through this gain, as loud as the old
    default (Loud). There is no setting: the device's own volume sets how loud it is */
 const CLICK_LEVEL = 1.8;
@@ -808,13 +866,13 @@ function goButton(start, stop) {
   const b = h('button', { class: 'btn primary', onclick: () => (on ? stop() : start()) }, '▶ Start');
   return { el: b, paint(v) { on = v; b.textContent = v ? '■ Stop' : '▶ Start'; } };
 }
-function tempoControl(get, set, lv) {
+function tempoControl(get, set, range) {
   const lbl = h('b', { class: 'mono sr-bpm' });
   const paint = () => { tempoText(lbl, get()); };
   const bump = d => { set(Math.max(30, Math.min(220, get() + d))); paint(); };
   paint();
   // the tempo itself is in the dock (label, bump); its range is a line among the options
-  return { label: lbl, range: h('p', { class: 'small muted', text: 'Tempo: ' + (lv.range || 'level range ' + lv.tempo[0] + '–' + lv.tempo[1]) }), paint, bump };
+  return { label: lbl, range: range ? h('p', { class: 'small muted', text: 'Tempo: ' + range }) : '', paint, bump };
 }
 
 /* a short line per piece read in a run: "Rhythm 12 · 85%" */
@@ -823,39 +881,36 @@ function runLine(list, kind, cur, pct, ok) {
   list.append(h('li', { class: ok ? 'ok' : 'no' }, h('b', { text: cur.label ? cur.label : KIND_NAME[kind] + ' ' + (cur.entry ? cur.entry.no : '') }), ' ', pct == null ? '' : h('span', { class: 'mono', text: pct + '%' })));
 }
 
-function rhythmMode(root, lv, ctx) {
+function rhythmMode(root, lv, ctx, first) {
   const card = h('div', { class: 'card' }); root.append(card);
-  const make = () => Lib.next(lv.id, 'r', () => rhythmPiece(lv, { bars: lenFor('r') }));
-  let cur = make(), piece = cur.piece, staff = null, run = null, pad = null, showCounts = !!E.state.settings.readingCounts;
+  const make = () => lv.make();
+  let cur = first, piece = cur.piece, staff = null, run = null, pad = null, showCounts = () => !!E.state.settings.readingCounts;
   const src = h('p', { class: 'small sr-src' });
-  const lib = libraryPanel('r', lv, id => { stop(); cur = Lib.open(id); piece = cur.piece; result.innerHTML = ''; draw(); lib.toggle(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  const lib = libraryPanel('r', lv, id => { stop(); cur = lv.open(id); piece = cur.piece; result.innerHTML = ''; draw(); lib.toggle(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   const libBtn = libButton('r', lv, lib);
-  let bpm = bpmFor(lv, 'r');
+  let bpm = lv.bpm();
   const staffBox = h('div', { class: 'sr-staff' });
   const info = h('span', { class: 'small muted' });
   const phase = h('div', { class: 'phase', role: 'status' });
   const padBox = h('div', { class: 'sr-padbox' });
   const runList = h('ul', { class: 'sr-run', hidden: true, 'aria-label': 'Pieces read in this run' });
   const result = h('div', { class: 'stack' });
-  const tempo = tempoControl(() => bpm, v => { bpm = v; saveBpm(lv, 'r', v); }, lv);
+  const tempo = tempoControl(() => bpm, v => { bpm = v; lv.saveBpm(v); });
   const startBtn = h('button', { class: 'btn brass' }, 'Start: count-in, then tap');
   const hearBtn = h('button', { class: 'btn' }, '▶ Hear it');
   const newBtn = h('button', { class: 'btn', 'aria-label': 'Next rhythm' }, 'Next');
   const goBtn = goButton(() => startBtn.onclick(), () => stop(true));
   const runBar = h('div', { class: 'sr-runbar', hidden: true }, phase); // stays at the bottom of the screen while it runs
   padBox.append(runBar);
-  const countBox = h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: showCounts ? true : null, onchange: e => { showCounts = e.target.checked; E.setSetting('readingCounts', showCounts); if (!run) draw(); } }), 'Show the counts');
-  const opts = lengthControls('r', () => { if (!run && !cur.entry) newBtn.onclick(); });
   card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Read this rhythm' }), info), src, staffBox, padBox,
-    h('div', { class: 'row' }, hearBtn, libBtn.el), runList, result, lib.el);
-  const setUp = optionsCard(ctx, opts, countBox, tempo.range); root.append(setUp);
-  ctx.dock({ play: goBtn.el, focus: staffBox, extra: [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) }, options: setUp });
+    h('div', { class: 'row sr-under' }, hearBtn, libBtn.el), runList, result, lib.el);
+  ctx.dock({ play: goBtn.el, focus: staffBox, extra: [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) } });
   function draw() {
     staffBox.innerHTML = '';
-    staff = renderStaff({ bars: piece.bars, key: 'C', time: piece.time, width: staffWidth(staffBox), repeat: piece.repeat, repeats: piece.repeats, barsPerLine: piece.bars.length <= 2 ? 2 : undefined, lyrics: showCounts ? countLabels(piece) : null, label: 'A rhythm of ' + piece.bars.length + ' bars' });
+    staff = renderStaff({ bars: piece.bars, key: 'C', time: piece.time, width: staffWidth(staffBox), repeat: piece.repeat, repeats: piece.repeats, barsPerLine: piece.bars.length <= 2 ? 2 : undefined, grp: piece.grp, lyrics: showCounts() ? countLabels(piece) : null, label: 'A rhythm of ' + piece.bars.length + ' bars' });
     staffBox.append(staff.el);
     sourceLine(src, cur, 'r'); libBtn.paint();
-    info.textContent = piece.time + ' · ' + (parseTime(piece.time).compound ? 'beat = dotted quarter' : 'beat = quarter');
+    info.textContent = piece.time + ' · ' + (parseTime(piece.time).compound ? '♩.' : '♩') + ' = ' + bpm;
     return staff;
   }
   let summary = null, stops = 0; // stops: goes up with every stop, so a score still to come is dropped once you go on
@@ -873,7 +928,7 @@ function rhythmMode(root, lv, ctx) {
     stop(); draw(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; padBox.classList.add('live'); goBtn.paint(true);
     run = playRun({ first: { piece }, staff, bpm, countIn: true, click: true, notes: true, phase, onEnd: () => { run = null; stop(); } });
   };
-  newBtn.onclick = () => { stop(); cur = make(); piece = cur.piece; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; draw(); };
+  newBtn.onclick = () => { const c = make(); if (c.error) return; stop(); cur = c; piece = cur.piece; result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true; draw(); };
   startBtn.onclick = () => {
     stop(); draw(); result.innerHTML = ''; runList.innerHTML = ''; runList.hidden = true;
     A.ensure(); ctx.setActive(true);
@@ -894,8 +949,7 @@ function rhythmMode(root, lv, ctx) {
       const res = scoreTaps(seg.expected, taps, win);
       if (seg.staff) res.errs.forEach(x => markAttack(seg.staff, p, x.e, x.d !== null && Math.abs(x.d) <= Math.max(0.035, win * 0.55) ? 'good' : 'bad'));
       const ok = res.score >= 0.7;
-      E.record(SKILL, 'L' + lv.id + ':rhythm', ok, { score: res.score });
-      Lib.record(c, lv.id, 'r', res.score, bpm); libBtn.paint(); if (!lib.el.hidden) lib.draw();
+      lv.record(c, res.score, bpm); libBtn.paint(); if (!lib.el.hidden) lib.draw();
       if (c === cur) sourceLine(src, cur, 'r');
       ctx.tick(1);
       scores.push(res.score); lastRes = { res, ok, c };
@@ -916,8 +970,8 @@ function rhythmMode(root, lv, ctx) {
           h('button', { class: 'btn primary small', onclick: () => newBtn.onclick() }, 'Next rhythm →'))));
     };
     run = playRun({
-      first: { piece, cur }, staff, bpm, countIn: true, click: true, notes: false, phase,
-      next: chained ? () => { const c = make(); return { piece: c.piece, cur: c }; } : null,
+      first: { piece, cur }, staff, bpm, countIn: true, click: true, notes: false, quarters: true, how: lv.how, phase,
+      next: chained ? () => { const c = make(); return c.error ? null : { piece: c.piece, cur: c }; } : null,
       show: item => { cur = item.cur; piece = item.piece; return draw(); },
       tail: Mic.state === 'on' || Mic.wanted ? MIC_TAIL : 0,
       onExpected: e => { exp.push(e); myEar.expect({ id: exp.length - 1, t: e.t, any: true }); },
@@ -936,7 +990,7 @@ function rhythmMode(root, lv, ctx) {
     { on: ['ArrowDown'], label: '4 bpm slower', run: () => tempo.bump(-4) },
     { on: ['ArrowUp'], shift: true, label: '1 bpm faster', run: () => tempo.bump(1) },
     { on: ['ArrowDown'], shift: true, label: '1 bpm slower', run: () => tempo.bump(-1) },
-    { on: ['c'], label: 'Show the counts, or hide them', when: () => !run, run: () => { const i = countBox.querySelector('input'); i.checked = !i.checked; i.dispatchEvent(new Event('change')); } }
+    { on: ['c'], label: 'Show the counts, or hide them', when: () => !run, run: () => { E.setSetting('readingCounts', !showCounts()); draw(); } }
   ];
   return { redraw: () => { if (!run) draw(); }, keys, busy: () => !!run, cleanup: () => stop() };
 }
@@ -958,16 +1012,16 @@ function tabFor(piece) {
 }
 /* own: a score of yours instead of the level's melodies ({ make, title }, from scoresMode below): nothing goes
    into the reading library or the level's record, and the sections follow one another */
-function melodyMode(root, lv, ctx, own) {
+function melodyMode(root, lv, ctx, own, first) {
   const card = h('div', { class: 'card' }); root.append(card);
-  const make = own ? own.make : () => Lib.next(lv.id, 'm', () => genMelody(lv, { bars: lenFor('m') }));
-  const NEXT = own ? 'Next section' : 'Next melody';
-  let cur = make(), piece = cur.piece, staff = null, run = null, bpm = (own && own.bpm && own.bpm()) || bpmFor(lv, 'm'), marks = {};
+  const make = own ? own.make : () => lv.make();
+  const NEXT = own ? 'Next section' : 'New music';
+  let cur = own ? make() : first, piece = cur.piece, staff = null, run = null, bpm = own ? own.bpm() || ownTempo() : lv.bpm(), marks = {};
   // a tapped bar: the next run starts there (its place in the play order), and whether it was Hear it playing
   let from = 0, hearing = false;
   const takeFrom = () => { const f = from; from = 0; return f; };
   const src = h('p', { class: 'small sr-src' });
-  const lib = own ? { el: '', toggle() {}, draw() {} } : libraryPanel('m', lv, id => { cur = Lib.open(id); piece = cur.piece; fresh(); lib.toggle(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  const lib = own ? { el: '', toggle() {}, draw() {} } : libraryPanel('m', lv, id => { cur = lv.open(id); piece = cur.piece; fresh(); lib.toggle(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   const libBtn = own ? { el: '', paint() {} } : libButton('m', lv, lib);
   const staffBox = h('div', { class: 'sr-staff' });
   const info = h('span', { class: 'small muted' });
@@ -975,10 +1029,10 @@ function melodyMode(root, lv, ctx, own) {
   const runList = h('ul', { class: 'sr-run', hidden: true, 'aria-label': 'Pieces read in this run' });
   const result = h('div', { class: 'stack' });
   const live = h('span', { class: 'mono small' });
-  const tempo = tempoControl(() => bpm, v => { bpm = v; saveBpm(lv, 'm', v); if (own && own.saveBpm) own.saveBpm(v); }, lv);
+  const tempo = tempoControl(() => bpm, v => { bpm = v; if (own) { saveOwnTempo(v); own.saveBpm(v); } else lv.saveBpm(v); }, own && lv.range);
   const startBtn = h('button', { class: 'btn brass' }, '▶ Start reading');
   const hearBtn = h('button', { class: 'btn' }, 'Hear it');
-  const newBtn = h('button', { class: 'btn', 'aria-label': NEXT }, 'Next');
+  const newBtn = h('button', { class: 'btn', 'aria-label': NEXT }, own ? 'Next' : 'New');
   // Your scores in sections: back a section as well as on, and which section of how many this is
   const sectioned = !!(own && !own.single && own.go);
   const prevBtn = sectioned ? h('button', { class: 'btn ghost', onclick: () => { cur = own.go(cur.no - 2); piece = cur.piece; fresh(); } }, '← Previous section') : '';
@@ -1004,14 +1058,15 @@ function melodyMode(root, lv, ctx, own) {
   const fsPages = h('button', { class: 'btn small', hidden: !paged, onclick: () => { paged.set(!paged.on()); if (paged.on()) loadPages(); paintFs(); if (!run) draw(); } });
   // the cursor in full screen: on every note, only at the start of each bar or of every 2nd, 3rd… bar, or none
   // (settings.readingCursor, CURSORS)
-  const cursorMode = () => (full ? (CURSORS.find(c => c[0] === E.state.settings.readingCursor) || CURSORS[0])[0] : 'note');
+  // for new music it is one of the setup's switches, on the page as well
+  const cursorMode = () => (own ? (full ? (CURSORS.find(c => c[0] === E.state.settings.readingCursor) || CURSORS[0])[0] : 'note') : lv.cfg.cursor);
+  const setCursor = v => { if (own) E.setSetting('readingCursor', v); else lv.set({ cursor: v }); paintFs(); };
   const fsCursor = h('select', { class: 'sr-fscursor', 'aria-label': 'Cursor', title: 'Show the cursor on every note, only where each bar (or every few bars) starts, or not at all',
-    onchange: () => { E.setSetting('readingCursor', fsCursor.value); paintFs(); } },
+    onchange: () => setCursor(fsCursor.value) },
     CURSORS.map(c => h('option', { value: c[0] }, c[1])));
   const nextCursor = () => {
     const k = CURSORS.findIndex(c => c[0] === cursorMode());
-    E.setSetting('readingCursor', CURSORS[(k + 1) % CURSORS.length][0]);
-    paintFs();
+    setCursor(CURSORS[(k + 1) % CURSORS.length][0]);
   };
   const fsPrev = h('button', { class: 'btn small', 'aria-label': 'Previous page', onclick: () => { if (pv) pv.turn(-1); } }, '‹');
   const fsPage = h('span', { class: 'mono small sr-fspage' });
@@ -1096,12 +1151,13 @@ function melodyMode(root, lv, ctx, own) {
   }
   const mic = MicToggle({ label: 'Check my playing', onLabel: 'Listening: notes and timing are checked', hint: 'Headphones help, so the mic hears your guitar and not the click.',
     onOff: () => { if (ear) stop(true); } }); // switched off while reading: what was read is scored, and nothing listens on
-  const opts = own ? own.opts : lengthControls('m', () => { if (!run && !cur.entry) newBtn.onclick(); });
-  card.append(h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: own ? own.title : lv.chords ? 'Play these chords at sight' : 'Play this at sight' }), info), src, staffBox, runBar,
-    h('div', { class: 'row' }, hearBtn, prevBtn, secCount, libBtn.el, fullBtn),
+  const what = cfg => ({ chords: 'Play these chords at sight', chart: 'Strum this chart at sight', rhythm: 'Play this rhythm on one note' }[cfg.ex] || 'Play this at sight');
+  const eyebrow = h('span', { class: 'eyebrow', text: own ? own.title : '' });
+  card.append(h('div', { class: 'spread' }, eyebrow, info), src, staffBox, runBar,
+    h('div', { class: 'row sr-under' }, hearBtn, prevBtn, secCount, libBtn.el, fullBtn),
     h('p', { class: 'small muted sr-taphint', text: 'Tap a bar to play from there, after a bar of count-in.' }), mic.el, runList, result, lib.el);
-  const setUp = optionsCard(ctx, lv.extra || '', opts, tempo.range); root.append(setUp);
-  ctx.dock({ play: goBtn.el, focus: staffBox, extra: own && own.single ? [] : [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) }, mic, options: setUp });
+  const setUp = own ? optionsCard(ctx, own.opts, tempo.range) : null; if (setUp) root.append(setUp);
+  ctx.dock({ play: goBtn.el, focus: staffBox, extra: own && own.single ? [] : [newBtn], tempo: { label: tempo.label, unit: '', nudge: d => tempo.bump(d) }, mic, options: setUp || undefined });
   // tap a bar (on the staff, the one long line or the printed page): play from there, after a count-in bar in
   // that bar's time. Hear it carries on as Hear it; otherwise it is read from there. A repeated bar starts at
   // its first time through.
@@ -1129,7 +1185,7 @@ function melodyMode(root, lv, ctx, own) {
       paintFs();
       return staff;
     }
-    staff = renderStaff({ bars: piece.bars, key: piece.key, time: piece.time, times: piece.times, clef: piece.clef, width: staffWidth(staffBox), chords: chartChords(piece), repeat: piece.repeat, repeats: piece.repeats, tab: lv.tab ? tabFor(piece) : null, oneLine: !!full, label: (own ? own.title + ', ' + cur.label : 'A melody of ' + piece.bars.length + ' bars') + ' in ' + keyName(piece.key) });
+    staff = renderStaff({ bars: piece.bars, key: piece.key, time: piece.time, times: piece.times, clef: piece.clef, width: staffWidth(staffBox), chords: chartChords(piece), repeat: piece.repeat, repeats: piece.repeats, grp: piece.grp, tab: !own && cur.cfg.marks.tab && cur.cfg.ex === 'melody' ? tabFor(piece) : null, oneLine: !!full, label: (own ? own.title + ', ' + cur.label : piece.bars.length + ' bars') + ' in ' + keyName(piece.key) });
     staffBox.append(staff.el);
     if (full) {
       // larger than on the page, as the height allows, but not so large that too little of what comes next shows
@@ -1139,7 +1195,11 @@ function melodyMode(root, lv, ctx, own) {
       staffBox.scrollLeft = 0;
     }
     attacks(piece).forEach(a => { if (marks[a.i]) markAttack(staff, piece, a, marks[a.i]); });
-    info.textContent = keyName(piece.key) + ' · ' + timeText(piece) + (lv.position ? ' · ' + POS_NAME(lv.position) + ' position' : '');
+    if (own) info.textContent = keyName(piece.key) + ' · ' + timeText(piece);
+    else {
+      const at = placeOf(cur.cfg.place), ex = cur.cfg.ex; eyebrow.textContent = what(cur.cfg);
+      info.textContent = [ex === 'rhythm' ? '' : cur.cfg.noSig ? 'no key' : keyName(piece.key), timeText(piece), ex === 'rhythm' || ex === 'chart' || at.id === 'open' || at.id === 'all' ? '' : at.name].filter(Boolean).join(' · ');
+    }
     if (own) { src.innerHTML = ''; src.append(h('span', { class: 'badge', text: 'Your score' }), ' ' + cur.label + ' of ' + cur.of); } else sourceLine(src, cur, 'm');
     if (sectioned && cur.total) { secCount.textContent = 'Section ' + cur.no + ' of ' + cur.total; fsSecCount.textContent = cur.no + '/' + cur.total; }
     libBtn.paint();
@@ -1161,17 +1221,17 @@ function melodyMode(root, lv, ctx, own) {
   hearBtn.onclick = () => {
     const f = takeFrom();
     fresh(); ctx.setActive(true); hearBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
-    run = playRun({ first: { piece }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: true, phase, onEnd: () => { run = null; stop(); } });
+    run = playRun({ first: { piece }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: true, quarters: !own, how: (own || lv).how, phase, onEnd: () => { run = null; stop(); } });
     hearing = true;
     const sg = run.segs[0];
     if (mic.on) Mic.muteUntil(A.now() + 0.2 + sg.end * G * sg.spq + 1.5);
   };
-  newBtn.onclick = () => { cur = sectioned ? own.go(cur.no) : make(); piece = cur.piece; fresh(); };
+  newBtn.onclick = () => { const c = sectioned ? own.go(cur.no) : make(); if (c.error) return; cur = c; piece = cur.piece; fresh(); };
   startBtn.onclick = () => {
     const f = takeFrom();
     fresh(); A.ensure(); ctx.setActive(true);
     startBtn.disabled = hearBtn.disabled = newBtn.disabled = true; if (prevBtn) prevBtn.disabled = true; runBar.hidden = false; goBtn.paint(true);
-    const listening = mic.on, chained = runOn() && !(own && own.single);
+    const listening = mic.on, chained = own ? runOn() && !own.single : lv.cfg.on;
     const read = []; // pieces read to the end: { seg, score }
     const exp = [];  // every expected attack so far, across the run
     const winOf = (seg, j) => { const ats = seg.ats; return windowOf(j > 0 ? (ats[j].q - ats[j - 1].q) * seg.spq : 9, j + 1 < ats.length ? (ats[j + 1].q - ats[j].q) * seg.spq : 9); };
@@ -1195,8 +1255,10 @@ function melodyMode(root, lv, ctx, own) {
       if (myEar) myEar.settle();
       let sum = 0, right = 0, absD = 0, nD = 0;
       const judged = seg.judged || new Map();
+      const back = !own && seg.item.cur.cfg.missed && seg.item.cur.cfg.ex === 'melody'; // the notes missed come back sooner
       seg.ats.forEach((a, j) => {
         const r = judged.get(j);
+        if (back && !a.chord) slip(a.midi, !(r && r.pitch === 1));
         if (!r) { if (seg.staff) markAttack(seg.staff, seg.piece, a, 'bad'); if (seg.staff === staff) marks[a.i] = 'bad'; return; }
         const timing = Math.max(0, 1 - Math.abs(r.d) / winOf(seg, j));
         sum += r.pitch * (0.6 + 0.4 * timing);
@@ -1209,8 +1271,7 @@ function melodyMode(root, lv, ctx, own) {
     const record = (seg, score) => {
       const c = seg.item.cur;
       if (own) { own.record(score); ctx.tick(1); return; }
-      E.record(SKILL, lv.item || 'L' + lv.id + ':melody', score >= 0.75, { score });
-      Lib.record(c, lv.id, 'm', score, bpm); libBtn.paint(); if (!lib.el.hidden) lib.draw();
+      lv.record(c, score, bpm); libBtn.paint(); if (!lib.el.hidden) lib.draw();
       if (c === cur) sourceLine(src, cur, 'm');
       ctx.tick(1);
     };
@@ -1225,14 +1286,14 @@ function melodyMode(root, lv, ctx, own) {
       if (!read.length || gone) return;
       if (listening) {
         const avg = read.reduce((a, x) => a + x.score, 0) / read.length, last = read[read.length - 1];
-        feedback(avg, read.length > 1 ? read.length + (own ? ' sections' : ' melodies') + ' · average ' + Math.round(avg * 100) + '%' : 'Score ' + Math.round(avg * 100) + '%', last.detail, last.score >= 0.9, last.seg.item.cur);
+        feedback(avg, read.length > 1 ? read.length + (own ? ' sections' : ' pieces') + ' · average ' + Math.round(avg * 100) + '%' : 'Score ' + Math.round(avg * 100) + '%', last.detail, last.score >= 0.9, last.seg.item.cur);
       } else askSelf();
     };
     function askSelf() {
       result.innerHTML = '';
       const n = read.length;
       const choose = (score, clean) => { read.forEach(x => record(x.seg, score)); feedback(score, null, null, clean, read[n - 1].seg.item.cur); };
-      result.append(h('div', { class: 'stack' }, h('b', { text: n > 1 ? 'How did those ' + n + (own ? ' sections' : ' melodies') + ' go?' : 'How did that go?' }),
+      result.append(h('div', { class: 'stack' }, h('b', { text: n > 1 ? 'How did those ' + n + (own ? ' sections' : ' pieces') + ' go?' : 'How did that go?' }),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', onclick: () => choose(1, true) }, 'Got it all'),
           h('button', { class: 'btn small', onclick: () => choose(0.7, false) }, 'Most of it'),
@@ -1255,12 +1316,12 @@ function melodyMode(root, lv, ctx, own) {
     }
     onStop = finishAll;
     run = playRun({
-      first: { piece, cur }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: false, phase,
-      next: chained ? () => { const c = make(); return { piece: c.piece, cur: c }; } : null,
+      first: { piece, cur }, from: f, staff, bpm, cursor: cursorMode, countIn: true, click: true, notes: false, quarters: !own, how: (own || lv).how, phase,
+      next: chained ? () => { const c = make(); return c.error ? null : { piece: c.piece, cur: c }; } : null,
       show: item => { cur = item.cur; piece = item.piece; marks = {}; return draw(); },
       onExpected: (e, seg) => {
         exp.push(Object.assign({ seg }, e));
-        if (myEar) myEar.expect({ id: exp.length - 1, t: e.t, want: (e.chord || [e.midi]).map(m => m + SOUND(seg.piece)), any: !!e.slash });
+        if (myEar) myEar.expect({ id: exp.length - 1, t: e.t, want: (e.chord || [e.midi]).map(m => m + SOUND(seg.piece)), any: !!e.slash || (!own && seg.item.cur.cfg.ex === 'rhythm') });
       },
       onPieceEnd: pieceEnd,
       tail: listening ? MIC_TAIL : 0,

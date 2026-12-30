@@ -1,10 +1,10 @@
 /* Measures the mic check in Sight-reading: how many of the notes played right are marked right, and how many
-   of the wrong and left-out ones are not. Melodies and chords from the reading levels are played by the app's
+   of the wrong and left-out ones are not. Melodies and chords from the ready-made setups are played by the app's
    recorded guitars, a little early and late, with some wrong notes (mostly the ones a reader makes: the
    key signature forgotten, a step or a third off) and some left out, through the mic models of guitars.mjs,
    with the click bleeding in from the speakers and a delay the app isn't told about.
-   Usage: node scripts/listen/reading.mjs [--n 2] [--from 0] [--levels 7,10,…] [--old] [--verbose] [--profile laptop]
-   A level over 100 is that level's rhythm on one note (110: level 10), where any note counts.
+   Usage: node scripts/listen/reading.mjs [--n 2] [--from 0] [--setups open,flats,…] [--old] [--verbose] [--profile laptop]
+   The names are the ready-made setups' ids (src/content/readsetup.js); in the rhythm ones any note counts.
    (--old: the rule before src/readear.js). Rendered readings are kept in the system's temp folder. */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
@@ -14,18 +14,22 @@ import { fileURLToPath } from 'node:url';
 
 const args = isMainThread ? process.argv.slice(2) : workerData.args;
 const val = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const N = +val('--n', 2), LV = val('--levels', '3,7,10,14,18,19,21,25,28,29,30,33,43').split(',').map(Number);
+const N = +val('--n', 2), SETUPS = val('--setups', 'first,open,jumps,flats,nokey,odd,minor,six8,thirds,chordmel,chart,pushes,funk').split(',');
+const numOf = setup => [...setup].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7); // a steady number for a setup, for the seeds
 const DELAYS = [0, 0.05, 0.11], HARD_DELAYS = [0.16, -0.05, 0.08]; // seconds the mic runs behind what the app assumes
 // odd readings (k) are the hard ones: the click as loud as the guitar, most strings left ringing, looser timing
 
-async function make(prof, kit, level, k, file) {
+async function make(prof, kit, setup, k, file) {
+  const level = numOf(setup);
   const G = await import('./guitars.mjs');
   const R = await import('../../src/content/reading.js');
+  const { Writer } = await import('../../src/content/readgen.js');
+  const { readyOf } = await import('../../src/content/readsetup.js');
   const { keyScale, parseTime } = await import('../../src/notation.js');
   const { rnd, gauss, SR } = G;
   G.setSeed(1000 * level + 37 * k + (kit === 'guitar-steel' ? 7 : 0) + prof.length * 11);
-  const beat = level > 100, L = R.LEVELS[level % 100 - 1], piece = beat ? R.rhythmPiece(L, { bars: 8, rng: rnd }) : R.genMelody(L, { bars: 8, rng: rnd }), ats = R.attacks(piece), ts = parseTime(piece.time);
-  const bpm = Math.round(L.tempo[0] + rnd() * (L.tempo[1] - L.tempo[0])), spq = 60 / bpm / ts.beatQ, t0 = 1 + ts.barQ * spq;
+  const cfg = Object.assign({}, readyOf('r:' + setup).cfg, { bars: 8 }), beat = cfg.ex === 'rhythm', piece = new Writer(cfg, { rng: rnd }).next(), ats = R.attacks(piece), ts = parseTime(piece.time);
+  const bpm = Math.round(cfg.bpm * (0.9 + 0.5 * rnd())), spq = 60 / bpm / ts.beatQ, t0 = 1 + ts.barQ * spq;
   const hard = k % 2 === 1, lag = (rnd() - 0.4) * 0.04, delay = (hard ? HARD_DELAYS : DELAYS)[((k >> 1) + level) % 3], detune = (rnd() * 2 - 1) * 20;
   const scale = keyScale(piece.key), exp = [], notes = [];
   ats.forEach((a, i) => {
@@ -100,32 +104,32 @@ async function judgeNew(sc, x, SR) {
 
 if (!isMainThread) {
   const { SR } = await import('./guitars.mjs');
-  const dir = path.join(os.tmpdir(), 'ww-reading-bench2'); mkdirSync(dir, { recursive: true });
+  const dir = path.join(os.tmpdir(), 'ww-reading-bench3'); mkdirSync(dir, { recursive: true });
   parentPort.on('message', async job => {
     if (!job) process.exit(0);
-    const { prof, kit, level, k } = job, file = path.join(dir, [prof.replace(' ', '_'), kit, level, k].join('-'));
-    if (!existsSync(file + '.json')) await make(prof, kit, level, k, file);
+    const { prof, kit, setup, k } = job, file = path.join(dir, [prof.replace(' ', '_'), kit, setup, k].join('-'));
+    if (!existsSync(file + '.json')) await make(prof, kit, setup, k, file);
     const raw = readFileSync(file + '.f32'), x = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)), sc = JSON.parse(readFileSync(file + '.json'));
     const c0 = process.cpuUsage().user;
     const got = await (args.includes('--old') ? judgeOld : judgeNew)(sc, x, SR);
     const r = { n: 0, right: 0, wrong: 0, wrongOk: 0, skip: 0, skipOk: 0, cpu: (process.cpuUsage().user - c0) / 1e6, sec: x.length / SR, lines: [] };
     sc.exp.forEach((e, j) => {
       if (e.kind === 'right') { r.n++; if (got[j]) r.right++; } else if (e.kind === 'wrong') { r.wrong++; if (!got[j]) r.wrongOk++; } else { r.skip++; if (!got[j]) r.skipOk++; }
-      if (got[j] !== (e.kind === 'right')) r.lines.push(`  ${prof} ${kit} L${level}.${k} #${j} ${e.kind} want ${e.want} gap ${e.gap.toFixed(2)} ${sc.info ? JSON.stringify(sc.info[j]) : ''}`);
+      if (got[j] !== (e.kind === 'right')) r.lines.push(`  ${prof} ${kit} ${setup}.${k} #${j} ${e.kind} want ${e.want} gap ${e.gap.toFixed(2)} ${sc.info ? JSON.stringify(sc.info[j]) : ''}`);
     });
     if (sc.info) r.off = sc.offset - sc.delay;
     parentPort.postMessage({ job, r });
   });
 } else {
   const profs = val('--profile', 'clean,phone,laptop,laptop quiet').split(','), jobs = [], tot = {};
-  for (const prof of profs) for (const kit of ['guitar-nylon', 'guitar-steel']) for (const level of LV) for (let k = +val('--from', 0), e = k + N; k < e; k++) jobs.push({ prof, kit, level, k });
+  for (const prof of profs) for (const kit of ['guitar-nylon', 'guitar-steel']) for (const setup of SETUPS) for (let k = +val('--from', 0), e = k + N; k < e; k++) jobs.push({ prof, kit, setup, k });
   const add = (key, r) => { const t = tot[key] || (tot[key] = { n: 0, right: 0, wrong: 0, wrongOk: 0, skip: 0, skipOk: 0, cpu: 0, sec: 0 }); for (const f in t) t[f] += r[f]; };
   let i = 0;
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length) }, () => new Promise(done => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { args } });
     const next = () => { if (i < jobs.length) w.postMessage(jobs[i++]); else { w.postMessage(null); done(); } };
     w.on('message', ({ job, r }) => {
-      add('0 all', r); add('1 ' + job.prof + ' ' + job.kit.slice(7), r); add(job.k % 2 ? '11 hard' : '10 easy', r); add('2 level ' + String(job.level).padStart(2), r);
+      add('0 all', r); add('1 ' + job.prof + ' ' + job.kit.slice(7), r); add(job.k % 2 ? '11 hard' : '10 easy', r); add('2 ' + job.setup, r);
       if (args.includes('--verbose')) { if (r.lines.length) console.log(r.lines.join('\n')); if (r.off !== undefined && Math.abs(r.off) > 0.04) console.log('  offset out by', Math.round(r.off * 1000), JSON.stringify(job)); }
       next();
     });

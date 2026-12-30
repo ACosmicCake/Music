@@ -1,6 +1,7 @@
 /* World Woodshed — adaptive engine: tracking, spaced repetition, mastery, routines */
 import D from './data.js';
 import { readingItems } from './content/reading.js';
+import { cleanSetup, setupList, setupOf, addRead } from './readsaved.js';
 import { gymItems } from './content/gym.js';
 import { dictationItems } from './content/dictation.js';
 import { noteNameItems } from './content/notenames.js';
@@ -195,6 +196,8 @@ function scaleName(id) { const s = D.SCALES.find(x => x.id === id); return s ? s
 function itemLabel(skill, id) {
   const it = universe(skill).find(x => x.id === id);
   if (!it && skill === 'repertoire' && state.tunes && state.tunes[id]) return state.tunes[id].name;
+  if (!it && skill === 'reading' && id.startsWith('s:')) { const x = getSetup(id.slice(2)); return x ? 'Reading: ' + x.name : 'Reading your own mix of switches'; }
+  if (!it && skill === 'reading') { const m = /^L(\d+):(\w+)$/.exec(id); if (m) return 'Reading, old level ' + m[1] + ' ' + m[2]; const o = /^show:(\d+)$/.exec(id); if (o) return 'Opening Night, step ' + o[1]; }
   if (!it && skill === 'reading') { const m = /^(key|sig):(.+)$/.exec(id); if (m) return m[1] === 'key' ? 'Reading in ' + keyName(m[2]) : keyName(m[2]) + ' signature'; }
   return it ? it.label : id;
 }
@@ -206,7 +209,7 @@ function freshState() {
     skills: {}, history: {}, hdev: {}, tomb: {}, anchors: {},
     tech: {}, scaleTime: {}, records: {}, games: {},
     settings: { latencyMs: 0, minutes: 30, focus: 'balanced', regionWeek: null },
-    routine: null, placementDone: false, songs: {}, tunes: {}, myScales: {}, myRhythms: {}, studies: {}, melodies: {}, library: {},
+    routine: null, placementDone: false, songs: {}, tunes: {}, myScales: {}, myRhythms: {}, readSetups: {}, studies: {}, melodies: {}, library: {},
     routines: [], session: null, lessons: {}, heard: {}, journal: []
   };
 }
@@ -517,9 +520,14 @@ function mastery(skill) {
     });
     return 100 * sum / u.length;
   }
-  let sum = 0;
-  u.forEach(x => { const it = ss.items[x.id]; if (it) sum += it.ema * Math.min(1, it.n / 3); });
-  return 100 * sum / u.length;
+  const worth = it => (it ? it.ema * Math.min(1, it.n / 3) : 0);
+  // sight-reading: half the notes you know, half your best six setups (or the old levels read before there were any)
+  if (skill === 'reading') {
+    const notes = u.reduce((a, x) => a + worth(ss.items[x.id]), 0) / Math.min(u.length, 28);
+    const best = Object.entries(ss.items).filter(([id]) => /^(s:|L\d|key:|show:)/.test(id)).map(([, it]) => worth(it)).sort((a, b) => b - a).slice(0, 6);
+    return 50 * Math.min(1, notes) + 50 * best.reduce((a, b) => a + b, 0) / 6;
+  }
+  return 100 * u.reduce((a, x) => a + worth(ss.items[x.id]), 0) / u.length;
 }
 function unlockedTier(skill) {
   const ss = skillState(skill), u = universe(skill);
@@ -593,7 +601,9 @@ function weakItems(limit = 6) {
   Object.keys(SKILLS).forEach(k => {
     if (k === 'technique') return;
     const ss = skillState(k);
-    Object.entries(ss.items).forEach(([id, it]) => { if (it.n >= 2) out.push({ skill: k, id, ema: it.ema, n: it.n, label: itemLabel(k, id) }); });
+    // the old reading levels, and setups deleted since, can't be practised any more
+    const gone = id => k === 'reading' && (/^(L\d|show:)/.test(id) || (id.startsWith('s:') && !getSetup(id.slice(2))));
+    Object.entries(ss.items).forEach(([id, it]) => { if (it.n >= 2 && !gone(id)) out.push({ skill: k, id, ema: it.ema, n: it.n, label: itemLabel(k, id) }); });
   });
   return out.sort((a, b) => a.ema - b.ema).filter(x => x.ema < 0.8).slice(0, limit);
 }
@@ -953,6 +963,26 @@ function saveRhythm(r) {
 }
 function deleteRhythm(id) { delete myRhythmsObj()[id]; tombstone('rhythm:' + id); scheduleSave(); emit(); }
 
+/* ---------- Sight-reading's saved setups (src/readsaved.js): your own, and what you read and pinned of the ready-made ones ---------- */
+function setupsObj() { if (!state.readSetups || typeof state.readSetups !== 'object') state.readSetups = {}; return state.readSetups; }
+function listSetups() { return setupList(setupsObj()); }
+function getSetup(id) { return setupOf(setupsObj(), id); }
+function saveSetup(x) {
+  const n = Date.now(), o = cleanSetup(Object.assign({}, x, { id: x.id || 'u' + DEV.slice(-4) + n.toString(36), created: x.created || n }));
+  if (!o) return null;
+  o.updatedAt = n; setupsObj()[o.id] = o;
+  scheduleSave(); emit();
+  return getSetup(o.id);
+}
+function deleteSetup(id) { delete setupsObj()[id]; tombstone('setup:' + id); scheduleSave(); emit(); }
+function pinSetup(id, on) { const x = getSetup(id); return x ? saveSetup(Object.assign({}, x, { pin: !!on })) : null; }
+/* a piece read with a setup: its score (0 to 1) and tempo */
+function readWith(id, score, bpm) {
+  const x = getSetup(id); if (!x) return;
+  setupsObj()[id] = cleanSetup(addRead(x, { t: Date.now(), s: score, b: bpm }));
+  scheduleSave();
+}
+
 /* ---------- Scores you study (Composing → Guided score study): checked by src/studystate.js cleanStudy ---------- */
 function studiesObj() { if (!state.studies || typeof state.studies !== 'object') state.studies = {}; return state.studies; }
 function listStudies() { return Object.values(studiesObj()).map(cleanStudy).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt); }
@@ -1078,7 +1108,7 @@ export default {
   routines, getRoutine, saveRoutine, deleteRoutine, activeRoutineId, setActiveRoutine, uid,
   session, startSession, touchSession, sessionChanged, endSession, journal,
   lessonDone, setLessonDone, heard, setHeard, techPick,
-  listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, listStudies, getStudy, saveStudy, deleteStudy, getMelody, saveMelody, deleteMelody,
+  listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, listSetups, getSetup, saveSetup, deleteSetup, pinSetup, readWith, listStudies, getStudy, saveStudy, deleteStudy, getMelody, saveMelody, deleteMelody,
   listLibrary, getLibEntry, saveLibEntry, deleteLibEntry, removeLibFile,
   SKILLS, CAT_NAMES, STRINGS, TUNINGS, guitar, setGuitar, FOCUS, init, get state() { return state; }, onChange, emit,
   ready, universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,

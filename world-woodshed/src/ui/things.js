@@ -14,6 +14,8 @@ extra.rhythm = id => { const r = (E.state.myRhythms || {})[String(id).replace(/^
 extra.song = id => { const s = E.getSong(id); return s ? { name: s.title, sub: 'Recording', block: { type: 'transcribe', settings: { song: id } } } : null; };
 extra.piece = id => { const e = E.getLibEntry(id); return e ? { name: e.title, sub: e.by || '', block: { type: 'piece', params: { entry: id }, title: e.title } } : null; };
 
+extra.setup = id => { const r = E.getSetup(id); return r ? { name: r.name, sub: r.ready ? 'Ready-made' : 'Yours', block: { type: 'sightread', params: { setup: r.id }, title: r.name } } : null; };
+
 /* ---------- open ---------- */
 const TOOL_OF = { scale: ['scale', 'id'], rhythm: ['rhythms', 'rhythm'], tune: ['repertoire', 'tune'], drill: ['drill', 'drill'], gym: ['gym', 'ex'] };
 export function openThing(kind, id, { tonic, returnTab } = {}) {
@@ -22,6 +24,7 @@ export function openThing(kind, id, { tonic, returnTab } = {}) {
   if (kind === 'chord') { hooks.openChord(id); return; }
   if (kind === 'piece') { hooks.openPiece(id); return; }
   if (kind === 'song') { openTool('transcribe', { params: { song: id }, returnTab: 'library' }); return; }
+  if (kind === 'setup') { openTool('sightread', { params: { setup: id }, returnTab }); return; }
   if (kind === 'tool') { openTool(id, { returnTab }); return; }
   if (kind === 'tech') {
     if (D.EXERCISES.some(x => x.id === id)) openTool('technique', { params: { exercise: id }, returnTab });

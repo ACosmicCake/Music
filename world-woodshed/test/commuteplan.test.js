@@ -16,6 +16,12 @@ afterEach(() => vi.useRealTimers());
 const NEEDS_GUITAR = ['scalewarm', 'technique', 'callresp', 'finish', 'chartread', 'drill', 'free', 'transcribe', 'metronome', 'explorer', 'drone'];
 
 describe('commuteBlocks', () => {
+  it('keeps a reading setup that needs no guitar, and makes a rhythm to tap of the others', () => {
+    const out = commuteBlocks(['r:pushes', 'r:names', 'r:open'].map(setup => ({ type: 'sightread', minutes: 5, title: 'T', params: { setup } })));
+    expect(out.map(b => b.type)).toEqual(['sightread', 'sightread', 'sightread']);
+    expect(out.slice(0, 2).map(b => [b.params.setup, b.title])).toEqual([['r:pushes', 'T'], ['r:names', 'T']]);
+    expect(out[2].params).toEqual({ mode: 'rhythm' }); expect(out[2].title).toBeUndefined();
+  });
   it('swaps guitar blocks, and a swapped block no longer grades the planned item', () => {
     const out = commuteBlocks([
       { id: 'a', type: 'scalewarm', minutes: 5, params: { scale: 'dorian', tonic: 2 }, cur: 'warm:dorian', isNew: true },
