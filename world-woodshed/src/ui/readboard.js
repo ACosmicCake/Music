@@ -100,7 +100,7 @@ export function ReadBoard(o) {
           c.times.some(t => !t.endsWith('/8')) ? row('Notes may start on', chips(['1', 'e', '&', 'a'].map(k => chip('st' + k, k, c.starts[k], v => change(sub('starts', k, v)), { three: true, name: 'Start on ' + (k === '1' ? 'the beat' : '“' + k + '”') })))) : '',
           row('How full', seg('busy', 'How full', [[0, 'Calm'], [1, 'Even'], [2, 'Busy']], c.busy, v => change({ busy: v })))];
       } },
-    figures: { name: 'Rhythm figures', say: c => { const n = figureCount(c); return (n ? n + ' on' : 'None') + (c.sync ? ', ' + AMOUNT[c.sync].toLowerCase() + ' syncopation' : ''); },
+    figures: { name: 'Rhythm figures', say: c => { const n = figureCount(c); return (n ? n + ' on' : 'None') + (c.sync ? ', ' + ['', 'a little', 'some', 'a lot of'][c.sync] + ' syncopation' : ''); },
       draw: c => [
         amount('sync', 'Syncopation', c.sync, v => taking(setAmount(o.get(), 'sync', v))),
         ...FAMILIES.map(fam => {
@@ -239,7 +239,7 @@ export function ReadBoard(o) {
   }
   function paint(at = spot()) {
     const c = o.get(), all = o.problems ? o.problems() : [];
-    say.textContent = words(c);
+    say.replaceChildren(o.say ? o.say() : words(c), ...(o.note && o.note() ? [h('span', { class: 'small muted sb-note', text: ' ' + o.note() })] : []));
     // what can't be done, two at a time, each with the one change that mends it
     const loud = all.filter(x => !x.quiet).slice(0, 2);
     probs.replaceChildren(...loud.map(x => h('div', { class: 'sb-prob' }, h('span', { text: x.text }), x.fix ? h('button', { type: 'button', class: 'btn small', onclick: () => put(x.fix.cfg) }, x.fix.label) : null)));

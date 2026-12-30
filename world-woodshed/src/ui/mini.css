@@ -265,7 +265,7 @@ html.mini .circle-wrap { gap: 4px; }
 html.mini .circle { max-height: calc(var(--room) - 96px); }
 html.mini .dchords { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 html.mini .dchord { padding: 2px; }
-html.mini .sr-staff.sr-card .ww-staff { max-height: 128px; width: auto; }
+html.mini .sr-staff.sr-card .ww-staff { max-height: clamp(84px, calc(var(--room) - 164px), 128px); width: auto; }
 html.mini .spread:has(+ .sr-card) > .eyebrow { display: none; }
 html.mini .breathe { width: 80px; height: 80px; margin: 0 auto; }
 html.mini .explorer-kv { display: flex; }

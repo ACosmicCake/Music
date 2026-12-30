@@ -103,6 +103,8 @@ label.sd-row > span { display: grid; }
 
 /* ---------- the smallest screens (html.mini, 240 px across) ---------- */
 html.mini :is(.sd-chips, .sr-said) { display: none; }
+/* new music leaves the switch to Your scores behind •••, so a note and its seven letters fit */
+html.mini .sr-new > .sr-modes { display: none; }
 html.mini .sr-pick2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 html.mini .sr-pick2 .mn-pick { min-height: 38px; padding: 2px 10px; }
 html.mini .sr-pick2 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
@@ -124,3 +126,4 @@ html.mini .sb-seg button { font-size: 0.76rem; padding: 3px 2px; }
 html.mini .sb-figrow .sb-chip { min-width: 78px; }
 html.mini .sb-fam > :not(summary) { margin: 0 8px 10px; }
 html.mini .sd-open { min-height: 46px; }
+html.mini .sr-runbar .phase { font-size: 0.76rem; }

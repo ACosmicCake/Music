@@ -380,7 +380,9 @@ tool('sightread', {
     const keyHelp = h('button', { class: 'btn small ghost' }, '⌨ Keyboard shortcuts');
     const keyHint = h('p', { class: 'row small muted sr-keyhint' }, keyHelp, h('span', { text: 'or press ?' }));
     const top = h('div', { class: 'stack sr-top' }), holder = h('div', { class: 'section' });
-    wrap.append(seg, top, holder); body.append(wrap);
+    // the smallest screens leave the switch above out of New music, for the staff, and have it behind ••• (mini.css)
+    const toScores = h('button', { class: 'btn small ghost mn-act mn-only', onclick: () => show('scores') }, 'Your scores');
+    wrap.append(seg, toScores, top, holder); body.append(wrap);
     if (!ctx.block && p.mode !== 'scores') body.append(h('div', { class: 'row' },
       TOOLS.opening ? h('button', { class: 'btn small ghost mn-act', onclick: () => openTool('opening', { returnTab: 'skills' }) }, '🎮 Play as a game: Opening Night') : null,
       TOOLS.chartread ? h('button', { class: 'btn small ghost', onclick: () => openTool('chartread', { returnTab: 'skills' }) }, 'Chord charts →') : null));
@@ -390,8 +392,12 @@ tool('sightread', {
     const surpriseMe = () => { const open = strings(); desk.set(tidy(surprise(desk.cfg, keepGroups()), { open })); toast('A new mix. Lock a group to keep it as it is.'); };
 
     function paintSeg() {
-      seg.replaceChildren(...[['new', 'New music'], ['scores', 'Your scores']].map(([k, t]) => h('button', { 'aria-pressed': view === k ? 'true' : 'false', onclick: () => { if (view === k) return; view = k; E.setSetting('readingMode', k); paintSeg(); layout(); } }, t)));
+      seg.replaceChildren(...[['new', 'New music'], ['scores', 'Your scores']].map(([k, t]) => h('button', { 'aria-pressed': view === k ? 'true' : 'false', onclick: () => show(k) }, t)));
+      wrap.classList.toggle('sr-new', view === 'new'); toScores.hidden = view !== 'new';
     }
+    function show(k) { if (view === k) return; view = k; E.setSetting('readingMode', k); paintSeg(); layout(); }
+    // what the open setup gives, in words
+    const says = () => (desk.mix ? 'A mix, a piece from each in turn: ' + desk.mix.map(x => x.name).join(', ') + '.' : words(desk.cfg));
     /* the page for what is read: new music with its setups and switches, or a score of yours */
     function layout() {
       endMode(); top.replaceChildren(); holder.replaceChildren(); board = null; setups = null;
@@ -406,6 +412,7 @@ tool('sightread', {
       const counts = h('label', { class: 'check sb-check' }, h('input', { type: 'checkbox', checked: E.state.settings.readingCounts ? true : null, onchange: e => { E.setSetting('readingCounts', e.target.checked); if (modeApi && modeApi.redraw) modeApi.redraw(); } }), 'Show the counts under a rhythm');
       paper.className = 'check sb-check sr-papertoggle';
       board = ReadBoard({
+        say: says, note: () => (desk.mix ? 'The switches are those of ' + (desk.mix[0] ? desk.mix[0].name : 'the first') + '. Turning one makes a setup of its own.' : ''),
         get: () => desk.cfg, set: (c, o) => desk.set(c, o), problems: () => found, bad: () => new Set(found.map(x => x.feature).filter(Boolean)),
         keep: keepGroups, setKeep: l => E.setSetting('readingKeep', l), extra: { how: [counts, paper] },
         surprise: h('button', { type: 'button', class: 'btn small', onclick: surpriseMe }, 'Surprise me'), save: save.el
@@ -420,7 +427,7 @@ tool('sightread', {
     const mini = h('div', { class: 'mn-only sr-pick2' });
     function paintMini() {
       if (!board) return;
-      said.replaceChildren(h('span', { text: words(desk.cfg) }), h('b', { text: 'Switches ↓' }));
+      said.replaceChildren(h('span', { text: says() }), h('b', { text: 'Switches ↓' }));
       if (isMini()) mini.replaceChildren(h('button', { type: 'button', class: 'mn-pick', onclick: () => setupsSheet(desk) }, h('b', { text: desk.name + (desk.rec() && desk.changed() ? ' •' : '') }), h('span', { 'aria-hidden': 'true', text: '▾' })), pickLine('Switches', board.el, 'Switches'));
       else mini.replaceChildren();
     }
