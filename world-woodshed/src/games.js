@@ -187,8 +187,8 @@ export const formPoints = (kind, chorus) => Math.round((kind === 'perfect' ? 100
    costs almost nothing. Stopping costs a lot: a bar with notes written and none played drops the crowd by
    CROWD_SILENT, two such bars in a row (or an empty crowd) bring the curtain down. Coming back in on the first
    note after a slip doubles that bar. The streak counts bars kept going (most of their notes played, right or
-   wrong). A new reading level every SHOW_LEVEL_BARS bars. */
-export const SHOW_LEVEL_BARS = 8;
+   wrong). A new step of the ladder every SHOW_STEP_BARS bars. */
+export const SHOW_STEP_BARS = 8;
 export const CROWD_SILENT = 35;
 /* bar: { notes, played (in time, any pitch), right (in time and the right pitch) } */
 export const barSilent = b => b.notes > 0 && b.played === 0;

@@ -1,9 +1,9 @@
 /* World Woodshed — Opening Night: sight-reading as a live show, built on the first rule of reading: never stop.
    The music scrolls at tempo and never waits for you, a new four-bar line coming in under the one you read so
-   you can look ahead. Wrong notes cost almost nothing; stopping costs a lot (rules in src/games.js). It starts
-   at your sight-reading level and climbs a level every 8 bars (the single-line levels: chords, slashes and
-   repeats are left out), at one steady tempo: the show never changes speed under you. With the mic it hears pitch (any octave); without it, taps
-   score the rhythm. Each line counts in that level's Sight-reading record. */
+   you can look ahead. Wrong notes cost almost nothing; stopping costs a lot (rules in src/games.js). It climbs
+   one step of its own ladder every 8 bars (src/content/openingsteps.js: switches for Sight-reading's writer), from
+   the step you pick, at one steady tempo: the show never changes speed under you. With the mic it hears pitch (any octave); without it, taps
+   score the rhythm. Each line counts in Sight-reading, as show:<step>. */
 import A from '../audio.js';
 import E from '../engine.js';
 import Lib from '../readlib.js';
@@ -12,14 +12,24 @@ import { listenAlong } from '../ui/readmic.js';
 import { MicToggle } from '../ui/mic.js';
 import { TapPad, tapTime } from './rhythm.js';
 import { renderStaff, parseTime } from '../notation.js';
-import { LEVELS, genMelody, attacks, eventStarts, barLength } from '../content/reading.js';
-import { SHOW_LEVEL_BARS, delayTracker, barSilent, barKept, crowdAfter, curtain, showNotePoints } from '../games.js';
+import { attacks, eventStarts, barLength } from '../content/reading.js';
+import { SHOW_STEPS, startStep } from '../content/openingsteps.js';
+import { groupsOf } from '../content/readfigures.js';
+import { Writer } from '../content/readgen.js';
+import { strings } from '../ui/readboard.js';
+import { SHOW_STEP_BARS, delayTracker, barSilent, barKept, crowdAfter, curtain, showNotePoints } from '../games.js';
 import { Leaderboard, endCard, HowTo, startInDock } from '../ui/games.js';
 import './games.css';
 
-const SHOW_LEVELS = LEVELS.filter(L => !L.chords && !L.repeats);
-const levelFrom = id => SHOW_LEVELS.filter(L => L.id <= id).pop() || SHOW_LEVELS[0];
-const nextLevel = L => SHOW_LEVELS.find(x => x.id > L.id) || L;
+const nextStep = n => Math.min(SHOW_STEPS.length - 1, n + 1);
+const saved = () => startStep(E.state.settings.showStep, (E.state.skills.reading || {}).top);
+/* a bar's clicks, in quarters from its start: the quarter (the dotted quarter in 6/8), each group's first in 7/8 */
+function clicksOf(piece) {
+  const ts = parseTime(piece.time), out = [];
+  if (ts.den === 8 && !ts.compound) { let q = 0; (piece.grp ? piece.grp.split('+').map(Number) : groupsOf(piece.time)).forEach(g => { out.push(q); q += g / 2; }); return out; }
+  for (let q = 0; q < ts.barQ - 1e-6; q += ts.compound ? 1.5 : 1) out.push(q);
+  return out;
+}
 
 tool('opening', {
   tab: 'play', skill: 'reading', game: 'opening', title: 'Opening Night', eyebrow: 'Game · Sight-reading',
@@ -27,12 +37,12 @@ tool('opening', {
   render(body, ctx) {
     const holder = h('div', { class: 'stack' }); body.append(holder);
     let stopRun = null;
-    const detail = e => 'Level ' + e.level + ' · ' + e.bars + ' bars · best run ' + e.streak + (e.mic ? '' : ' · tapped');
+    const detail = e => (e.step ? 'Step ' + e.step : 'Level ' + e.level) +  ' · ' + e.bars + ' bars · best run ' + e.streak + (e.mic ? '' : ' · tapped');
 
     function menu(mark) {
       if (stopRun) stopRun();
       holder.innerHTML = '';
-      const L = levelFrom(E.unlockedTier('reading'));
+      const pick = h('select', { 'aria-label': 'Start at', onchange: () => E.setSetting('showStep', +pick.value) }, SHOW_STEPS.map((s, i) => h('option', { value: i, selected: i === saved() ? true : null, text: (i + 1) + '. ' + s.name })));
       holder.append(h('div', { class: 'card' },
         HowTo({ game: 'opening',
           goal: 'Sight-read a live show. The music never waits for you, so whatever happens, keep playing.',
@@ -40,10 +50,10 @@ tool('opening', {
             'Play on the guitar with the mic on (Score my pitch, on the next screen) to be scored on the notes, or tap the rhythm on the pad or the space bar.',
             'A wrong note costs almost nothing. Stopping costs a lot: the crowd meter drops a third for every bar you leave silent.',
             'Slipped? Come straight back in on the next bar\'s first note and that bar scores double.',
-            'You start at level ' + L.id + ' (' + L.name + ') at its slowest tempo, which stays steady all night, and the lines move up a level every ' + SHOW_LEVEL_BARS + ' bars.'],
+            'You start on the step you pick, at a tempo that stays steady all night, and the lines move up a step every ' + SHOW_STEP_BARS + ' bars, ' + SHOW_STEPS.length + ' steps in all.'],
           scoring: ['10 points for each note played in time, 10 more when the mic hears the right pitch (5 more when tapped).', 'The crowd meter fills a little for each note played and empties a little for each note missed.', 'Your run counts the bars in a row where you played most of the notes.'],
           ends: 'when the crowd meter is empty or two bars in a row go silent: the curtain comes down.' }),
-        startInDock(ctx, '▶ Curtain up', () => play())),
+        h('label', { class: 'stack small' }, 'Start at', pick), startInDock(ctx, '▶ Curtain up', () => play())),
       Leaderboard('opening', { mark, detail }));
     }
 
@@ -51,8 +61,8 @@ tool('opening', {
       ctx.dock({ live: true });
       if (stopRun) stopRun();
       holder.innerHTML = ''; A.ensure(); A.fresh();
-      let L = levelFrom(E.unlockedTier('reading'));
-      const bpm = L.tempo[0], qd = 60 / bpm;
+      let L = saved();
+      const bpm = SHOW_STEPS[L].bpm, qd = 60 / bpm, writers = new Map();
       const lat = (E.state.settings.latencyMs || 0) / 1000;
       let crowd = 100, silentRun = 0, score = 0, streak = 0, bestStreak = 0, barsDone = 0, over = false, ended = false, slipped = false, usedMic = false;
       const lines = []; // { piece, L, q0 (start, quarters from t0), len, ats, bars: [{ q0, len, notes: [exp] }] }
@@ -75,13 +85,15 @@ tool('opening', {
       const drawHud = () => {
         hud.textContent = score.toLocaleString() + ' pts · ' + barsDone + ' bars · run ' + streak + ' · ' + bpm + ' bpm';
         crowdBar.firstChild.style.width = crowd + '%'; crowdBar.classList.toggle('low', crowd < 40);
-        const RL = shown >= 0 && lines[shown] ? lines[shown].L : L;
-        holder.querySelector('.on-level').textContent = 'Level ' + RL.id + ': ' + RL.name;
+        const now = shown >= 0 && lines[shown] ? lines[shown].L : L;
+        holder.querySelector('.on-level').textContent = 'Step ' + (now + 1) + ': ' + SHOW_STEPS[now].name;
       };
 
-      // the next four-bar line, at the current level, straight after the last
+      // the next four-bar line, on the current step, straight after the last
       function addLine() {
-        const piece = Lib.fresh('m', () => genMelody(L, { bars: 4 })); // never a line already seen
+        if (!writers.has(L)) writers.set(L, new Writer(SHOW_STEPS[L].cfg, { open: strings() }));
+        const W = writers.get(L);
+        const piece = Lib.fresh('m', () => W.next()); // never a line already seen
         const prev = lines[lines.length - 1], q0 = prev ? prev.q0 + prev.len : 0;
         const bars = piece.bars.map((b, k) => ({ len: barLength(piece, k), notes: [] }));
         let acc = 0; bars.forEach(b => { b.q0 = q0 + acc; acc += b.len; });
@@ -91,13 +103,13 @@ tool('opening', {
         lines.push(line);
         return line;
       }
-      const draw = (box, line) => { box.innerHTML = ''; if (!line) return null; const st = renderStaff({ bars: line.piece.bars, key: line.piece.key, time: line.piece.time, width: Math.max(220, (box.clientWidth || 320) - 4), barsPerLine: 4, label: 'Four bars to read' }); box.append(st.el); return st; };
+      const draw = (box, line) => { box.innerHTML = ''; if (!line) return null; const st = renderStaff({ bars: line.piece.bars, key: line.piece.key, time: line.piece.time, grp: line.piece.grp, width: Math.max(220, (box.clientWidth || 320) - 4), barsPerLine: 4, label: 'Four bars to read' }); box.append(st.el); return st; };
       function show(i) {
         if (i === shown) return; shown = i;
         while (lines.length < i + 2) addLine();
         staffNow = draw(nowBox, lines[i]); draw(nextBox, lines[i + 1]);
-        if (i > 0 && lines[i].L !== lines[i - 1].L) status.textContent = 'Level up: ' + lines[i].L.name + '!';
-        else if (lines[i + 1].L !== lines[i].L) status.textContent = 'Next line: level ' + lines[i + 1].L.id + ', ' + lines[i + 1].L.name + '.';
+        if (i > 0 && lines[i].L !== lines[i - 1].L) status.textContent = 'Step up: ' + SHOW_STEPS[lines[i].L].name + '!';
+        else if (lines[i + 1].L !== lines[i].L) status.textContent = 'Next line: step ' + (lines[i + 1].L + 1) + ', ' + SHOW_STEPS[lines[i + 1].L].name + '.';
         drawHud();
       }
 
@@ -139,7 +151,7 @@ tool('opening', {
       function lineDone(line) {
         const n = line.ats.length; if (!n) return;
         const sc = line.bars.reduce((s, b) => s + b.notes.reduce((x, e) => x + (e.hit ? (usedMic ? (e.pitch ? 1 : 0.4) : 1) : 0), 0), 0) / n;
-        E.record('reading', 'L' + line.L.id + (usedMic ? ':melody' : ':rhythm'), sc >= 0.75, { score: sc });
+        E.record('reading', 'show:' + (line.L + 1), sc >= 0.75, { score: sc });
         ctx.tick(1);
       }
 
@@ -149,7 +161,7 @@ tool('opening', {
         t0 = A.now() + 0.4 + ts.barQ * qd; // one bar of count-in
         exp.forEach(e => { e.t = t0 + (e.line.q0 + e.a.q) * qd; });
         // the count-in: the first line's beats
-        for (let b = 0; b < ts.beats; b++) A.hit(b === 0 ? 'clickHi' : 'click', t0 - ts.barQ * qd + b * ts.beatQ * qd, 0.9);
+        clicksOf(first.piece).forEach((c, b) => A.hit(b === 0 ? 'clickHi' : 'click', t0 - (ts.barQ - c) * qd, 0.9));
         show(0);
         let judgedTo = { line: 0, bar: 0 }, asked = 0;
         sched = setInterval(() => {
@@ -163,9 +175,10 @@ tool('opening', {
             if (!line) continue;
             const t = t0 + clickQ * qd;
             if (t > now + 0.25) break;
-            const b = line.bars.find(x => clickQ >= x.q0 - 1e-6 && clickQ < x.q0 + x.len - 1e-6), ts2 = parseTime(line.piece.time);
+            const b = line.bars.find(x => clickQ >= x.q0 - 1e-6 && clickQ < x.q0 + x.len - 1e-6), at = clickQ - b.q0;
             if (t > now - 0.1) A.hit(Math.abs(clickQ - b.q0) < 1e-6 ? 'clickHi' : 'click', t, 0.75);
-            clickQ += ts2.beatQ;
+            const later = clicksOf(line.piece).find(c => c > at + 1e-6);
+            clickQ = b.q0 + (later === undefined ? b.len : later);
             if (lines.length < line.idx + 3) addLine();
           }
           // bars whose time is up
@@ -178,8 +191,8 @@ tool('opening', {
             judgedTo.bar++;
             if (judgedTo.bar >= line.bars.length) {
               lineDone(line); judgedTo = { line: judgedTo.line + 1, bar: 0 };
-              // a new level every SHOW_LEVEL_BARS bars: the lines not yet made come at the next level
-              if (barsDone % SHOW_LEVEL_BARS === 0) L = nextLevel(L);
+              // a new step every SHOW_STEP_BARS bars: the lines not yet made come on the next one
+              if (barsDone % SHOW_STEP_BARS === 0) L = nextStep(L);
             }
             if (over) return;
           }
@@ -202,10 +215,10 @@ tool('opening', {
       function end() {
         if (ended || !holder.isConnected) return;
         ended = true; cleanup();
-        const t = Date.now(), rank = score > 0 ? E.addGameScore('opening', { s: score, t, level: L.id, bars: barsDone, streak: bestStreak, mic: usedMic }) : 0;
+        const t = Date.now(), rank = score > 0 ? E.addGameScore('opening', { s: score, t, step: L + 1, bars: barsDone, streak: bestStreak, mic: usedMic }) : 0;
         holder.innerHTML = '';
         holder.append(endCard({ title: 'Opening Night', score, rank, again: () => play(),
-          lines: [barsDone + ' bars read, up to level ' + L.id + '. Your longest run without stopping: ' + bestStreak + ' bars.', usedMic ? 'Every line counted in your Sight-reading progress.' : 'Tapped, so rhythm only. Switch on the mic next time to be scored on the notes too.'],
+          lines: [barsDone + ' bars read, up to step ' + (L + 1) + ' of ' + SHOW_STEPS.length + '. Your longest run without stopping: ' + bestStreak + ' bars.', usedMic ? 'Every line counted in your Sight-reading progress.' : 'Tapped, so rhythm only. Switch on the mic next time to be scored on the notes too.'],
           extra: h('button', { class: 'btn', onclick: () => menu(t) }, 'High scores') }),
         Leaderboard('opening', { mark: t, detail }));
       }

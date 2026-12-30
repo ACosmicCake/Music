@@ -79,7 +79,7 @@ function openWeak(w) {
   const m = /^(key|sig):(.+)$/.exec(w.id), l = /^L(\d+):(rhythm|melody)$/.exec(w.id);
   const params = w.skill === 'repertoire' ? { tune: w.id } : w.skill === 'rhythmTap' ? { rhythm: w.id } : w.skill === 'tuplets' ? { ex: w.id }
     : w.skill === 'reading' && m ? { mode: 'keys', key: m[2], ex: m[1] === 'sig' ? 'sigs' : undefined }
-      : w.skill === 'reading' && l ? { level: +l[1], mode: l[2] } : E.SKILLS[w.skill].params;
+      : w.skill === 'reading' && l ? { mode: l[2] } : w.skill === 'reading' && w.id.startsWith('s:') ? { setup: w.id.slice(2) } : E.SKILLS[w.skill].params;
   openTool(E.SKILLS[w.skill].tool, { params, returnTab: 'today' });
 }
 /* Progress: the goal and streaks, the week, every skill, weak spots and the journal (Today used to hold all of it) */
@@ -690,7 +690,7 @@ function backupCard() {
 
 /* How much of this device's room for saved progress is used (the browser keeps about 5 MB of text for it).
    The Library's files and Transcribe's audio are stored apart and don't count here. */
-const PART_NAMES = { readLib: 'Pieces you read (reading library)', skills: 'Answers and skills', hdev: 'Practice history', cur: 'The smart plan', library: 'Library details', songs: 'Transcribe setups', journal: 'Practice journal', tunes: 'Your tunes', melodies: 'Melodies', scaleTime: 'Time on each scale', settings: 'Settings', routines: 'Routines', games: 'Game scores', club: 'Your club', history: 'Daily totals', tech: 'Technique tempos', session: 'The running session' };
+const PART_NAMES = { readLib: 'Pieces you read (reading library)', skills: 'Answers and skills', hdev: 'Practice history', cur: 'The smart plan', library: 'Library details', songs: 'Transcribe setups', readSetups: 'Sight-reading setups', journal: 'Practice journal', tunes: 'Your tunes', melodies: 'Melodies', scaleTime: 'Time on each scale', settings: 'Settings', routines: 'Routines', games: 'Game scores', club: 'Your club', history: 'Daily totals', tech: 'Technique tempos', session: 'The running session' };
 const mb = n => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 function storageBox() {
   const u = E.storageUse(), pct = Math.round(u.share * 100);

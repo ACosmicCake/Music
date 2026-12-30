@@ -11,7 +11,6 @@ import { favList, withStar, repaintStars } from './favs.js';
 import { bestLine } from './games.js';
 import { openThing } from './things.js';
 import { GYM } from '../content/gym.js';
-import { LEVELS } from '../content/reading.js';
 import { clubCard } from '../tools/club.js';
 import { theoryIndex, techniqueIndex } from '../tools/learn.js';
 import { scalesIndex } from '../tools/scales.js';
@@ -93,7 +92,7 @@ const tier = k => (E.state.skills[k] && E.state.skills[k].last ? Math.max(1, E.u
 function lineFor(p) {
   const [id] = p, due = dueFor(p).reduce((a, x) => a + x.n, 0), parts = [];
   if (id === 'theory') parts.push(D.LESSONS.filter(l => E.lessonDone(l.id)).length + ' of ' + D.LESSONS.length + ' lessons');
-  else if (id === 'reading') { const t = tier('reading'); parts.push(t ? 'Level ' + t + ' of ' + LEVELS.length : 'Notes, rhythms, melodies and charts'); }
+  else if (id === 'reading') { const r = E.listSetups().filter(x => x.last).sort((a, b) => b.last - a.last)[0]; parts.push(r ? 'Last read: ' + r.name : 'New music with the switches you set, and your scores'); }
   else if (id === 'hands') {
     const best = D.EXERCISES.map(x => [x, E.state.tech[x.id]]).filter(([, r]) => r && r.best).sort((a, b) => (b[1].last || 0) - (a[1].last || 0))[0];
     parts.push(best ? best[0].name + ' at ' + best[1].best : 'Technique, and the notes on the neck');

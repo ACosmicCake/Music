@@ -6,12 +6,14 @@ import E from '../engine.js';
 import { h, Fretboard, toast, isMini } from './core.js';
 import { renderStaff, KEYS, keyName, spell } from '../notation.js';
 import { FAMILIES, TIMES, GROUPINGS, timeOk } from '../content/readfigures.js';
-import { EXERCISES, VALUES, DOTTED, TRIPLETS, AMOUNT, LENGTHS, JUMPS, TWO, THREE, PLACES, placeOf, MAJORS, MINORS, STRING_NAMES, OPEN,
-  clean, setFig, setVal, setFamily, setAmount, lostFigs, hasGroup, rhythmWords, figureCount, keyWords, timeWords, keyShort, joinAnd } from '../content/readsetup.js';
+import { EXERCISES, VALUES, DOTTED, TRIPLETS, AMOUNT, LENGTHS, JUMPS, TWO, THREE, PLACES, placeOf, MAJORS, MINORS, STRING_NAMES,
+  clean, setFig, setVal, setFamily, setAmount, lostFigs, hasGroup, rhythmWords, figureCount, words, keyWords, timeWords, keyShort, joinAnd } from '../content/readsetup.js';
 import { tonesOf } from '../content/readgen.js';
 import './readboard.css';
 
 const NOTE = 71;
+/* your open strings, as written */
+export const strings = () => E.STRINGS.map(s => s.midi + 12);
 /* ---------- a figure as notes: drawn once by the staff's own renderer, its lines left out ---------- */
 const drawn = new Map();
 const NS = 'http://www.w3.org/2000/svg';
@@ -29,7 +31,7 @@ function figure(key, parts) {
     const b = box.getBBox(), pad = 3; host.remove();
     const top = Math.min(b.y, -12), bottom = Math.max(b.y + b.height, 32);
     out.setAttribute('viewBox', [b.x - pad, top - pad, b.width + 2 * pad, bottom - top + 2 * pad].map(x => Math.round(x * 10) / 10).join(' '));
-    const k = 0.58; out.setAttribute('width', Math.round((b.width + 2 * pad) * k)); out.setAttribute('height', Math.round((bottom - top + 2 * pad) * k));
+    const k = 0.72; out.setAttribute('width', Math.round((b.width + 2 * pad) * k)); out.setAttribute('height', Math.round((bottom - top + 2 * pad) * k));
     out.setAttribute('class', 'sb-fig'); out.setAttribute('aria-hidden', 'true');
     drawn.set(key, out);
   }
@@ -42,16 +44,20 @@ const SAY = ['off', 'on', 'more'];
    leaves alone, setKeep(list), extra: { how: [elements] } } */
 export function ReadBoard(o) {
   const open = new Set(), rows = new Map();
-  const el = h('section', { class: 'card sb', 'aria-label': 'Switches' }, h('h2', { class: 'sb-title', text: 'Switches' }));
+  const say = h('p', { class: 'sb-words', role: 'status' }), probs = h('div', { class: 'sb-probs', role: 'status', hidden: true });
+  const el = h('section', { class: 'card sb', 'aria-label': 'Switches', 'data-name': 'Switches' }, h('div', { class: 'sb-top' }, h('div', { class: 'spread' }, h('h2', { class: 'sb-title', text: 'Switches' }), o.surprise || ''), say, o.save || ''), probs);
 
   /* a change: the new cfg is made whole, what it took with it is said, and the board repainted */
   function put(next, music = true) {
-    const was = o.get(), c = clean(next), lost = lostFigs(was, c).filter((x, i, a) => a.indexOf(x) === i);
-    o.set(c, { music }); paint();
-    if (lost.length && Object.keys(was.figs).length - Object.keys(c.figs).length === lost.length && lost.length < Object.keys(was.figs).length + 1 && lostTold) {
-      toast('Also off: ' + (lost.length > 2 ? lost.length + ' figures that need it' : joinAnd(lost)) + '.', ['Undo', () => { o.set(was, { music }); paint(); }]);
-    }
+    const was = o.get(), c = clean(next), lost = [...new Set(lostFigs(was, c))], at = spot();
+    o.set(c, { music }); paint(at);
+    if (lost.length && lostTold) toast('Also off: ' + (lost.length > 2 ? lost.length + ' figures that need it' : joinAnd(lost)) + '.', ['Undo', () => { o.set(was, { music }); paint(); }]);
   }
+  // the switch last touched and where it stands on the screen, so it can be put back under the finger
+  let hot = null;
+  ['pointerdown', 'keydown', 'focusin'].forEach(ev => el.addEventListener(ev, e => { const x = e.target.closest && e.target.closest('[data-k]'); if (x) hot = x.dataset.k; }, true));
+  const byKey = k => [...el.querySelectorAll('[data-k]')].find(x => x.dataset.k === k);
+  const spot = () => { const x = hot && byKey(hot); return x ? { k: hot, top: x.getBoundingClientRect().top, focus: x === document.activeElement } : null; };
   let lostTold = false; // true while a note value, rests or ties were what changed (not a figure itself)
   const change = (v, music) => { lostTold = false; put(Object.assign({}, o.get(), v), music); };
   const taking = next => { lostTold = true; put(next); lostTold = false; };
@@ -167,7 +173,7 @@ export function ReadBoard(o) {
       draw: c => [
         ...(c.ex === 'notes' || c.ex === 'sigs' ? [] : [
           clickRows(c, v => change(v, false), row, seg),
-          c.ex === 'rhythm' ? '' : row('Cursor', seg('cursor', 'Cursor', [['note', 'Every note'], ['bar', 'Each bar'], ['off', 'Off']], c.cursor, v => change({ cursor: v }, false)))]),
+          c.ex === 'rhythm' ? '' : row('Cursor', seg('cursor', 'Cursor', [['note', 'Every note'], ['bar', 'Each bar'], ...(/^bar\d/.test(c.cursor) ? [[c.cursor, 'Every ' + c.cursor.slice(3) + ' bars']] : []), ['off', 'Off']], c.cursor, v => change({ cursor: v }, false)))]),
         ...((o.extra && o.extra.how) || [])] }
   };
   const fits = (c, k) => (k === 'stac' ? c.ex !== 'chart' : k === 'tab' ? c.ex === 'melody' : true);
@@ -175,7 +181,7 @@ export function ReadBoard(o) {
 
   /* the range, dragged on a staff: the lowest and the highest note it may use */
   function rangeRow(c) {
-    const P = placeOf(c.place), all = tonesOf(Object.assign({}, c, { lo: null, hi: null, tones: {}, ledger: 1 })); if (!all.length) return '';
+    const P = placeOf(c.place), all = tonesOf(Object.assign({}, c, { lo: null, hi: null, tones: {}, ledger: 1 }), strings()); if (!all.length) return '';
     const natural = all.filter(m => [0, 2, 4, 5, 7, 9, 11].includes(m % 12)), list = natural.length > 1 ? natural : all;
     const at = m => list.reduce((a, x, i) => (Math.abs(x - m) < Math.abs(list[a] - m) ? i : a), 0);
     let lo = c.lo === null ? 0 : at(c.lo), hi = c.hi === null ? list.length - 1 : at(c.hi);
@@ -197,17 +203,24 @@ export function ReadBoard(o) {
   }
   /* single notes, tapped on the neck: on → more → left out */
   function neck(c) {
-    const P = placeOf(c.place), wide = Object.assign({}, c, { tones: {}, strings: [0, 1, 2, 3, 4, 5], lo: null, hi: null, ledger: 1 }), all = new Set(tonesOf(Object.assign({}, c, { tones: {} })));
+    const P = placeOf(c.place), open = strings(), all = new Set(tonesOf(Object.assign({}, c, { tones: {} }), open));
     const fb = Fretboard({ label: 'Tap a note: on, more often, left out', onTap: (si, f) => {
-      const i = 5 - si, idx = E.STRINGS[0].midi < E.STRINGS[5].midi ? si : i, m = OPEN[idx] + f;
+      const m = open[si] + f;
       if (!all.has(m)) return;
       const v = c.tones[m], t = Object.assign({}, c.tones); if (v === 2) t[m] = 0; else if (v === 0) delete t[m]; else t[m] = 2;
-      if (tonesOf(Object.assign({}, c, { tones: t })).length) change({ tones: t }); else toast('At least one note stays on.');
+      if (tonesOf(Object.assign({}, c, { tones: t }), open).length) change({ tones: t }); else toast('At least one note stays on.');
     } });
-    const low = E.STRINGS[0].midi < E.STRINGS[5].midi, marks = [];
-    OPEN.forEach((op, i) => { if (!c.strings.includes(i)) return; for (let f = P.lo; f <= Math.min(12, P.hi); f++) { const m = op + f; if (!all.has(m)) continue; const v = c.tones[m], sp = spell(m, 'C'); if (sp.alter && v === undefined && !wide.keep) { marks.push({ s: low ? i : 5 - i, f, kind: 'tone sb-dim' }); continue; } marks.push({ s: low ? i : 5 - i, f, kind: v === 2 ? 'root' : v === 0 ? 'tone sb-out' : 'tone', label: sp.name }); } });
+    const marks = [];
+    open.forEach((op, s) => {
+      if (!c.strings.includes(s)) return;
+      for (let f = P.lo; f <= Math.min(12, P.hi); f++) {
+        const m = op + f, v = c.tones[m], sp = spell(m, 'C'); if (!all.has(m)) continue;
+        // sharps and flats stay small until they are changed: there are many, and they follow the key
+        marks.push(sp.alter && v === undefined ? { s, f, kind: 'tone sb-dim' } : { s, f, kind: v === 2 ? 'root' : v === 0 ? 'tone sb-out' : 'tone', label: sp.name });
+      }
+    });
     fb.mark(marks);
-    return [h('p', { class: 'small muted', text: 'In standard tuning. A tap makes a note come more often (gold), a second leaves it out, a third brings it back. A note on two strings is the same note.' }), fb.el,
+    return [h('p', { class: 'small muted', text: 'A tap makes a note come more often (gold), a second leaves it out, a third brings it back. A note on two strings is the same note.' }), fb.el,
       Object.keys(c.tones).length ? h('button', { type: 'button', class: 'btn small ghost', 'data-k': 'tonesback', onclick: () => change({ tones: {} }) }, 'All as they were') : ''];
   }
 
@@ -224,10 +237,13 @@ export function ReadBoard(o) {
     paint();
     if (on && isMini()) rows.get(id).box.scrollIntoView({ block: 'start' });
   }
-  function paint() {
-    const c = o.get(), act = document.activeElement, had = act && el.contains(act) ? act.dataset.k : null;
-    // the tapped switch stays under the finger, whatever grew or shrank above it
-    const anchor = had ? act.getBoundingClientRect().top : null;
+  function paint(at = spot()) {
+    const c = o.get(), all = o.problems ? o.problems() : [];
+    say.textContent = words(c);
+    // what can't be done, two at a time, each with the one change that mends it
+    const loud = all.filter(x => !x.quiet).slice(0, 2);
+    probs.replaceChildren(...loud.map(x => h('div', { class: 'sb-prob' }, h('span', { text: x.text }), x.fix ? h('button', { type: 'button', class: 'btn small', onclick: () => put(x.fix.cfg) }, x.fix.label) : null)));
+    probs.hidden = !loud.length;
     ORDER.forEach(id => {
       const r = rows.get(id), g = G[id], on = open.has(id);
       r.box.hidden = !hasGroup(c, id); r.say.textContent = g.say(c); r.btn.setAttribute('aria-expanded', on ? 'true' : 'false'); r.body.hidden = !on;
@@ -236,11 +252,12 @@ export function ReadBoard(o) {
       const canKeep = !['how', 'marks'].includes(id);
       r.body.replaceChildren(...g.draw(c).flat().filter(x => x !== '' && x != null), ...(canKeep ? [h('label', { class: 'check small sb-check sb-keep' }, h('input', { type: 'checkbox', 'data-k': 'keep' + id, checked: kept ? true : null, onchange: e => { o.setKeep(e.target.checked ? o.keep().concat(id) : o.keep().filter(x => x !== id)); paint(); } }), 'Surprise me leaves this alone')] : []));
     });
-    if (had) {
-      const again = [...el.querySelectorAll('[data-k]')].find(x => x.dataset.k === had);
+    if (at) {
+      const again = byKey(at.k);
       if (again) {
-        again.focus({ preventScroll: true });
-        const by = again.getBoundingClientRect().top - anchor;
+        if (at.focus) again.focus({ preventScroll: true });
+        // the tapped switch stays under the finger, whatever grew or shrank above it
+        const by = again.getBoundingClientRect().top - at.top;
         if (Math.abs(by) > 1) { let p = el.parentElement; while (p && p !== document.body && !(p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; if (p && p !== document.body) p.scrollTop += by; else window.scrollBy(0, by); }
       }
     }

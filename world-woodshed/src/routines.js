@@ -43,7 +43,7 @@ export const BLOCKS = {
   scales: { name: 'Scales by ear', cat: 'ear', tool: 'scales', skill: 'scales', minutes: 6, fields: [], desc: 'Ragas, maqamat and modes over a drone.' },
   dictation: { name: 'Melodic dictation', cat: 'ear', tool: 'dictation', skill: 'dictation', minutes: 8, fields: [], desc: 'Hear a short melody in a key and write it back.' },
   drone: { name: 'Drone improvisation', cat: 'ear', tool: 'drone', skill: 'scales', minutes: 10, fields: ['scale', 'tonic'], desc: 'Improvise in a raga, maqam or mode over a tanpura drone.' },
-  sightread: { name: 'Sight-reading', cat: 'fret', tool: 'sightread', skill: 'reading', minutes: 8, fields: [], desc: 'Read notes, rhythms and melodies from the staff, level by level.' },
+  sightread: { name: 'Sight-reading', cat: 'fret', tool: 'sightread', skill: 'reading', minutes: 8, fields: [], desc: 'Read new music from the staff, made the way you set it: a saved setup, or the one you read last.' },
   notenames: { name: 'Note names', cat: 'fret', tool: 'notenames', skill: 'notenames', minutes: 6, fields: [], desc: 'Name notes and chords on the treble, bass and grand staff.' },
   study: { name: 'Guided score study', cat: 'study', tool: 'study', skill: 'compose', minutes: 15, fields: [], desc: 'Take a score you like apart yourself, a passage at a time.' },
   ivnames: { name: 'Interval names', cat: 'study', tool: 'ivnames', skill: 'ivnames', minutes: 5, fields: [], desc: 'Name how far apart two written notes are, or write the other note.' },

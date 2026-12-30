@@ -8,7 +8,7 @@
 import E from './engine.js';
 
 const DAY = 864e5;
-const CAP = 40; // kept per level and kind, not counting starred pieces
+const CAP = 40; // kept per setup and kind, not counting starred pieces
 const lib = () => {
   const s = E.state;
   if (!s.readLib || !s.readLib.pieces) s.readLib = { pieces: {}, n: 0 };
@@ -16,12 +16,13 @@ const lib = () => {
 };
 
 /* One event: pitch (r for a rest, s for a slash, or the pitches of a chord joined by +), duration, then . dot,
-   ~ tie, # or b spelling, t triplet, > accent, ' staccato. Bars split by |. After the bars, @r<first>-<last> for
-   a repeat and @c<chords> for a chart's chord symbols (sym:at, split by , in a bar and | between bars). */
+   ~ tie, # or b spelling, t triplet, > accent, ' staccato. Bars split by |. After the bars, @g<groups> for how an
+   uneven bar is grouped (3+2), @r<first>-<last> for a repeat and @c<chords> for a chart's chord symbols (sym:at, split by , in a bar and | between bars). */
 function encode(piece) {
   const pitch = n => (n.midi == null ? 'r' : n.slash ? 's' : n.chord && n.chord.length > 1 ? n.chord.join('+') : n.midi);
   const ev = n => pitch(n) + n.dur + (n.dot ? '.' : '') + (n.tie ? '~' : '') + (n.spell || '') + (n.tup ? 't' : '') + (n.acc ? '>' : '') + (n.stac ? "'" : '');
   let code = piece.key + '/' + piece.time + '/' + piece.bars.map(b => b.map(ev).join(' ')).join('|');
+  if (piece.grp) code += '@g' + piece.grp;
   if (Array.isArray(piece.repeat)) code += '@r' + piece.repeat[0] + '-' + piece.repeat[1];
   if (Array.isArray(piece.chords)) code += '@c' + piece.chords.map(cs => (cs || []).map(c => c.text + ':' + c.at).join(',')).join('|');
   return code;
@@ -45,6 +46,7 @@ function decode(code) {
   extra.forEach(x => {
     const r = /^r(\d+)-(\d+)$/.exec(x);
     if (r) piece.repeat = [+r[1], +r[2]];
+    else if (/^g\d+(\+\d+)*$/.test(x)) piece.grp = x.slice(1);
     else if (x[0] === 'c') piece.chords = x.slice(1).split('|').map(b => (b ? b.split(',').map(c => { const k = c.lastIndexOf(':'); return { text: c.slice(0, k), at: +c.slice(k + 1) || 0 }; }) : []));
   });
   return piece;
@@ -80,7 +82,7 @@ function markSeen(kind, hash) {
   E.touch();
 }
 /* A piece from gen() that has never been shown before (of this kind), remembered as seen. After TRIES
-   pieces that were all seen (a level with very few possible pieces), the last one is shown. */
+   pieces that were all seen (switches with very few possible pieces), the last one is shown. */
 function fresh(kind, gen) {
   const set = seenSet(kind);
   let piece, h;
@@ -105,7 +107,7 @@ function prune(lv, kind) {
 }
 
 /* What to read next: mostly new pieces; when re-reads are due, every third piece is one of them.
-   Melodies are always new. */
+   Melodies are always new. lv: the setup's id ('mix' for switches not saved; a number for a level from before them). */
 let sinceReview = {};
 function next(lv, kind, gen) {
   const k = lv + kind;

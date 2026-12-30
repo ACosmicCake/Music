@@ -78,7 +78,7 @@ export function clean(x) {
   Object.entries(isObj(s.tones) ? s.tones : {}).forEach(([m, v]) => { if (+m >= 40 && +m <= 96 && (v === 0 || v === 2)) c.tones[+m] = v; });
   c.shape = oneOf(s.shape, ['mixed', 'steps', 'broken', 'zigzag'], 'mixed'); c.missed = s.missed !== false;
   c.chordAt = oneOf(s.chordAt, ['strong', 'long', 'any'], 'strong'); c.open = oneOf(s.open, ['close', 'spread', 'both'], 'close'); c.names = !!s.names;
-  c.bpm = int(s.bpm, 30, 220, d.bpm); c.cursor = oneOf(s.cursor, ['note', 'bar', 'off'], 'note'); c.click = oneOf(s.click, ['accent', 'plain'], 'accent'); c.clickBars = oneOf(+s.clickBars, [1, 2, 4], 1);
+  c.bpm = int(s.bpm, 30, 220, d.bpm); c.cursor = /^(note|off|bar[2-8]?)$/.test(s.cursor) ? s.cursor : 'note'; c.click = oneOf(s.click, ['accent', 'plain'], 'accent'); c.clickBars = oneOf(+s.clickBars, [1, 2, 4], 1);
   return settle(c);
 }
 

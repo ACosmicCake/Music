@@ -11,7 +11,7 @@ import { PLAYERS } from './taste.js';
 
 export const KINDS = {
   scale: 'Scale', chord: 'Chord', rhythm: 'Rhythm', tune: 'Tune', drill: 'Drill', tech: 'Technique',
-  gym: 'Rhythm gym', lesson: 'Lesson', style: 'Style', tool: 'Tool', piece: 'Song', song: 'Recording'
+  gym: 'Rhythm gym', lesson: 'Lesson', style: 'Style', tool: 'Tool', piece: 'Song', song: 'Recording', setup: 'Reading setup'
 };
 const by = (list, id) => (list || []).find(x => x.id === id) || null;
 const region = id => by(D.REGIONS, id);

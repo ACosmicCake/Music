@@ -16,6 +16,8 @@ import { BLOCKS } from './routines.js';
 import { ARP_ORDER, arpPositions, PROGRESSIONS } from './arpeggios.js';
 import { DAY_ENDS } from './day.js';
 import { LENGTHS as PHRASE_LENGTHS } from './phrases.js';
+import { planSetup } from './readsaved.js';
+import { startWith } from './content/readsetup.js';
 
 const DAY = 86400000, HOUR = 3600000;
 
@@ -549,10 +551,9 @@ function toBlock(b) {
     case 'ear': Object.assign(out, { type: E.SKILLS[b.ear.k].tool, params: Object.assign({}, E.SKILLS[b.ear.k].params), reason: 'Ear: ' + Math.round(b.ear.m) + '% mastered' + (b.ear.due >= 3 ? ', ' + b.ear.due + ' items due' : '') + '. Missed items come back sooner.' }); break;
     case 'trainer': { const k = b.trainer.k, s = E.SKILLS[k]; Object.assign(out, { type: s.tool, params: Object.assign({}, s.params, k === 'chartread' ? { auto: true } : {}), reason: s.name + ': ' + Math.round(b.trainer.m) + '% mastered' + (b.trainer.due >= 3 ? ', ' + b.trainer.due + ' due' : '') + '. The plan goes round these trainers, the one that needs it most first.' }); break; }
     case 'reading': {
-      // rotate note reading, rhythm and melody; extra note drills when many notes are due
-      const recent = Object.values(cur().days).flatMap(d => d.sessions || []).flatMap(x => x.types || []).filter(t => t === 'sightread').length;
-      const mode = E.dueCount('reading') >= 4 ? 'notes' : ['notes', 'rhythm', 'melody'][recent % 3];
-      Object.assign(out, { type: 'sightread', params: { mode }, reason: 'Sight-reading (' + { notes: 'note reading', rhythm: 'rhythm', melody: 'melody' }[mode] + ') at your level. Notes you miss come back sooner.' });
+      // the setup you pinned that waited longest, or the one you read last (src/readsaved.js); with neither, the first ready-made one
+      const r = planSetup(E.state.readSetups) || E.getSetup(startWith((E.state.skills.reading || {}).top));
+      Object.assign(out, { type: 'sightread', params: { setup: r.id }, reason: 'Sight-reading: ' + r.name + (r.pin ? ', one of your pinned setups.' : '. Pin the setups you want in your sessions with the ☆ in All setups.') });
       break;
     }
     case 'gym': Object.assign(out, { type: 'gym', params: { auto: true }, reason: 'Rhythm gym: tuplets, polyrhythms and the 16th grid at your level (' + Math.round(E.mastery('tuplets')) + '% mastered). Silent bars make you keep time alone.' }); break;
