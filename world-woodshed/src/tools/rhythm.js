@@ -10,7 +10,7 @@ import Mic from '../listen.js';
 import { MicToggle, micSettingsCard } from '../ui/mic.js';
 import { Click, ClickCard, onKeep } from '../ui/keep.js';
 import { soloAt, SOLO_LENS, SOLO_EVERY } from '../solobreak.js';
-import { sayRow, takaRow, sayLegend } from '../syllables.js';
+import { sayRow, takaRow, sayLegend, isOdd, oddRow } from '../syllables.js';
 import { SOUNDS, MIN_STEPS, MAX_STEPS, MINE, soundName, blankRhythm, resize, cycleCell, addSound, removeSound, checkRhythm, toAtlas } from '../myrhythms.js';
 import { stage } from '../ui/layout.js';
 
@@ -54,7 +54,7 @@ export function RhythmGrid(r) {
   // say: a syllable per drum sound (or the rhythm's own bols), each one running on over the silent steps after it so it can be read whole
   const say = sayRow(r);
   const sayEl = h('div', { class: 'rrow', style: { gridTemplateColumns: cols } });
-  sayEl.append(h('span', { class: 'rname', text: 'say', title: 'A syllable for each drum sound: say the pattern out loud' }));
+  sayEl.append(h('span', { class: 'rname', text: 'say', title: isOdd(r) && !r.labels ? 'ta ki for each two, ga ma la for each three: say it out loud' : 'A syllable for each drum sound: say the pattern out loud' }));
   for (let i = 0; i < r.steps;) {
     let n = 1; if (!r.labels) while (i + n < r.steps && !say[i + n] && !gstarts.has(i + n)) n++;
     const l = h('span', { class: 'lab say' + (gstarts.has(i) ? ' gstart' : ''), text: say[i], title: say[i], style: n > 1 ? { gridColumn: 'span ' + n } : {} });
@@ -72,9 +72,9 @@ export function RhythmGrid(r) {
   }
   grid.append(labRow);
   const taka = takaRow(r);
-  if (taka) { // Takadimi: ta on the beat, ka di mi between, ta ki da in threes
+  if (taka) { // Takadimi: ta on the beat, ka di mi between, ta ki da in threes; ta ki ga ma la in an odd meter
     const tRow = h('div', { class: 'rrow', style: { gridTemplateColumns: cols } });
-    tRow.append(h('span', { class: 'rname', text: 'ta ka', title: 'Takadimi counting: ta on each beat, then ka di mi (or ki da in threes) between' }));
+    tRow.append(h('span', { class: 'rname', text: isOdd(r) ? 'ta ki' : 'ta ka', title: isOdd(r) ? 'ta ki for each two, ga ma la for each three' : 'Takadimi counting: ta on each beat, then ka di mi (or ki da in threes) between' }));
     for (let i = 0; i < r.steps; i++) { const l = h('span', { class: 'lab' + (gstarts.has(i) ? ' gstart' : ''), text: taka[i] }); mark(i, l); tRow.append(l); }
     grid.append(tRow);
   }
@@ -101,6 +101,8 @@ export function RhythmGrid(r) {
     }
   };
 }
+// the groups of an odd meter as words: taki taki gamala
+const oddWords = r => oddRow(r).join('').replace(/taki|gamala/g, '$& ').trim();
 export function playRhythmStep(r, i, t, mute) {
   const o = { kit: kitFor(r.region), region: r.region };
   Object.entries(r.tracks).forEach(([name, pat]) => {
@@ -319,8 +321,8 @@ tool('rhythms', {
       shownTracks = null; showGrid(null); now.innerHTML = '';
       tipsBox.innerHTML = '';
       tipsBox.append(h('details', { class: 'sr-tips' }, h('summary', { class: 'small', text: 'How to say it' }),
-        h('p', { class: 'small', text: r.labels ? 'The say row is this rhythm\'s own syllables, as players of the tradition speak it. Say it out loud with the grid before you play it.' : 'The say row gives each drum sound a syllable (capitals are loud), so you can speak the whole pattern: ' + sayLegend(r).map(([n, w]) => w + ' = ' + (n === 'low' ? 'low drum' : n === 'high' ? 'high drum' : n === 'mid' ? 'middle drum' : n)).join(', ') + '. Your own part comes first where two sounds fall together.' }),
-        takaRow(r) ? h('p', { class: 'small', text: 'The ta ka row counts where each note falls in the beat (Takadimi): ta on every beat, then ta ka di mi for four in a beat, ta di for two and ta ki da for three. Say it steadily, then clap or play only on your notes while you keep saying it.' }) : ''));
+        h('p', { class: 'small', text: r.labels ? 'The say row is this rhythm\'s own syllables, as players of the tradition speak it. Say it out loud with the grid before you play it.' : isOdd(r) ? 'The say row speaks the meter by its groups, ' + r.groups.join('+') + ': ta ki for each two and ga ma la for each three (capitals are loud): ' + oddWords(r) + '. Say it round and round without a gap, then play only on your notes while you keep saying it.' : 'The say row gives each drum sound a syllable (capitals are loud), so you can speak the whole pattern: ' + sayLegend(r).map(([n, w]) => w + ' = ' + (n === 'low' ? 'low drum' : n === 'high' ? 'high drum' : n === 'mid' ? 'middle drum' : n)).join(', ') + '. Your own part comes first where two sounds fall together.' }),
+        takaRow(r) ? h('p', { class: 'small', text: isOdd(r) ? 'The ta ki row speaks the meter by its groups, ' + r.groups.join('+') + ': ta ki for each two and ga ma la for each three: ' + oddWords(r) + '. It keeps the uneven beats clear while you learn the pattern on top.' : 'The ta ka row counts where each note falls in the beat (Takadimi): ta on every beat, then ta ka di mi for four in a beat, ta di for two and ta ki da for three. Say it steadily, then clap or play only on your notes while you keep saying it.' }) : ''));
       if (r.words) tipsBox.append(h('details', { class: 'sr-tips' }, h('summary', { class: 'small', text: 'Words used here' }), h('ul', { class: 'list small' }, r.words.map(([w, m]) => h('li', {}, h('b', { text: w }), ': ' + m)))));
       if (r.var && r.var.tips && r.var.tips.length) tipsBox.append(h('details', { class: 'sr-tips' }, h('summary', { class: 'small', text: 'Practice tips for ' + r.name }), h('ul', { class: 'list small' }, r.var.tips.map(t => h('li', { text: t })))));
       drawOpts();

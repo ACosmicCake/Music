@@ -397,7 +397,7 @@ export default {
         { name: 'Hold the long beat', cycles: 1, tracks: { low: 'X...X..', high: '.......' },
           note: 'Hits on 1 and on the long beat, then silence: count the 3.' }
       ],
-      tips: ['Say “ta-ka ta-ka ta-ki-ta”.', 'At dance tempo feel three beats, the last a little longer.']
+      tips: ['Say “ta-ki ta-ki ga-ma-la”.', 'At dance tempo feel three beats, the last a little longer.']
     },
 
     kalamatianos: {
@@ -414,7 +414,7 @@ export default {
         { name: 'Daouli run into 1', cycles: 1, tracks: { low: 'X.....x', high: 'xxxxxxx' },
           note: 'Every pulse for one cycle, landing on the next downbeat.' }
       ],
-      tips: ['Say “ta-ki-ta ta-ka ta-ka”.', 'Practise it after rachenitsa: same 7, the long beat moved to the front.']
+      tips: ['Say “ga-ma-la ta-ki ta-ki”.', 'Practise it after rachenitsa: same 7, the long beat moved to the front.']
     },
 
     karsilama: {
@@ -448,7 +448,7 @@ export default {
         { name: 'Stop on the long beat', cycles: 1, tracks: { low: 'X...X......', high: '..x........' },
           note: 'Play into the long middle beat and hold the rest of the cycle in silence.' }
       ],
-      tips: ['Say “ta-ka ta-ka ta-ki-ta ta-ka ta-ka”.', 'Learn it slowly in five beats before the fast pulse.']
+      tips: ['Say “ta-ki ta-ki ga-ma-la ta-ki ta-ki”.', 'Learn it slowly in five beats before the fast pulse.']
     },
 
     teental: {
