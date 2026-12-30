@@ -214,6 +214,19 @@ describe('your own rhythms', () => {
   });
 });
 
+describe('your reading setups', () => {
+  const st = (id, updatedAt, name = id, reads = []) => ({ id, name, cfg: {}, pin: false, created: 1, updatedAt, last: reads.length ? reads[reads.length - 1].t : 0, best: 0, reads });
+  it('joins both devices’ setups, the newer switches and everyone’s readings, and a deleted one stays deleted', () => {
+    const a = base({ readSetups: { s1: st('s1', 10, 'Old', [{ t: 5, s: 0.8, b: 60 }]), s2: st('s2', 5) } });
+    const b = base({ readSetups: { s1: st('s1', 20, 'New', [{ t: 5, s: 0.8, b: 60 }, { t: 7, s: 0.9, b: 62 }]), s3: st('s3', 7) }, tomb: { 'setup:s2': 9 } });
+    [merge(a, b), merge(b, a)].forEach(m => {
+      expect(Object.keys(m.readSetups).sort()).toEqual(['s1', 's3']);
+      expect(m.readSetups.s1.name).toBe('New');
+      expect(m.readSetups.s1.reads.map(r => r.t)).toEqual([5, 7]);
+    });
+  });
+});
+
 describe('your own tunes', () => {
   const tune = (id, updatedAt, name = id) => ({ id, name, groove: 'swing', bpm: 140, note: '', bars: ['Dm7', 'G7', 'Cmaj7', 'Cmaj7'], updatedAt });
   it('a schema-2 save gains an empty tune list and keeps the rest', () => {

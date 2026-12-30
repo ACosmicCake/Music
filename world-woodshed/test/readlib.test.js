@@ -2,7 +2,8 @@ import './env.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import E from '../src/engine.js';
 import RL from '../src/readlib.js';
-import { LEVELS, genMelody, rhythmPiece } from '../src/content/reading.js';
+import { Writer } from '../src/content/readgen.js';
+import { READY, surprise, clean } from '../src/content/readsetup.js';
 
 /* The reading library (src/readlib.js): pieces are stored as short strings, and missed reads come back
    after a growing gap. */
@@ -43,22 +44,19 @@ describe('compact encoding', () => {
   it('reads a code from a newer app without failing', () => {
     expect(RL.decode('C/4/4/60q 60?q 60h').bars[0]).toHaveLength(3);
   });
-  it('round-trips generated melodies and rhythms at every level', () => {
-    for (const [lv, L] of LEVELS.entries()) {
+  it('round-trips everything the writer writes', () => {
+    const cfgs = READY.map(r => r.cfg).filter(c => !['notes', 'sigs'].includes(c.ex)).concat(Array.from({ length: 60 }, () => surprise(clean({}))));
+    cfgs.forEach(c => {
+      const W = new Writer(c);
       for (let k = 0; k < 5; k++) {
-        const pieces = [genMelody(L, { bars: 8 }), rhythmPiece(L, { bars: 8 })];
-        pieces.forEach(p => {
-          const small = { key: p.key, time: p.time, bars: p.bars };
-          if (p.repeat) small.repeat = p.repeat;
-          if (p.chords) small.chords = p.chords;
-          const back = RL.decode(RL.encode(small));
-          expect(back, 'level ' + (lv + 1)).toEqual(JSON.parse(JSON.stringify(small)));
-          expect(RL.encode(back), 'level ' + lv).toBe(RL.encode(small));
-          expect(back.bars.flat().map(n => n.midi ?? null)).toEqual(small.bars.flat().map(n => n.midi ?? null));
-          expect(back.bars.flat().map(n => (n.chord || []).join('+') + (n.tup || ''))).toEqual(small.bars.flat().map(n => (n.chord || []).join('+') + (n.tup || '')));
-        });
+        const p = W.next(); if (p.error) break;
+        const small = { key: p.key, time: p.time, bars: p.bars };
+        ['repeat', 'chords', 'grp'].forEach(f => { if (p[f]) small[f] = p[f]; });
+        const back = RL.decode(RL.encode(small));
+        expect(back).toEqual(JSON.parse(JSON.stringify(small)));
+        expect(RL.encode(back)).toBe(RL.encode(small));
       }
-    }
+    });
   });
 });
 
@@ -110,14 +108,14 @@ describe('melodies never repeat', () => {
     expect(RL.dueCount(1, 'm')).toBe(0);
   });
   it('next() always gives a new melody, never one already shown', () => {
-    const L = LEVELS[0], codes = new Set();
+    const W = new Writer(clean({ bars: 4 })), id = 's:r:first', codes = new Set();
     for (let i = 0; i < 200; i++) {
-      const cur = RL.next(L.id, 'm', () => genMelody(L, { bars: 4 }));
+      const cur = RL.next(id, 'm', () => W.next());
       expect(cur.review).toBe(false);
       const c = RL.encode(cur.piece);
       expect(codes.has(c)).toBe(false);
       codes.add(c);
-      if (i % 3 === 0) { vi.setSystemTime(T0 + i * 2 * DAY); RL.record(cur, L.id, 'm', 0.4, 80); }
+      if (i % 3 === 0) { vi.setSystemTime(T0 + i * 2 * DAY); RL.record(cur, id, 'm', 0.4, 80); }
     }
   });
   it('skips a melody already seen', () => {

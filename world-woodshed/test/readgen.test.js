@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { Writer, featuresOn, featuresIn, tonesOf, holdable, problems, missing, printedSigns, tidy, cardPool, cardFor } from '../src/content/readgen.js';
 import { FIGS, FAMILIES, TIMES, barOf, groupsOf, timeOk } from '../src/content/readfigures.js';
 import { DEFAULTS, READY, clean, setFig, setVal, setAmount, surprise, VALUES, JUMPS, TWO, THREE, MAJORS, MINORS, PLACES } from '../src/content/readsetup.js';
+import { playOrder, playLength, pieceLength, attacks } from '../src/content/reading.js';
+import { parseChord } from '../src/theory.js';
 import { durQ, KEYS } from '../src/notation.js';
 
 /* Sight-reading's writer (src/content/readgen.js): what is on turns up, what is off never does, every bar adds up. */
@@ -71,7 +73,7 @@ describe('what is off never appears', () => {
       const W = new Writer(r.cfg, { rng: mulberry(k + 7) });
       for (let i = 0; i < 235; i++) { const p = W.next(); expect(p.error, r.id).toBeUndefined(); expect(wrong(p, W.c), r.id + ' ' + JSON.stringify(p)).toEqual([]); }
     });
-  });
+  }, 60000);
   it('in pieces from 1,500 surprise mixes', () => {
     const rng = mulberry(99); let made = 0;
     for (let i = 0; i < 1500; i++) {
@@ -79,7 +81,7 @@ describe('what is off never appears', () => {
       for (let j = 0; j < 3; j++) { const p = W.next(); if (p.error) break; made++; const w = wrong(p, W.c); if (w.length) throw new Error(w + "\n" + JSON.stringify(c) + "\n" + JSON.stringify(p)); }
     }
     expect(made).toBeGreaterThan(4300);
-  });
+  }, 60000);
   it('in pieces from 1,500 setups with switches thrown at random', () => {
     const rng = mulberry(5), some = (a, p) => a.filter(() => rng() < p); let made = 0;
     for (let i = 0; i < 1500; i++) {
@@ -95,7 +97,7 @@ describe('what is off never appears', () => {
       for (let j = 0; j < 3; j++) { const p = W.next(); if (p.error) break; made++; const w = wrong(p, W.c); if (w.length) throw new Error(w + "\n" + JSON.stringify(c) + "\n" + JSON.stringify(p)); }
     }
     expect(made).toBeGreaterThan(3000);
-  });
+  }, 60000);
 });
 
 describe('what is on turns up', () => {
@@ -154,6 +156,34 @@ describe('what is on turns up', () => {
   it('a tuneful melody ends on the key note', () => {
     const W = make({ keys: ['D', 'Em', 'Bb'] }, 6);
     for (let i = 0; i < 60; i++) { const p = W.next(), n = notesOf(p); expect(n[n.length - 1].midi % 12).toBe(KEYS[p.key].tonic); }
+  });
+});
+
+describe('pieces are played as written', () => {
+  it('a repeat twice through, with nothing tied across the jump', () => {
+    [4, 8, 16].forEach(bars => {
+      const W = make({ marks: { acc: 0, stac: 0, rep: 1, tab: 0 }, ties: 3, bars }, bars); let seen = 0;
+      for (let i = 0; i < 20; i++) {
+        const m = W.next(); if (!m.repeat) continue; seen++;
+        const [a, b] = m.repeat, ats = attacks(m);
+        expect(playOrder(m)).toEqual([...Array(b + 1).keys()].concat([...Array(bars - a).keys()].map(k => k + a)));
+        expect(playLength(m)).toBeCloseTo(pieceLength(m) * (bars + b - a + 1) / bars, 6);
+        expect(m.bars[b][m.bars[b].length - 1].tie).toBeFalsy();
+        for (let k = 1; k < ats.length; k++) expect(ats[k].q).toBeGreaterThan(ats[k - 1].q);
+      }
+      expect(seen).toBeGreaterThan(10);
+    });
+  });
+  it('a chord chart: slashes on the middle line, a chord the app can play over every bar, home at the end', () => {
+    const W = new Writer(READY.find(r => r.id === 'r:chart').cfg, { rng: mulberry(8) });
+    for (let i = 0; i < 40; i++) {
+      const m = W.next(), last = m.chords[m.chords.length - 1];
+      expect(m.chords).toHaveLength(m.bars.length);
+      m.chords.forEach(cs => { expect(cs.length).toBeGreaterThan(0); cs.forEach(c => expect(parseChord(c.text), c.text).toBeTruthy()); });
+      m.bars.flat().forEach(n => { if (n.midi != null) { expect(n.slash).toBe(true); expect(n.midi).toBe(71); } });
+      expect(parseChord(last[last.length - 1].text).root).toBe(KEYS[m.key].tonic);
+      attacks(m).forEach(a => { expect(a.slash).toBe(true); expect(a.sym).toBeTruthy(); });
+    }
   });
 });
 

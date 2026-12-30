@@ -296,7 +296,7 @@ html.mini .ud-card .tappad { min-height: 96px; font-size: 1.05rem; }
 html.mini .ud-card :is(p, .muted):has(+ *:last-child) { margin: 0; }
 /* sight-reading: the staff gets the room */
 html.mini .sr-modes button { min-height: 36px; }
-html.mini .spread:has(+ .sr-src), html.mini .stage .spread:has(> .eyebrow + .sr-info) { display: none; }
+html.mini .spread:has(+ .sr-src) { display: none; }
 html.mini .tw-card > .row:last-child { flex-wrap: nowrap; }
 html.mini .tw-card > .row:last-child > .btn { flex: 1 1 0; min-width: 0; padding: 2px 6px; }
 html.mini .ud-card:has(.on-crowd) .tappad { min-height: 66px; }
