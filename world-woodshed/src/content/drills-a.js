@@ -1008,7 +1008,7 @@ export default [
     grid: { count: '1 2 | 3 4 | 5 6 7 | 8 9 | 10 11' },
     tempo: [180, 340],
     steps: [
-      'Each bar is 11 fast counts in five groups: “1 2, 3 4, 5 6 7, 8 9, 10 11”. Say “ta-ka ta-ka ta-ki-ta ta-ka ta-ka”.',
+      'Each bar is 11 fast counts in five groups: “1 2, 3 4, 5 6 7, 8 9, 10 11”. Say “ta-ki ta-ki ga-ma-la ta-ki ta-ki”.',
       'The tempo number counts every one of the 11. Start slow.',
       'The notes are E F G♯ A B C D.',
       'The long group (5 6 7) is in the middle; lean on it.'
