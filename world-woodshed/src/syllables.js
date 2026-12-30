@@ -4,7 +4,10 @@
      traditional syllables (tabla bols, konnakol, dum and tek) keeps them (`r.labels`); the others get a syllable
      for the sound that leads on each step (`sayRow`). Loud hits are written in capitals.
    - ta ka: Takadimi counting, the same for every rhythm, so you speak where each note falls in the beat:
-     ta on the beat, then ta ka di mi in fours, ta di in twos and ta ki da in threes (`takaRow`). */
+     ta on the beat, then ta ka di mi in fours, ta di in twos and ta ki da in threes (`takaRow`).
+   A rhythm in an odd meter (`isOdd`: 7/8, 9/8 as 2+2+2+3, 5, 10 or 14 beats) is spoken by its own groups instead: ta ki for
+   every two and ga ma la for every three (`oddRow`). That is its say row; one with traditional syllables of its own keeps those
+   there and has ta ki ga ma la in the second row. */
 
 // the middle-eastern, Turkish/Balkan and Persian drums are spoken dum (low, the middle of the skin), tek (high, the rim) and ka (the other hand's rim)
 const DUMTEK = new Set(['arabic', 'turkbalkan', 'persian']);
@@ -29,9 +32,25 @@ function leadAt(r, i) {
   return null;
 }
 
-/* One entry per step: the syllable, or '' where nothing sounds */
+/* An odd meter: twos and threes mixed, in a cycle that isn't four, eight or twelve long (3+3+2 and the flamenco twelve keep their own way) */
+export function isOdd(r) {
+  const g = r.groups;
+  return !!g && r.steps % 4 !== 0 && g.some(n => n % 2) && g.some(n => n % 2 === 0) && g.reduce((a, b) => a + b, 0) === r.steps;
+}
+
+/* ta ki for each two and ga ma la for each three, one entry per step (a group of four is two twos) */
+export function oddRow(r) {
+  return r.groups.flatMap(g => {
+    const out = [];
+    for (; g > 3 || g === 2; g -= 2) out.push('ta', 'ki');
+    return out.concat(g === 3 ? ['ga', 'ma', 'la'] : g === 1 ? ['ta'] : []);
+  });
+}
+
+/* One entry per step: the syllable, or '' where nothing sounds (an odd meter is spoken all the way through) */
 export function sayRow(r) {
   if (r.labels) return Array.from({ length: r.steps }, (_, i) => r.labels[i] || '');
+  if (isOdd(r)) return oddRow(r).map((w, i) => { const hit = leadAt(r, i); return hit && hit[1] === 'X' ? w.toUpperCase() : w; });
   const hits = Array.from({ length: r.steps }, (_, i) => leadAt(r, i));
   return hits.map((hit, i) => {
     if (!hit) return '';
@@ -45,15 +64,11 @@ export function sayRow(r) {
 export const SUBS = { 1: ['ta'], 2: ['ta', 'di'], 3: ['ta', 'ki', 'da'], 4: ['ta', 'ka', 'di', 'mi'], 6: ['ta', 'va', 'ki', 'di', 'da', 'ma'] };
 const subOf = (k, n) => (SUBS[n] ? SUBS[n][k] : k === 0 ? 'ta' : '');
 
-/* One entry per step, or null when it would say only ta (a tala counted one beat to a step) */
+/* One entry per step, or null when it would say only ta (a tala counted one beat to a step) or what the say row already does */
 export function takaRow(r) {
+  if (isOdd(r)) return r.labels ? oddRow(r) : null;
   const out = [];
-  if (r.groups && r.unit === '♪') { // aksak: the groups of eighths are the beats, long and short
-    r.groups.forEach(g => { for (let k = 0; k < g; k++) out.push(subOf(k, g)); });
-  } else {
-    const n = r.spb || 1;
-    for (let i = 0; i < r.steps; i++) out.push(subOf(i % n, n));
-  }
-  while (out.length < r.steps) out.push('');
-  return out.every(x => x === 'ta') ? null : out.slice(0, r.steps);
+  const n = r.spb || 1;
+  for (let i = 0; i < r.steps; i++) out.push(subOf(i % n, n));
+  return out.every(x => x === 'ta') ? null : out;
 }
