@@ -75,7 +75,8 @@ export function keepLabel(hide = {}) {
 }
 
 /* ---------- controls ---------- */
-export function ClickCard() {
+/* docked: Start and Tap go into the page's dock instead of the card (the metronome tool) */
+export function ClickCard({ docked } = {}) {
   const big = h('b', { class: 'big-number mono', text: '' }), dots = h('div', { class: 'kc-dots', 'aria-hidden': 'true' });
   const bigBox = h('span', {}, big);
   const range = h('input', { type: 'range', min: 30, max: 260, id: 'met-bpm', 'aria-label': 'Tempo', oninput: () => { big.textContent = range.value; }, onchange: () => Click.set({ bpm: +range.value }) });
@@ -94,7 +95,7 @@ export function ClickCard() {
   const light = k => { [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k)); };
   const el = h('div', { class: 'card kc-click' },
     h('div', { class: 'spread' }, h('div', { class: 'row kc-bpm' }, nudge(-5), nudge(-1), bigBox, nudge(1), nudge(5)), dots),
-    range, h('div', { class: 'row' }, go, tap),
+    range, docked ? null : h('div', { class: 'row' }, go, tap),
     h('div', { class: 'row kc-segs' }, seg('Beats', 'beats'), seg('Subdivision', 'sub', v => ['♩', '♫', '3', '4'][v - 1])),
     h('div', { class: 'row kc-segs' }, seg('Play bars', 'play'), seg('Then mute bars', 'mute', v => (v === 0 ? 'off' : String(v)))));
   function paint() {

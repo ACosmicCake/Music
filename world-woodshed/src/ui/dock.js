@@ -7,6 +7,7 @@
    - extra: buttons of the same weight as Start (Test).
    - options: its Set up card. On a phone it leaves the page and opens from ⋯; from 900 px wide it stays on the page.
    - focus: what you play from (the neck, the chart), or a function that finds it: brought to the top of the screen when you press Start.
+   - stay: true for the click and the drone, which play on while you go to another page: the tabs stay.
    - live: true for a game's run, which has no controls here: the tabs hide while it lasts.
    ctx.dock(null) takes the dock away (a tool's list of items); leaving the tool does too.
    Everything fixed at the bottom of the screen stands on floor(): the height of the tabs and the dock, kept in the
@@ -23,13 +24,13 @@ const el = h('div', { class: 'dock', role: 'group', 'aria-label': 'Controls', hi
 
 const isPlaying = () => !!(now && (now.live || (now.play && /^\s*[■❚]/.test(now.play.textContent))));
 let wasOn = false;
-function paint() {
+function paint(opening) {
   const on = isPlaying();
-  document.body.classList.toggle('playing', on);
+  document.body.classList.toggle('playing', on && !now.stay);
   el.hidden = !main.children.length && done.hidden;
   document.body.classList.toggle('docked', !el.hidden);
   setFloor();
-  if (on && !wasOn) showFocus();
+  if (on && !wasOn && opening !== true) showFocus();
   if (on) document.body.classList.add('has-played'); // the mini layout shows Clean and Not clean from the first Start
   if (on !== wasOn) keepAwake(on, 'dock'); // your hands are on the guitar: the screen stays on while it plays
   wasOn = on;
@@ -132,8 +133,8 @@ export function dock(o) {
     main.append(optBtn);
     placeOptions();
   }
-  if (o.play) { watch = new MutationObserver(paint); watch.observe(o.play, { childList: true, characterData: true, subtree: true }); }
-  paint();
+  if (o.play) { watch = new MutationObserver(() => paint()); watch.observe(o.play, { childList: true, characterData: true, subtree: true }); }
+  paint(true); // a drone already playing when its page opens moves nothing
 }
 export function clearDock() {
   closeOptions();

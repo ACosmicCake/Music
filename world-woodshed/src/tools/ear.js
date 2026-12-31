@@ -259,13 +259,13 @@ tool('drone', {
     const tonics = h('div', { class: 'chips keys' });
     const info = h('div', { class: 'stack' });
     const fb = Fretboard({ onTap: (si, f) => A.note(E.STRINGS[si].midi + f, A.now() + 0.02, 0.8, 1.4) });
-    const droneBtn = h('button', { class: 'btn primary' }, 'Start drone');
+    const droneBtn = h('button', { class: 'btn primary' }, '▶ Start drone');
     const playBtn = h('button', { class: 'btn' }, '▶ Play scale');
     // quarter-tone scales: hear the real intervals against the nearest piano (12-TET) notes
     const abBox = h('div', { class: 'callout abbox', hidden: true });
     const set = h('div', { class: 'stack mn-aside', 'data-name': 'Scale and home note' }, h('label', { class: 'stack', for: 'drone-scale' }, h('span', { class: 'eyebrow', text: 'Scale' }), sel), h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Tonic (Sa)' }), tonics));
     const picked = h('div', { class: 'mn-only' });
-    card.append(set, picked, isMini() ? '' : h('div', { class: 'row' }, droneBtn, playBtn), info, fb.el, abBox,
+    card.append(set, picked, info, fb.el, abBox,
       h('p', { class: 'small muted mn-aside', 'data-name': 'About the neck', text: 'Tap the fretboard to hear a note. Dashed circles are quarter-tone notes: bend the fret below about halfway.' }));
     function tonicMidi() { return 48 + tonicPc; }
     function refresh() {
@@ -299,11 +299,11 @@ tool('drone', {
       }
     }
     // the same drone as on the stand (src/ui/keep.js): it goes on when you leave this page, until you stop it
-    const paint = () => { droneBtn.textContent = Drone.on ? 'Stop drone' : 'Start drone'; ctx.setActive(Drone.on); };
+    const paint = () => { droneBtn.textContent = Drone.on ? '■ Stop drone' : '▶ Start drone'; ctx.setActive(Drone.on); };
     droneBtn.onclick = () => Drone.toggle(tonicPc);
-    if (isMini()) ctx.dock({ play: droneBtn, extra: [playBtn], focus: fb.el });
     if (Drone.on && Drone.tonic !== tonicPc) Drone.start(tonicPc);
     const off = onKeep(paint); paint();
+    ctx.dock({ play: droneBtn, extra: [playBtn], focus: fb.el, stay: true });
     playBtn.onclick = () => { A.ensure(); A.fresh(); playScale(tonicMidi() + 12, D.SCALES.find(x => x.id === scId).steps, A.now() + 0.1); };
     sel.onchange = () => { scId = sel.value; refresh(); };
     refresh();

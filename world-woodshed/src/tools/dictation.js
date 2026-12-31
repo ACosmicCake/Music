@@ -134,23 +134,26 @@ tool('dictation', {
       onOff: () => { if (micOff) micOff(); micOff = null; }
     });
     const undoBtn = h('button', { class: 'btn small', type: 'button', onclick: () => undo() }, 'Undo');
+    const nextBtn = h('button', { class: 'btn small', type: 'button', hidden: true, onclick: () => next() }, 'Next →');
     const hintBtn = test ? null : h('button', { class: 'btn small ghost', type: 'button', onclick: () => hint() }, 'First note');
     const giveBtn = h('button', { class: 'btn small ghost', type: 'button', onclick: () => grade(true) }, 'Give up');
     const lenBox = h('div', { class: 'stack dict-len', hidden: true });
     const out = h('div', { class: 'feedback', hidden: true, 'aria-live': 'polite' });
     card.append(
       h('div', { class: 'stack' }, eyebrow, prompt, sub),
-      h('div', { class: 'row dict-hear' }, isMini() ? null : playBtn, melBtn, slowBtn, tonicBtn),
+      h('div', { class: 'row dict-hear' }, melBtn, slowBtn, tonicBtn),
       hintBox,
       slots,
       h('div', { class: 'dict-opts mn-aside', 'data-name': 'How you answer' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Answer with' }), inputSeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Labels' }), labelSeg)),
       pad, lenBox, legend, keysHint, fretBox, mic.el,
-      h('div', { class: 'row dict-acts' }, isMini() ? null : undoBtn, hintBtn, giveBtn),
+      h('div', { class: 'row dict-acts' }, hintBtn, giveBtn),
       out,
       h('div', { class: 'dict-opts mn-aside', 'data-name': 'How the key is set' }, h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Set the key with' }), keySeg), h('div', { class: 'dict-opt' }, h('span', { class: 'eyebrow', text: 'Write the rhythm too' }), rhythmSeg))
     );
 
-    if (isMini()) { playBtn.textContent = '▶ Again'; ctx.dock({ play: playBtn, extra: [undoBtn], mic }); }
+    if (isMini()) playBtn.textContent = '▶ Again';
+    // once you have answered, Next takes Undo's place
+    ctx.dock({ play: playBtn, extra: [undoBtn, nextBtn], mic });
 
     /* ----- sound ----- */
     const muteMic = until => Mic.muteUntil(until + 0.3 + Mic.latencyMs() / 1000);
@@ -306,7 +309,7 @@ tool('dictation', {
       E.record('dictation', item.id, ok, { rt: result.rt, score });
       if (hooks.signal) hooks.signal('dictation:' + item.id, { score });
       ctx.tick(1);
-      undoBtn.disabled = true; giveBtn.disabled = true; if (hintBtn) hintBtn.disabled = true;
+      undoBtn.hidden = true; nextBtn.hidden = false; giveBtn.disabled = true; if (hintBtn) hintBtn.disabled = true;
       renderSlots(); markAnswer(); renderFeedback();
     }
     function renderFeedback() {
@@ -327,7 +330,6 @@ tool('dictation', {
         row.append(h('button', { class: 'btn small', type: 'button', onclick: () => play({ melodyOnly: true, notes: yours }) }, 'Hear yours'),
           h('button', { class: 'btn small', type: 'button', onclick: () => play({ melodyOnly: true, then: yours }) }, 'Correct, then yours'));
       }
-      row.append(h('button', { class: 'btn primary small', type: 'button', onclick: next }, 'Next →'));
       out.append(row);
     }
 
@@ -350,7 +352,7 @@ tool('dictation', {
       prompt.textContent = 'Write the melody: ' + mel.length + ' notes';
       sub.textContent = 'Key of ' + keyName + '. The key sounds first, then the melody. Write each note as a degree; any octave counts.';
       hintBox.hidden = true; out.hidden = true; out.innerHTML = '';
-      undoBtn.disabled = false; giveBtn.disabled = false; if (hintBtn) hintBtn.disabled = false;
+      undoBtn.hidden = false; nextBtn.hidden = true; giveBtn.disabled = false; if (hintBtn) hintBtn.disabled = false;
       fb.clear();
       renderPad(); showInput(); renderSlots();
       t0 = performance.now();

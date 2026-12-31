@@ -45,7 +45,7 @@ tool('notate', {
     const title = h('input', { type: 'text', value: draft.title, placeholder: 'Untitled', 'aria-label': 'Title', maxlength: 120 });
     title.oninput = () => { draft.title = title.value; save(); };
     const bpmOut = h('b', { class: 'mono nt-bpm', text: String(draft.bpm) });
-    const setBpm = v => { draft.bpm = Math.max(30, Math.min(260, v)); bpmOut.textContent = String(draft.bpm); save(); };
+    const setBpm = v => { if (rec) { toast('Stop recording first, then change the tempo.'); return; } draft.bpm = Math.max(30, Math.min(260, v)); bpmOut.textContent = String(draft.bpm); save(); };
     const bpmRow = h('div', { class: 'row nt-tempo' },
       h('button', { class: 'btn small', type: 'button', 'aria-label': 'Slower', onclick: () => setBpm(draft.bpm - 4) }, '−'), bpmOut,
       h('button', { class: 'btn small', type: 'button', 'aria-label': 'Faster', onclick: () => setBpm(draft.bpm + 4) }, '+'),
@@ -360,22 +360,23 @@ tool('notate', {
     body.append(...(tuneBox ? [tuneBox] : []),
       h('div', { class: 'card stack nt-setup' },
         h('div', { class: 'stack mn-aside', 'data-name': 'Title' }, title),
-        h('div', { class: 'stack mn-tempo' }, h('span', { class: 'eyebrow', text: 'Tempo' }), bpmRow),
+        isMini() ? h('div', { class: 'stack mn-tempo' }, h('span', { class: 'eyebrow', text: 'Tempo' }), bpmRow) : null,
         h('div', { class: 'nt-opts mn-aside', 'data-name': 'Time, notes and click' },
           h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Time' }), timeSeg.el),
           h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Smallest note' }), gridSeg.el),
           h('div', { class: 'stack' }, h('span', { class: 'eyebrow', text: 'Click' }), clickSeg.el)),
         h('div', { class: 'mn-aside', 'data-name': 'Key' }, keySel),
-        h('div', { class: 'row' }, isMini() ? null : recBtn, meter, heard),
+        h('div', { class: 'row' }, meter, heard),
         status,
         h('p', { class: 'small muted mn-aside', 'data-name': 'How it listens', text: 'It writes single notes, not chords. If the click plays all the way, wear headphones so the mic hears only your guitar.' }),
         stepBox),
       h('div', { class: 'card stack nt-score' },
-        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Your score' }), h('div', { class: 'row' }, isMini() ? null : playBtn, isMini() ? null : undoBtn, clearBtn)),
+        h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'Your score' }), h('div', { class: 'row' }, isMini() ? null : undoBtn, clearBtn)),
         empty, staffBox, edit,
         h('label', { class: 'row small', for: 'nt-hold' }, hold, 'Hold each note until the next one (short gaps aren’t rests)')),
       exportBox);
-    if (isMini()) { clearBtn.classList.add('mn-act'); ctx.dock({ play: recBtn, extra: [playBtn, undoBtn] }); }
+    if (isMini()) { clearBtn.classList.add('mn-act'); ctx.dock({ play: recBtn, extra: [playBtn, undoBtn], focus: status }); }
+    else ctx.dock({ play: recBtn, extra: [playBtn], tempo: { label: bpmOut, nudge: d => setBpm(draft.bpm + d) }, focus: status });
     draw();
     paintLib();
     if (ctx.params.load) loadFromLib(String(ctx.params.load));

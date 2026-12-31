@@ -657,8 +657,8 @@ tool('metronome', {
   render(body, ctx) {
     // the same click as on the stand (src/ui/keep.js): it goes on when you leave this page, until you stop it
     let calLoop = null, calPad = null;
-    const click = ClickCard(); body.append(click.el);
-    if (isMini()) ctx.dock({ play: click.go, extra: [click.tap] });
+    const click = ClickCard({ docked: true }); body.append(click.el);
+    ctx.dock({ play: click.go, extra: [click.tap], stay: true });
     const follow = () => { ctx.setActive(Click.on); keepAwake(Click.on, 'metronome'); }, offKeep = onKeep(follow);
     follow();
 
