@@ -178,7 +178,7 @@ PAGES.library = function () {
     const by = new Map(all.map(x => [x.key, x]));
     const as = x => Object.assign({}, x.entry || { files: [], notes: '' }, { id: x.key, title: x.title, by: x.by, updatedAt: x.t }); // searched and sorted as an entry
     const shown = L.sortEntries(all.filter(x => (filter.status === 'all' || (x.entry && x.entry.status === filter.status)) && L.matches(as(x), filter.q)).map(as), filter.sort);
-    if (!shown.length) { list.append(h('p', { class: 'muted small', text: 'Nothing matches.' })); return; }
+    if (!shown.length) { list.append(h('p', { class: 'muted small', text: all.length ? 'Nothing matches.' : 'No songs yet. What you recorded is under My takes; ＋ Add puts a song here.' })); return; }
     shown.forEach(e => list.append(Songs.songRow(by.get(e.id), haveP)));
   }
   drawList();
@@ -645,7 +645,7 @@ function viewer(pages, start) {
   };
   if (closeViewer) closeViewer();
   closeViewer = close;
-  const closeBtn = h('button', { class: 'btn small', 'aria-label': 'Close', onclick: close }, '✕');
+  const closeBtn = h('button', { class: 'btn small', 'aria-label': 'Close', 'data-back-close': '', onclick: close }, '✕');
   const box = h('div', { class: 'lib-viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Score pages' },
     h('div', { class: 'lib-vbar' }, closeBtn, prev, count, next, zoomBtn), pane);
   function setZoom() { img.style.width = (zoom * 100) + '%'; zoomBtn.textContent = zoom === 1 ? 'Zoom' : zoom + '×'; zoomBtn.setAttribute('aria-label', 'Zoom: ' + (zoom === 1 ? 'fit width' : zoom + ' times')); }
@@ -693,7 +693,7 @@ function practiceCard(entryId, opts = {}) {
   }
   const line = h('p', { class: 'small', role: 'status', text: practiceLine(entryId) });
   card.append(line);
-  if (opts.onOpen) card.append(h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => openTool('piece', { returnTab: 'library', params: { entry: entryId } }) }, 'Practise now')));
+  if (opts.onOpen) card.append(h('div', { class: 'row' }, h('button', { class: 'btn small brass', onclick: () => practise(entryId) }, 'Practise now')));
   if (!opts.inSession) {
     const rate = h('div', { class: 'row', role: 'group', 'aria-label': 'Practised it today' }, ['again', 'hard', 'good', 'easy'].map(g => h('button', { class: 'btn small rate-' + g, onclick: () => {
       Cur.review('piece:' + entryId, g);
@@ -705,11 +705,15 @@ function practiceCard(entryId, opts = {}) {
   return card;
 }
 
+// a song's own Practise button opens its score at once, with this page behind it (coming Back here doesn't)
+let openNow = null;
+function practise(id) { openNow = id; openTool('piece', { returnTab: 'library', params: { entry: id } }); }
 tool('piece', {
   tab: 'library', skill: 'pieces', title: 'Your song', eyebrow: 'Your repertoire',
   desc: 'A piece you are learning: open its score, PDF or pages, play through it, and say how it went.',
   render(body, ctx) {
     const id = ctx.params.entry, e = id && L.getEntry(id);
+    const straight = !!id && openNow === id; openNow = null;
     ctx.setActive(true); // you are playing, not tapping: the time counts while the piece is open
     if (!e) {
       // opened on its own rather than by the plan: pick one of the songs you are learning, then those you know
@@ -742,9 +746,10 @@ tool('piece', {
       const pages = local.filter(f => f.kind === 'image');
       if (pages.length) files.append(h('button', { class: 'btn small', onclick: () => viewer(pages, 0) }, pages.length > 1 ? 'Look at the ' + pages.length + ' pages' : 'Open the photo'));
       if (!files.children.length) files.append(h('p', { class: 'small muted', text: e.files.length ? 'Its files are on another device: open it in Songs to download them.' : 'No score yet: add a PDF, a photo or a MusicXML file in Songs, or just play it from memory.' }));
+      if (straight) { const first = files.querySelector('button'); if (first) first.click(); }
     });
     return leave;
   }
 });
 
-Songs.use({ picker, viewer, readScore, readPdf, sightFile, isReading, entryPage, readable: f => READABLE.has(f.kind), addedTo: (id, r) => { reportAdd(r); if (r.added) readNewPdfs(id); } });
+Songs.use({ practise, picker, viewer, readScore, readPdf, sightFile, isReading, entryPage, readable: f => READABLE.has(f.kind), addedTo: (id, r) => { reportAdd(r); if (r.added) readNewPdfs(id); } });

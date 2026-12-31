@@ -48,7 +48,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
   const playBtn = h('button', { class: 'btn small brass', disabled: true, 'aria-label': 'Play' }, '▶');
   const stopBtn = h('button', { class: 'btn small', disabled: true, 'aria-label': 'Back to the start' }, '⏮');
   const note = h('span', { class: 'small muted lib-vnote', text: 'Loading…' });
-  const closeBtn = h('button', { class: 'btn small', 'aria-label': 'Close' }, '✕');
+  const closeBtn = h('button', { class: 'btn small', 'aria-label': 'Close', 'data-back-close': '' }, '✕');
   const select = (label, opts, value, on) => {
     const s = h('select', { 'aria-label': label, onchange: e => on(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(value) ? true : null }, t)));
     return s;

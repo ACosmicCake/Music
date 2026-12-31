@@ -186,15 +186,23 @@ function replaceScreen(draw) { const was = replacing; replacing = true; try { dr
    this screen's place, so Back never returns to the page just left. isUp(hash) says whether a screen is that one. */
 export function up(isUp, draw) {
   const prev = history.state && history.state.prev;
-  if (navIdx > 0 && prev && isUp(prev)) history.back(); else replaceScreen(draw);
+  if (navIdx > 0 && prev && isUp(prev)) goBack(); else replaceScreen(draw);
 }
 export function upTab(tab, section) {
   up(p => p === '#' + tab + (section ? '/' + section : ''), () => go(tab, section));
 }
 export const canGoBack = () => navIdx > 0;
+/* What Back closes first: a sheet, a score or a full-screen view over the page, the last one opened (their close buttons
+   are marked data-back-close). The stand beside the page is not over it, so Back passes it by. */
+export function topView() {
+  const over = [...document.querySelectorAll('[data-back-close]')].filter(x => !(document.body.classList.contains('stand-docked') && x.closest('.st-panel')));
+  return over.pop() || null;
+}
+let byApp = false, holding = false; // a step back the app takes itself; coming forward again after Back closed a view
+export function goBack() { byApp = true; history.back(); }
 /* the in-app ← Back: one screen back, or to fallback when this is the first screen of the visit */
 export function back(fallback) {
-  if (navIdx > 0) history.back(); else if (fallback) fallback(); else go('today');
+  if (navIdx > 0) goBack(); else if (fallback) fallback(); else go('today');
 }
 export function openRoute(hash) {
   const raw = (hash || '').replace(/^#/, ''), [head, ...rest] = raw.split('/');
@@ -221,6 +229,11 @@ function toolHash(t, p) {
 window.addEventListener('popstate', e => {
   const st = e.state;
   if (!st || typeof st.ww !== 'number') return; // a typed link: the hashchange listener in main.js opens it
+  const own = byApp; byApp = false;
+  if (holding) { holding = false; if (st.ww === navIdx) return; }
+  // the browser's Back (a swipe, on a phone) with a view open closes the view and stays on this screen
+  const over = !own && st.ww < navIdx && topView();
+  if (over) { holding = true; history.go(navIdx - st.ww); over.click(); return; }
   // a sheet open over the screen we leave goes with it
   document.querySelectorAll('.sheet-back').forEach(b => { const x = b.matches('[data-back-close]') ? b : b.querySelector('[data-back-close]'); if (x) x.click(); });
   if (navStack[navIdx]) navStack[navIdx].y = window.scrollY;
