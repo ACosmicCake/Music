@@ -38,11 +38,11 @@ function sounds(ctx, what, extra, focus, mic) {
   function stop() { if (!stopIt) return; const f = stopIt; stopIt = null; A.fresh(); f(); }
   function go(parts = what()) { // parts: [{ line, chords }] played one after the other
     stop(); A.ensure(); A.fresh(); Samples.load('piano');
-    const q = 60 / bpmOf(); let t = A.now() + 0.1, end = 0;
+    const q = 60 / bpmOf(); let t = A.now() + 0.1, at = 0, end = 0; // end: when the last note stops, so bars still empty don't leave it on Stop
     parts.forEach(({ line = [], chords = [], low = [], from = 0, len }) => {
       line.concat(low).forEach(n => sound(n.midi, t + (n.s - from) * q, low.includes(n) ? 0.62 : 0.8, Math.max(0.2, (n.e - n.s) * q)));
       chords.filter(Boolean).forEach(c => { const root = 36 + (c.pcs[0] + 0) % 12, up = c.pcs.map(p => 52 + ((p - 52) % 12 + 12) % 12); [root + (root < 40 ? 12 : 0), ...up].forEach((m, i) => sound(m, t + (c.s - from) * q + i * 0.012, 0.42, (c.e - c.s) * q)); });
-      const all = line.concat(low, chords.filter(Boolean)), d = len || Math.max(0, ...all.map(x => x.e)) - from; t += d * q; end += d * q;
+      const all = line.concat(low, chords.filter(Boolean)), d = len || Math.max(0, ...all.map(x => x.e)) - from; if (all.length) end = at + Math.max(...all.map(x => x.e - from)) * q; t += d * q; at += d * q;
     });
     if (!end) { toast('Nothing to play yet'); return; }
     let over = false; const fin = () => { if (over) return; over = true; btn.textContent = '▶ Hear it'; if (stopIt === fin) stopIt = null; };

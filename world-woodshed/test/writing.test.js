@@ -70,3 +70,11 @@ describe('the new layers of Guided score study', () => {
     ['phrases', 'numerals', 'motifs', 'lines'].forEach(x => expect(met.has(x)).toBe(true)); expect(met.has('cells')).toBe(false);
   });
 });
+
+describe('Eight bars’ rules', () => {
+  it('can all be asked of an empty page and of one note', () => {
+    const c = { home: 0, bars: 8, barQ: 4 };
+    W.RULES.forEach(r => { expect(() => r.check([], c)).not.toThrow(); expect(() => r.check([{ s: 0, e: 1, midi: 60, L: 0, alter: 0, oct: 4 }], c)).not.toThrow(); });
+    expect(W.RULES.find(r => r.id === 'home').check([], c)).toBe(false);
+  });
+});
