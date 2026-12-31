@@ -13,6 +13,7 @@ import { tabNotes, grooveBar } from '../content/gymreal.js';
 import { GUIDES, guideOf, GuideRun, Stretches, grow } from '../gymguide.js';
 import { kitFor, prepare } from '../drumkit.js';
 import D from '../data.js';
+import Coach from '../rhythmcoach.js';
 import Mic from '../listen.js';
 import { stage } from '../ui/layout.js';
 import { Fold, Folds, openFold } from '../ui/folds.js';
@@ -137,10 +138,9 @@ tool('gym', {
     function list() {
       ctx.dock(null); ctx.head(null);
       stop(); holder.innerHTML = '';
-      const unlocked = E.unlockedTier('tuplets');
       const folds = [];
       Object.entries(CATS).forEach(([c, nm]) => {
-        const xs = GYM.filter(x => x.cat === c), done = xs.filter(x => E.skillState('tuplets').items[x.id]).length;
+        const xs = GYM.filter(x => x.cat === c), unlocked = Coach.gymLevel(c), done = xs.filter(x => E.skillState('tuplets').items[x.id]).length;
         folds.push(Fold('gym:' + c, nm, xs.length + (xs.length === 1 ? ' exercise' : ' exercises') + (done ? ', ' + done + ' played' : ''), () =>
           h('div', { class: 'tools' }, xs.map(x => {
             const it = E.skillState('tuplets').items[x.id];

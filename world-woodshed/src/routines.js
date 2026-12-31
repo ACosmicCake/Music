@@ -3,6 +3,7 @@ import D from './data.js';
 import E from './engine.js';
 import Cur from './curriculum.js';
 import { LENGTHS as PHRASE_LENGTHS } from './phrases.js';
+import { autoGym } from './rhythmcoach.js';
 import { POCKET } from './content/pocket.js';
 
 /* Block categories: colour tokens live in styles.css as --c-<id> */
@@ -29,6 +30,7 @@ export const BLOCKS = {
   callresp: { name: 'Call & response', cat: 'tech', tool: 'callresp', skill: 'callresp', minutes: 8, fields: [], desc: 'Hear a phrase, play it back on the fretboard.' },
   rhythms: { name: 'Rhythm & groove', cat: 'rhythm', tool: 'rhythms', skill: 'rhythmTap', minutes: 10, fields: ['rhythm'], desc: 'Loop a rhythm from anywhere in the world and take the tap-along test.' },
   gym: { name: 'Rhythm gym', cat: 'rhythm', tool: 'gym', skill: 'tuplets', minutes: 8, fields: [], desc: 'Tuplets, polyrhythms, the 16th grid, displaced clicks and echo, over a felt 16th pulse.' },
+  rhythmtrain: { name: 'Smart rhythm', cat: 'rhythm', tool: 'rhythmtrain', skill: 'rhythmTap', minutes: 15, fields: [], desc: 'The app picks the rhythms and exercises: what is due, your weakest, a little that is new. It becomes a few blocks when you get to it.' },
   metronome: { name: 'Metronome practice', cat: 'rhythm', tool: 'metronome', skill: 'clock', minutes: 10, fields: ['bpm'], desc: 'Play anything against the click, with gap bars to test your time.' },
   clock: { name: 'Internal clock', cat: 'rhythm', tool: 'clock', skill: 'clock', minutes: 5, fields: [], desc: 'Keep the beat when the click drops out.' },
   rhythmdict: { name: 'Rhythm dictation', cat: 'rhythm', tool: 'rhythmdict', skill: 'rhythmDict', minutes: 5, fields: [], desc: 'Hear a bar and write it on a grid.' },
@@ -91,7 +93,7 @@ export function kindOf(toolId, skill) {
   if (BLOCKS[toolId]) return toolId;
   return (skill && Object.keys(BLOCKS).find(k => BLOCKS[k].skill === skill)) || null;
 }
-export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'chartread', 'notenames', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'finish', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'pocket', 'break'];
+export const BLOCK_ORDER = ['scalewarm', 'arpwarm', 'arpchanges', 'technique', 'callresp', 'rhythmtrain', 'rhythms', 'gym', 'metronome', 'clock', 'rhythmid', 'rhythmdict', 'intervals', 'degrees', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation', 'drone', 'sightread', 'chartread', 'notenames', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'fretboard', 'spot', 'nearby', 'explorer', 'drill', 'repertoire', 'finish', 'constraint', 'phrases', 'piece', 'transcribe', 'free', 'lesson', 'listening', 'atlasquiz', 'away', 'pocket', 'break'];
 
 export const PATTERNS = {
   updown: 'Up and down',
@@ -133,6 +135,7 @@ export const warmScales = () => D.SCALES.filter(x => x.steps.every(Number.isInte
 /* Human summary of a block's settings */
 export function describe(b) {
   const st = b.settings || {}, def = blockDef(b.type);
+  if (b.key) return b.reason || ''; // the rhythm trainer's: its title says what it is
   const scale = id => (D.SCALES.find(x => x.id === id) || {}).name;
   const parts = [];
   switch (b.type) {
@@ -232,7 +235,7 @@ export function paramsFor(b, used = new Set()) {
     case 'free': Object.assign(out, { title: st.title || 'Free practice', notes: st.notes || '', bpm: st.bpm || 0 }); break;
     case 'metronome': if (st.bpm) out.bpm = st.bpm; break;
     case 'pocket': out.ex = !auto(st.drill) ? st.drill : out.ex || (E.state.settings.pocket || {}).ex || 'time'; break;
-    case 'gym': if (!out.ex) out.auto = true; break;
+    case 'gym': if (!out.ex) { const ex = autoGym(); if (ex) out.ex = ex; else out.auto = true; } break; // all of it marked Never: it is still your block
     case 'away': Object.assign(out, { drill: st.drill || Object.keys(DRILLS)[Math.floor(Math.random() * Object.keys(DRILLS).length)] }); ['scale', 'tonic', 'chord', 'root', 'mode'].forEach(k => { if (st[k] !== undefined) out[k] = st[k]; }); break;
   }
   return out;

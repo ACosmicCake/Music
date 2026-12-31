@@ -6,6 +6,8 @@ import './skills.css';
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
+import Coach from '../rhythmcoach.js';
+import { trainCard } from '../tools/rhythmtrain.js';
 import { view, h, ui, go, TOOLS, PAGES, ROUTES, openTool, teardown, renderTabs, remember, upTab, isMini, focusView, regionName, hooks } from './core.js';
 import { favList, withStar, repaintStars } from './favs.js';
 import { bestLine } from './games.js';
@@ -23,7 +25,7 @@ import { line, lines, pageMenu } from './lines.js';
 /* [id, name, tools, games, the skills whose answers it counts, the planner's kinds it reviews, lessons by the tools they practise in] */
 export const SKILL_PAGES = [
   ['ear', 'Ear', ['intervals', 'degrees', 'dictation', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'drone', 'commute'], ['tower', 'lighthouse'], ['intervals', 'degrees', 'degMinor', 'singplay', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'dictation'], []],
-  ['rhythm', 'Rhythm', ['rhythms', 'gym', 'rhythmdict', 'rhythmid', 'clock', 'metronome'], ['tightrope', 'twodrums', 'parrot'], ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], ['rhythm']],
+  ['rhythm', 'Rhythm', ['rhythmtrain', 'rhythms', 'gym', 'rhythmdict', 'rhythmid', 'clock', 'metronome'], ['tightrope', 'twodrums', 'parrot'], ['rhythmTap', 'rhythmDict', 'rhythmId', 'clock', 'tuplets'], ['rhythm']],
   ['scales', 'Scales and chords', ['scalewarm', 'arpwarm', 'arpchanges', 'chordbook', 'explorer', 'circle', 'scalefinder'], [], [], ['warm', 'arp', 'changes']],
   ['hands', 'Hands', ['technique', 'pocket', 'fretboard', 'spot', 'nearby', 'tuner', 'away', 'frets'], ['firefly'], ['switching', 'fretboard', 'neckname', 'nearby', 'technique'], ['tech']],
   ['reading', 'Reading and writing', ['sightread', 'chartread', 'notenames', 'notate'], ['opening'], ['reading', 'chartread', 'notenames'], []],
@@ -31,7 +33,7 @@ export const SKILL_PAGES = [
   ['improv', 'Tunes and improvising', ['repertoire', 'drill', 'callresp', 'finish', 'constraint', 'phrases', 'recorder'], ['formgame'], ['repertoire', 'callresp', 'finish'], ['tune', 'drill', 'phrase']],
   ['theory', 'Theory', ['spell', 'theoryquiz'], [], ['spell', 'theory'], ['lesson']]
 ];
-export const NO_GUITAR = new Set(['commute', 'away', 'pocket', 'intervals', 'degrees', 'dictation', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'spot', 'nearby', 'sightread', 'notenames', 'chartread', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
+export const NO_GUITAR = new Set(['commute', 'away', 'pocket', 'intervals', 'degrees', 'dictation', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'rhythmtrain', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'spot', 'nearby', 'sightread', 'notenames', 'chartread', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
 /* a skill with many tools shows them in groups, the last one in the right column of a laptop */
 const GROUPS = { compose: [['Take a score apart', ['study']], ['Write', ['motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars']], ['Read what is written', ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']]] };
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);
@@ -79,6 +81,8 @@ function favSection() {
 /* due now: [{ name, n, open }], most first, from the quizzes' own items and from the planner's */
 const KIND_TOOL = { warm: 'scalewarm', arp: 'arpwarm', changes: 'arpchanges', phrase: 'phrases' };
 function dueFor(p) {
+  // rhythm has its trainer: one count, without what is marked Never
+  if (p[0] === 'rhythm') { const n = Coach.dueCount(); return n ? [{ name: 'Smart rhythm', n, open: () => openTool('rhythmtrain', { returnTab: 'skills' }) }] : []; }
   const out = p[4].filter(k => E.SKILLS[k] && TOOLS[E.SKILLS[k].tool]).map(k => ({ name: E.SKILLS[k].name, n: E.dueCount(k), open: () => openTool(E.SKILLS[k].tool, { params: E.SKILLS[k].params, returnTab: 'skills' }) }));
   const items = Cur.dueAt(Date.now()).filter(x => p[5].includes(x.kind));
   if (items.length) {
@@ -142,12 +146,13 @@ export function skillPage(id) {
   const star = () => repaintStars(view), tiles = ids => h('div', { class: 'tools' }, ids.map(x => toolTile(x, { returnTab: 'skills', star })));
   if (id === 'games') { view.append(clubCard({ where: 'games' }), tiles(GAMES.filter(fits))); focusView(); return; }
   const sec = (name, ...kids) => h('section', { class: 'stack tool-group' }, h('h2', { class: 'eyebrow', text: name }), ...kids);
-  const due = dueFor(p), games = p[3].filter(fits), tools = p[2].filter(fits), lessons = lessonsFor(p);
+  const coach = id === 'rhythm' && !isMini(), due = id === 'rhythm' ? [] : dueFor(p), games = p[3].filter(fits), tools = p[2].filter(x => fits(x) && !(coach && x === 'rhythmtrain')), lessons = lessonsFor(p);
   if (id === 'theory') { view.append(...[dueCard(due), sec('Practise', tiles(tools))].filter(Boolean)); theoryIndex(); focusView(); return; }
   const group = ([name, ids]) => { const t = ids.filter(fits); return t.length ? sec(name, tiles(t)) : null; };
   cols([
+    coach ? trainCard() : null,
     dueCard(due),
-    ...(GROUPS[id] ? GROUPS[id].slice(0, -1).map(group) : [tools.length ? sec('Practise', tiles(tools)) : null])
+    ...(GROUPS[id] ? GROUPS[id].slice(0, -1).map(group) : [tools.length ? sec(coach ? 'Or choose yourself' : 'Practise', tiles(tools)) : null])
   ], [
     GROUPS[id] ? group(GROUPS[id][GROUPS[id].length - 1]) : null,
     games.length ? sec('Play', tiles(games)) : null,

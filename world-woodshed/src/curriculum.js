@@ -12,6 +12,8 @@ import E from './engine.js';
 import { playerBoost } from './taste.js';
 import { favsOf } from './favlist.js';
 import { GYM } from './content/gym.js';
+import { markOf } from './rhythmmarks.js';
+import { autoGym } from './rhythmcoach.js';
 import { BLOCKS } from './routines.js';
 import { ARP_ORDER, arpPositions, PROGRESSIONS } from './arpeggios.js';
 import { DAY_ENDS } from './day.js';
@@ -158,6 +160,12 @@ export function review(id, grade, info = {}) {
 /* Turn measured results into a grade: a score 0..1 (quiz, test, notes heard by the mic) */
 export function gradeFromScore(score) { return score >= 0.9 ? 'easy' : score >= 0.72 ? 'good' : score >= 0.5 ? 'hard' : 'again'; }
 
+/* What the player marked More or Never in rhythm (Skills → Rhythm → What to train, src/rhythmmarks.js): never
+   planned here either, or sooner than the rest. Everything that isn't rhythm practice is 0. */
+const rhythmMark = id => markOf((E.state.settings || {}).rhythmMarks, id);
+const ruledOut = id => String(id).startsWith('rhythm:') && rhythmMark(id) < 0;
+const TOOL_OF = { rhythmId: 'tool:rhythmid', rhythmDict: 'tool:rhythmdict', clock: 'tool:clock' };
+
 /* ---------- style priorities ---------- */
 function styleWeight(item) {
   const order = prefs().styles || [];
@@ -182,7 +190,7 @@ export function focusStyle() {
 // games run in a block of the type whose skill they practise, so their time counts there
 const GAMES = { tower: ['intervals', 'The Tower'], lighthouse: ['degrees', 'Lighthouse Keeper'], firefly: ['fretboard', 'Firefly Hunt'], tightrope: ['gym', 'Tightrope'], twodrums: ['gym', 'Two Drums'], parrot: ['gym', 'Parrot'], formgame: ['repertoire', 'Lost in the Form'], opening: ['sightread', 'Opening Night'] };
 // tools that need something chosen elsewhere, or are the plan's own kinds, aren't offered as a bare favourite block
-const NO_FAV_BLOCK = new Set(['piece', 'transcribe', 'free', 'lesson', 'listening', 'away', 'break']);
+const NO_FAV_BLOCK = new Set(['piece', 'transcribe', 'free', 'lesson', 'listening', 'away', 'break', 'rhythmtrain']);
 const FAV_ITEM_KINDS = { tech: 'tech', drill: 'drill' };
 export const favourites = () => favsOf(E.state.settings || {});
 export function isFavItem(id) {
@@ -212,7 +220,7 @@ function favLastTimes() {
    first, then the one played longest ago (a never-played one counts as two weeks), with a little chance. */
 export function chooseFav(ctx, used = new Set(), types = new Set()) {
   const c = cur(), now = ctx.now, last = favLastTimes();
-  const all = favourites().map(favSpec).filter(Boolean).filter(f => !used.has(f.key) && !(f.kind === 'fav' && types.has(f.tool || f.type + ':' + (f.params.ex || ''))));
+  const all = favourites().map(favSpec).filter(Boolean).filter(f => !used.has(f.key) && rhythmMark(f.key) >= 0 && !(f.kind === 'fav' && types.has(f.tool || f.type + ':' + (f.params.ex || ''))));
   const scored = all.map(f => {
     const it = c.items[f.key], t = last[f.key] || 0;
     if (t && now - t < 12 * HOUR) return null;
@@ -230,7 +238,7 @@ export function chooseFav(ctx, used = new Set(), types = new Set()) {
 
 /* ---------- picking ---------- */
 function introduced(kind) { const c = cur(); return catalog().filter(x => x.kind === kind && c.items[x.id]); }
-function allowedTier(kind) {
+export function allowedTier(kind) {
   const c = cur();
   const est = introduced(kind).filter(x => c.items[x.id].s >= 4);
   return Math.max(1, ...est.map(x => x.tier)) + (est.length >= 2 ? 1 : 0);
@@ -240,8 +248,8 @@ function newCandidates(kind) {
   if (kind === 'lesson') { const l = D.LESSONS.find(x => !E.lessonDone(x.id) && !c.items['lesson:' + x.id]); return l ? [byId('lesson:' + l.id)] : []; }
   const cap = allowedTier(kind);
   // the styles you ranked first may reach one level further
-  return catalog().filter(x => x.kind === kind && !c.items[x.id] && (x.tier <= cap || (x.tier <= cap + 1 && styleWeight(x) >= 0.8)))
-    .map(x => ({ x, score: styleWeight(x) * 2 - x.tier * 0.35 - x.order * 0.01 + (isFavItem(x.id) ? 0.6 : 0) + Math.random() * 0.05 }))
+  return catalog().filter(x => x.kind === kind && !c.items[x.id] && !ruledOut(x.id) && (x.tier <= cap || (x.tier <= cap + 1 && styleWeight(x) >= 0.8)))
+    .map(x => ({ x, score: styleWeight(x) * 2 - x.tier * 0.35 - x.order * 0.01 + (isFavItem(x.id) ? 0.6 : 0) + rhythmMark(x.id) + Math.random() * 0.05 }))
     .sort((a, b) => b.score - a.score).map(o => o.x);
 }
 
@@ -252,8 +260,8 @@ export function context() {
   const lastEnd = sessions.length ? Math.max(...sessions.map(s => s.end || s.start)) : 0;
   const freshMotor = d.fresh.filter(f => f.motor);
   const c = cur();
-  const dueBacklog = Object.entries(c.items).filter(([id, it]) => overdue(it, now) > 1.3 && MOTOR.has((byId(id) || {}).kind)).length;
-  const dueNow = Object.entries(c.items).filter(([id, it]) => overdue(it, now) >= 0.9 && MOTOR.has((byId(id) || {}).kind)).length;
+  const dueBacklog = Object.entries(c.items).filter(([id, it]) => overdue(it, now) > 1.3 && !ruledOut(id) && MOTOR.has((byId(id) || {}).kind)).length;
+  const dueNow = Object.entries(c.items).filter(([id, it]) => overdue(it, now) >= 0.9 && !ruledOut(id) && MOTOR.has((byId(id) || {}).kind)).length;
   const established = Object.values(c.items).filter(it => it.s >= 7).length;
   const hour = new Date().getHours();
   return {
@@ -291,7 +299,7 @@ function choosePiece(ctx, used) {
 export function choose(kind, ctx, used = new Set(), opts = {}) {
   if (kind === 'piece') return choosePiece(ctx, used);
   const c = cur(), now = ctx.now;
-  const mine = introduced(kind).filter(x => !used.has(x.id));
+  const mine = introduced(kind).filter(x => !used.has(x.id) && !ruledOut(x.id));
   const fmtAgo = t => { const hh = (now - t) / HOUR; return hh < 1 ? 'under an hour ago' : hh < 24 ? Math.round(hh) + ' h ago' : Math.round(hh / 24) + ' days ago'; };
   // 1. something new earlier today, now at least an hour old: a spaced same-day review
   const sameDay = mine.filter(x => ctx.practisedToday(x.id) === 1 && c.items[x.id].intro > now - DAY && now - ctx.firstToday(x.id) > 4 * HOUR);
@@ -300,7 +308,7 @@ export function choose(kind, ctx, used = new Set(), opts = {}) {
     return { item: x, why: 'Same-day review: new ' + fmtAgo(ctx.firstToday(x.id)) + '. Coming back after a gap makes it stick.', tag: 'review' };
   }
   // 2. due reviews, most overdue first (weighted a little toward your styles and your favourites)
-  const dueScore = x => overdue(c.items[x.id], now) + styleWeight(x) * 0.3 + (isFavItem(x.id) ? 0.3 : 0);
+  const dueScore = x => overdue(c.items[x.id], now) + styleWeight(x) * 0.3 + (isFavItem(x.id) ? 0.3 : 0) + rhythmMark(x.id) * 0.5;
   const due = mine.filter(x => overdue(c.items[x.id], now) >= 0.9 && !ctx.practisedToday(x.id))
     .sort((a, b) => dueScore(b) - dueScore(a));
   if (due.length) {
@@ -331,7 +339,7 @@ export function choose(kind, ctx, used = new Set(), opts = {}) {
     }
   }
   // 4. keep things moving: a favourite not done today, else the least recently practised item
-  const keep = mine.filter(x => !ctx.practisedToday(x.id)).sort((a, b) => (isFavItem(b.id) - isFavItem(a.id)) || recall(c.items[a.id], now) - recall(c.items[b.id], now));
+  const keep = mine.filter(x => !ctx.practisedToday(x.id)).sort((a, b) => (isFavItem(b.id) - isFavItem(a.id)) || (rhythmMark(b.id) - rhythmMark(a.id)) || recall(c.items[a.id], now) - recall(c.items[b.id], now));
   if (keep.length) {
     const x = keep[0];
     return { item: x, why: (isFavItem(x.id) ? '★ One of your favourites: practised ' : 'Keep it fresh: practised ') + fmtAgo(c.items[x.id].last) + '.' + (block ? ' No new ' + KIND_NAME[kind] + ' now: ' + block + '.' : ''), tag: 'maintain', fav: isFavItem(x.id) };
@@ -399,9 +407,9 @@ function earPick(ctx, exclude) {
 const TRAINERS = [['callresp', 'finish', 'singplay'], ['rhythmId', 'rhythmDict', 'clock'], ['notenames', 'chartread'], ['neckname', 'nearby'], ['spell', 'theory'], ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']];
 export function trainerPick(not = new Set()) {
   const doneToday = new Set((today().sessions || []).flatMap(s => s.types || []));
-  return TRAINERS.flatMap((g, i) => g.filter(k => !not.has(i) && E.ready(k) && (k !== 'theory' || E.dueCount(k) >= 3)).map(k => {
+  return TRAINERS.flatMap((g, i) => g.filter(k => !not.has(i) && E.ready(k) && rhythmMark(TOOL_OF[k]) >= 0 && (k !== 'theory' || E.dueCount(k) >= 3)).map(k => {
     const m = E.mastery(k), due = E.dueCount(k), days = E.daysSince(k);
-    return { k, group: i, m, due, p: (1 - m / 100) * 0.7 + Math.min(days, 14) / 14 * 0.8 + Math.min(due, 10) / 10 * 0.6 - (doneToday.has(E.SKILLS[k].tool) ? 1 : 0) + Math.random() * 0.3 };
+    return { k, group: i, m, due, p: (1 - m / 100) * 0.7 + Math.min(days, 14) / 14 * 0.8 + Math.min(due, 10) / 10 * 0.6 + rhythmMark(TOOL_OF[k]) * 0.4 - (doneToday.has(E.SKILLS[k].tool) ? 1 : 0) + Math.random() * 0.3 };
   })).sort((a, b) => b.p - a.p)[0];
 }
 
@@ -413,7 +421,7 @@ export function planSession(minutes) {
   let newTaken = false, starters = 0;
   const maxStarters = minutes >= 45 ? 4 : minutes >= 25 ? 3 : 2;
   // which kind gets this session's one new item: the one with the least introduced so far, relative to its size
-  const kinds = ['warm', 'arp', 'tech', 'rhythm', 'tune'].concat((D.DRILLS || []).length ? ['drill'] : [], minutes >= 20 ? ['phrase'] : [], minutes >= 20 && introduced('arp').length >= 4 ? ['changes'] : []);
+  const kinds = ['warm', 'arp', 'tech', 'rhythm', 'tune'].filter(k => k !== 'rhythm' || newCandidates(k).length).concat((D.DRILLS || []).length ? ['drill'] : [], minutes >= 20 ? ['phrase'] : [], minutes >= 20 && introduced('arp').length >= 4 ? ['changes'] : []);
   const share = k => introduced(k).length / Math.max(1, catalog().filter(x => x.kind === k).length) + Math.random() * 0.02;
   const newKind = kinds.slice().sort((a, b) => share(a) - share(b))[0];
   // fewer, longer blocks for beginners; more variety (interleaving) as the player advances
@@ -451,7 +459,7 @@ export function planSession(minutes) {
   const rh = pickItem('rhythm'); if (rh) cands.push(['rhythm', 0.15, rh]);
   const ear1 = earPick(ctx, new Set()); if (ear1) cands.push(['ear', 0.14, { ear: ear1 }]);
   // tuplets and the 16th grid: spaced like the ear trainers, more often when the rhythm skill is weak
-  if (minutes >= 15) cands.push(['gym', 0.1 + (1 - E.mastery('tuplets') / 100) * 0.06, {}]);
+  if (minutes >= 15 && autoGym()) cands.push(['gym', 0.1 + (1 - E.mastery('tuplets') / 100) * 0.06, {}]);
   const tune = pickItem('tune'); if (tune) cands.push(['tune', 0.2, tune]);
   // a piece from your Library you are learning: your own repertoire, so it gets as much room as a tune
   if (minutes >= 15) { const pc = choosePiece(ctx, used); if (pc) { used.add(pc.item.id); cands.push(['piece', pc.tag === 'review' ? 0.2 : 0.18, pc]); } }
@@ -628,7 +636,7 @@ export function alternatives(b, usedIds = []) {
   const areas = [];
   const ear = earPick(ctx, new Set()); if (ear && !EAR_TOOLS.includes(b.type)) areas.push({ m: ear.m, block: toBlock({ kind: 'ear', ear, minutes }), title: 'Ear: ' + E.SKILLS[ear.k].name });
   const tr = trainerPick(); if (tr && E.SKILLS[tr.k].tool !== b.type) areas.push({ m: tr.m, block: toBlock({ kind: 'trainer', trainer: tr, minutes }), title: E.SKILLS[tr.k].name });
-  if (b.type !== 'gym') areas.push({ m: E.mastery('tuplets'), block: toBlock({ kind: 'gym', minutes }), title: 'Rhythm gym' });
+  if (b.type !== 'gym' && autoGym()) areas.push({ m: E.mastery('tuplets'), block: toBlock({ kind: 'gym', minutes }), title: 'Rhythm gym' });
   if (b.type !== 'sightread' && E.SKILLS.reading) areas.push({ m: E.mastery('reading'), block: toBlock({ kind: 'reading', minutes }), title: 'Sight-reading' });
   if (b.type !== 'fretboard') areas.push({ m: E.mastery('fretboard'), block: toBlock({ kind: 'fret', minutes }), title: 'Fretboard notes' });
   areas.sort((a, c) => a.m - c.m).slice(0, 2).forEach(a => { a.block.reason = (a.block.reason || '') + ' Your weakest area right now (' + Math.round(a.m) + '% mastered).'; out.push(a); });
@@ -655,22 +663,22 @@ export function stats() {
   const items = Object.entries(c.items).map(([id, it]) => ({ id, it, x: byId(id) })).filter(o => o.x);
   return {
     learned: items.length,
-    due: items.filter(o => overdue(o.it, now) >= 0.9 && MOTOR.has(o.x.kind)).length,
+    due: items.filter(o => overdue(o.it, now) >= 0.9 && !ruledOut(o.id) && MOTOR.has(o.x.kind)).length,
     strong: items.filter(o => o.it.s >= 21).length,
     byKind: ['warm', 'arp', 'changes', 'tech', 'rhythm', 'tune', 'drill', 'piece', 'phrase', 'lesson'].filter(k => (k !== 'drill' || (D.DRILLS || []).length) && (k !== 'piece' || pieces().length)).map(k => ({ kind: k, name: KIND_NAME[k], n: items.filter(o => o.x.kind === k).length, total: catalog().filter(x => x.kind === k).length }))
   };
 }
 export function upcoming(n = 6) {
   const c = cur(), now = Date.now();
-  return Object.entries(c.items).filter(([id]) => byId(id)).map(([id, it]) => ({ id, name: describeItem(id), dueIn: (it.last + it.s * DAY - now) / DAY, s: it.s }))
+  return Object.entries(c.items).filter(([id]) => byId(id) && !ruledOut(id)).map(([id, it]) => ({ id, name: describeItem(id), dueIn: (it.last + it.s * DAY - now) / DAY, s: it.s }))
     .sort((a, b) => a.dueIn - b.dueIn).slice(0, n);
 }
 /* Everything the planner will treat as a due review at time t (the rule choose() uses), most overdue first */
 export function dueAt(t = Date.now()) {
   const c = cur();
-  return Object.entries(c.items).map(([id, it]) => ({ id, it, x: byId(id) })).filter(o => o.x && overdue(o.it, t) >= 0.9)
+  return Object.entries(c.items).map(([id, it]) => ({ id, it, x: byId(id) })).filter(o => o.x && !ruledOut(o.id) && overdue(o.it, t) >= 0.9)
     .map(o => ({ id: o.id, name: o.x.name, kind: o.x.kind, kindName: KIND_NAME[o.x.kind], recall: recall(o.it, t), overdue: overdue(o.it, t) }))
     .sort((a, b) => b.overdue - a.overdue);
 }
 
-export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, context, planSession, trainerPick, warmDetails, arpDetails, changeDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };
+export default { alternatives, favourites, chooseFav, isFavItem, blockFor, migrate, PACE, prefs, setPrefs, catalog, pieces, itemState, dueInDays, review, previewDays, gradeFromScore, choose, allowedTier, context, planSession, trainerPick, warmDetails, arpDetails, changeDetails, logSession, describeItem, stats, upcoming, dueAt, recall, GRADE_LABEL, focusStyle };
