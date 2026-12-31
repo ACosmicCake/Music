@@ -5,6 +5,7 @@
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.min.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { h } from './core.js';
+import { keepAwake } from '../native.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -97,13 +98,14 @@ export async function openPdf(blob, title, onClose) {
     if (closed) return;
     closed = true;
     io.disconnect(); [...drawn.keys()].forEach(drop);
-    box.remove(); document.removeEventListener('keydown', key);
+    box.remove(); keepAwake(false, 'score'); document.removeEventListener('keydown', key);
     task.destroy();
     if (onClose) onClose();
     if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
   }
   document.addEventListener('keydown', key);
   document.body.append(box);
+  keepAwake(true, 'score'); // both hands are on the guitar while you read
   layout(); label();
   closeBtn.focus();
   return close;

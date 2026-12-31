@@ -5,6 +5,7 @@
    MusicXML (src/notate.js) first, since alphaTab reads scores, not performances. */
 import * as alphaTab from '@coderline/alphatab';
 import { h, tapButton, isMini } from './core.js';
+import { keepAwake } from '../native.js';
 import { parseMidi, midiToDraft } from '../midiread.js';
 import { toMusicXML } from '../notate.js';
 import { editBeat, toggleTie, beatInfo, pitchName, barsToCheck, LENGTHS, setKey, settings as xmlSettings } from '../scoreedit.js';
@@ -393,6 +394,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
       isMini() ? h('span', { class: 'lib-vgroup' }, fixBtn, readBtn) : null),
     h('div', { class: 'lib-vinfo' }, fixTools, followLine, followBars, recLine, recList, checkNote), pane);
   document.body.append(box);
+  keepAwake(true, 'score'); // both hands are on the guitar while you read
 
   const api = new alphaTab.AlphaTabApi(sheet, {
     core: { fontDirectory: BASE + 'font/', engine: 'svg' },
@@ -446,7 +448,7 @@ export async function openScore(blob, { title, kind, tempos, edit, sightread, fi
     if (fo.off) fo.off();
     A.hold('score', false);
     try { api.destroy(); } catch (e) { /* already gone */ }
-    box.remove(); document.removeEventListener('keydown', key);
+    box.remove(); keepAwake(false, 'score'); document.removeEventListener('keydown', key);
     if (onClose) onClose();
     if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
   };
