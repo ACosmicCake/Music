@@ -17,6 +17,7 @@ export const RELATED = {
   progressions: ['changes', 'chords', 'repertoire', 'chartread'],
   scales: ['drone', 'scalewarm', 'explorer'],
   drone: ['scales', 'scalewarm', 'constraint'],
+  rhythmtrain: ['gym', 'rhythms', 'rhythmdict'],
   rhythms: ['gym', 'rhythmdict', 'rhythmid', 'twodrums', 'metronome'],
   gym: ['tightrope', 'twodrums', 'parrot', 'rhythms'],
   rhythmid: ['rhythms', 'rhythmdict', 'gym'],

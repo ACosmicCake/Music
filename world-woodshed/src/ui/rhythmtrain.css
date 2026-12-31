@@ -1,0 +1,40 @@
+/* Smart rhythm: the card that picks, and What to train (src/tools/rhythmtrain.js) */
+.rt-card { border-top: 4px solid var(--brass); }
+.rt-list.blocks.static .bmain { grid-template-columns: minmax(0, 1fr) auto auto; }
+.rt-list .btext { cursor: default; }
+.rt-acts { display: flex; gap: 4px; }
+.rt-acts .mbtn { width: 36px; height: 36px; }
+.rt-acts .mbtn[aria-pressed="true"] { background: var(--brass); color: var(--surface); }
+.rt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; }
+.rt-open { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 44px; align-content: center; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rt-group, .rt-groups > .rt-row { border-top: 1px solid var(--line); }
+.rt-kids { padding-left: 16px; }
+.rt-tri { width: auto; min-width: 92px; }
+.rt-tri[data-mark="1"] { border-color: var(--brass); font-weight: 700; }
+.rt-tri[data-mark="-1"] { color: var(--muted); text-decoration: line-through; }
+.endrow .endwent { grid-column: 2 / -1; }
+
+/* a phone: Start above the list, the buttons beside the reason */
+@media (max-width: 520px) {
+  html:not(.mini) .rt-card .rt-foot { order: 1; }
+  html:not(.mini) .rt-card .rt-list, html:not(.mini) .rt-card .rt-list ~ p { order: 2; }
+  html:not(.mini) .rt-list.blocks.static .bmain { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+  html:not(.mini) .rt-list .btext { display: contents; }
+  html:not(.mini) .rt-list .btext > .small { grid-row: 2; }
+  html:not(.mini) .rt-list .mono { grid-row: 1; grid-column: 2; text-align: right; }
+  .rt-acts { grid-row: 2; grid-column: 2; }
+}
+
+/* the mini layout: a line each, scrolling in their own box, Start in the dock */
+html.mini .rt-card { border-top: 0; gap: 4px; }
+html.mini .rt-card > h2, html.mini .rt-foot { display: none; }
+html.mini .rt-times { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+html.mini .rt-times .chip { padding: 0; min-width: 0; min-height: 36px; justify-content: center; text-align: center; }
+html.mini .rt-list { overflow-y: auto; max-height: calc(var(--room) - 92px); }
+html.mini .rt-list.blocks.static .bmain { grid-template-columns: minmax(0, 1fr) 34px; min-height: 40px; }
+html.mini .rt-list .btext { min-height: 40px; }
+html.mini .rt-what > p { font-size: 0.8rem; }
+html.mini .rt-open { flex-wrap: nowrap; }
+html.mini .rt-open .small { display: none; }
+html.mini .rt-kids { padding-left: 8px; }
+html.mini .rt-tri { min-width: 0; width: 88px; padding: 0 2px 0 6px; font-size: 0.85rem; }

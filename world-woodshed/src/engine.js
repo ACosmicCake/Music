@@ -508,6 +508,12 @@ function record(skill, itemId, correct, opts = {}) {
   return it;
 }
 
+/* When an item would come back, in whole days (0: later today), if it went right or not */
+function previewBack(skill, itemId, correct) {
+  const it = skillState(skill).items[itemId];
+  return Math.round(BOX_MS[correct ? Math.min(BOX_MS.length - 1, (it ? it.box : 0) + 1) : 0] / DAY);
+}
+
 /* ---------- Mastery & unlocking ---------- */
 function mastery(skill) {
   const ss = skillState(skill), u = universe(skill);
@@ -584,6 +590,7 @@ function pick(skill, pool, opts = {}) {
       if (it.due <= n) w += 1.4;
       if (it.n < 3) w += 0.6;
     }
+    if (opts.weight) w *= opts.weight(x);
     const ri = rec.indexOf(x.id);
     if (ri >= 0) w *= ri === rec.length - 1 ? 0.02 : 0.35;
     return w;
@@ -1065,7 +1072,9 @@ function session() {
   return s;
 }
 function startSession(src) {
+  // rhythm: made by the rhythm trainer; endless: it goes on until stopped; away: without the guitar
   state.session = {
+    ...(src.rhythm ? { rhythm: true } : {}), ...(src.endless ? { endless: true } : {}), ...(src.away ? { away: true } : {}),
     id: uid('s'), routineId: src.id || null, name: src.name, started: Date.now(), lastTick: Date.now(),
     paused: false, idx: 0,
     blocks: src.blocks.map(b => Object.assign(JSON.parse(JSON.stringify(b)), { elapsed: 0, done: false, skipped: false }))
@@ -1111,7 +1120,7 @@ export default {
   listSongs, getSong, saveSong, deleteSong, listTunes, getTune, saveTune, deleteTune, saveScale, deleteScale, listRhythms, saveRhythm, deleteRhythm, listSetups, getSetup, saveSetup, deleteSetup, pinSetup, readWith, listStudies, getStudy, saveStudy, deleteStudy, getMelody, saveMelody, deleteMelody,
   listLibrary, getLibEntry, saveLibEntry, deleteLibEntry, removeLibFile,
   SKILLS, CAT_NAMES, STRINGS, TUNINGS, guitar, setGuitar, FOCUS, init, get state() { return state; }, onChange, emit,
-  ready, universe, unlocked, unlockedTier, levelProgress, pick, record, mastery, dueCount, daysSince, itemLabel,
+  ready, universe, unlocked, unlockedTier, levelProgress, pick, record, previewBack, mastery, dueCount, daysSince, itemLabel,
   weakItems, confusions, lastNDays, streak, streaks, trend, regionOfWeek, setRegionWeek, regionScore,
   makeRoutine, routineToday, blockProgress, placementPlan, finishPlacement,
   gameScores, addGameScore, gameRank, techState, techVar, techResult, techCount, setTechBpm, anchor, setAnchor, setSetting, touch, addTime, outside, addScaleTime, resetAll, saveNow, storageUse, exportBackup, importBackup,

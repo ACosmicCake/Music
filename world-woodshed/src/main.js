@@ -36,6 +36,7 @@ import './tools/composing.js';
 import './tools/composing2.js';
 import './tools/compwrite.js';
 import './tools/rhythmdict.js';
+import './tools/rhythmtrain.js';
 import './tools/changes.js';
 import './tools/neck.js';
 import './tools/singplay.js';

@@ -20,6 +20,7 @@ export const SHORT = {
   lighthouse: 'Name degrees before the ships hit the rocks',
   rhythms: 'Rhythms of the world to play and test',
   gym: 'Tuplets, polyrhythms, 16ths and Dalcroze',
+  rhythmtrain: 'The app picks what to work on in rhythm',
   rhythmdict: 'Hear a bar, write it on a grid',
   rhythmid: 'Hear two cycles, name the rhythm',
   clock: 'Keep the beat when the click stops',
