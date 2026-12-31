@@ -223,7 +223,7 @@ export function dalcrozeView(holder, ex, ctx, o) {
     const tick = () => { if (cur) tl.head(cur.j + (A.heard() - beatHeard) / cur.dur); rafId = requestAnimationFrame(tick); };
     loop.start(); rafId = requestAnimationFrame(tick); ctx.setActive(true);
     running = mode;
-    practiceBtn.textContent = mode === 'practice' ? '■ Stop' : '▶ Practise';
+    practiceBtn.textContent = '■ Stop'; // in a test too: the dock keeps the screen on and Escape stops while its button says so
     testBtn.disabled = mode === 'test';
     if (ctlBtns) ctlBtns.hidden = mode !== 'practice';
     stopFn = () => { if (ctlBtns) { ctlBtns.hidden = true; asked.textContent = ''; } loop.stop(); cancelAnimationFrame(rafId); pad.cleanup(); padHolder.innerHTML = ''; running = null; practiceBtn.textContent = '▶ Practise'; testBtn.disabled = false; };
@@ -256,6 +256,6 @@ export function dalcrozeView(holder, ex, ctx, o) {
         ok && score >= 0.85 ? h('button', { class: 'btn small brass', onclick: () => { setBpm(bpm + 4); go('test'); } }, '+4 bpm and again') : ''));
     }
   }
-  practiceBtn.onclick = () => (running === 'practice' ? stop() : go('practice'));
+  practiceBtn.onclick = () => (running ? stop() : go('practice'));
   testBtn.onclick = () => go('test');
 }

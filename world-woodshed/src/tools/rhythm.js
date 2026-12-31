@@ -528,7 +528,7 @@ tool('rhythms', {
         },
         onEnd: finish
       });
-      loop.start(); ctx.setActive(true);
+      loop.start(); playBtn.textContent = '■ Stop'; ctx.setActive(true);
       function finish() {
         const ts = targetSteps(r);
         let minGap = r.steps;
