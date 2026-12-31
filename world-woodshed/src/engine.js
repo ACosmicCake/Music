@@ -229,6 +229,7 @@ let storageNote = 'Saved on this device';
 function loadLocal() {
   try {
     const raw = localStorage.getItem(LS_KEY);
+    lastText = raw; wipeSeen = localStorage.getItem(WIPE_KEY);
     if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) state = Object.assign(freshState(), migrate(s, DEV)); }
   } catch (e) { /* storage unavailable */ }
   keys = keyCache(state);
@@ -257,11 +258,42 @@ function markSave(store, ok, err, quiet) {
 }
 function saveLocal() {
   clearTimeout(localTimer); localTimer = null; lastLocal = Date.now();
+  if (!foldTab(document.visibilityState === 'hidden')) return; // erased in another tab: this copy must not bring it back
   const json = JSON.stringify(state);
   // a failure here is announced once the IndexedDB copy has settled, so the banner says the right thing first time
-  try { localStorage.setItem(LS_KEY, json); markSave('local', true); } catch (e) { markSave('local', false, e, true); }
+  try { localStorage.setItem(LS_KEY, json); lastText = json; markSave('local', true); } catch (e) { markSave('local', false, e, true); }
   idbPut(json);
 }
+
+/* The app open twice on this device (two tabs, or the installed app and a tab) shares one saved copy, and each used
+   to write its own over the other's, so what was practised in one was lost. A save that isn't the one this tab wrote
+   or read last came from another tab: it is folded in before this tab writes, when it arrives while this tab is on
+   screen, and when this tab comes back on screen. theirs: the running session is taken from it too, as this tab was
+   out of sight. Returns false when the progress was erased or replaced there, and this tab starts again from that. */
+const WIPE_KEY = LS_KEY + '-wiped';
+let lastText = null, wipeSeen = null, gone = false;
+function foldTab(theirs) {
+  if (gone) return false;
+  let raw = null, wipe = null;
+  try { raw = localStorage.getItem(LS_KEY); wipe = localStorage.getItem(WIPE_KEY); } catch (e) { return true; }
+  if (wipe !== wipeSeen) { gone = true; if (typeof location !== 'undefined' && location.reload) location.reload(); return false; }
+  if (!raw || raw === lastText) return true;
+  lastText = raw;
+  try {
+    const o = JSON.parse(raw);
+    if (!o || o.v !== 1) return true;
+    const other = migrate(o, DEV), before = JSON.stringify(state.session || null);
+    stampKeys(state, keys);
+    const next = Object.assign(freshState(), merge(state, other, { sameDevice: true }));
+    if (theirs) next.session = other.session || null;
+    const was = digest(state);
+    replaceState(next); keys = keyCache(state);
+    if (digest(state) !== was || JSON.stringify(state.session || null) !== before) { applyNames(state.settings.noteNames); applyTuning(guitar().tuning, guitar().capo); emit(); }
+  } catch (e) { /* not readable: this tab's own copy is written over it */ }
+  return true;
+}
+/* The progress here was erased or put back from a backup: other tabs must take it as it is, not merge theirs into it */
+function wiped() { wipeSeen = uid('w'); try { localStorage.setItem(WIPE_KEY, wipeSeen); lastText = localStorage.getItem(LS_KEY); } catch (e) { /* storage unavailable */ } }
 
 /* Writing the whole state is the app's heaviest regular work (a running session saves every few seconds), so
    saves that come close together are written once: at most every SAVE_GAP, and always when the page is hidden
@@ -271,7 +303,7 @@ let localTimer = null, lastLocal = 0;
 function saveSoon() {
   if (!health.local) return saveLocal(); // while saves fail, try each one, so the banner clears at once
   if (localTimer) return;
-  const wait = Math.max(0, SAVE_GAP - (Date.now() - lastLocal));
+  const wait = Math.max(0, Math.min(SAVE_GAP, SAVE_GAP - (Date.now() - lastLocal))); // never longer, even when the clock was set back
   if (!wait) return saveLocal();
   localTimer = setTimeout(saveLocal, wait);
 }
@@ -356,7 +388,7 @@ function importBackup(obj, mode = 'merge') {
   // restoring a backup from before "erase every device" brings it back: it is dated after the erase, not dropped
   // by it (merging one, as a sync file or the GitHub sync does, still obeys the erase)
   if (mode === 'replace' && state.resetAt && !(m.resetAt >= state.resetAt)) m.resetAt = state.resetAt;
-  if (mode === 'replace') { replaceState(Object.assign(freshState(), m)); keys = keyCache(state); applyNames(state.settings.noteNames); applyTuning(guitar().tuning, guitar().capo); scheduleSave(100); emit(); return true; }
+  if (mode === 'replace') { wiped(); replaceState(Object.assign(freshState(), m)); keys = keyCache(state); applyNames(state.settings.noteNames); applyTuning(guitar().tuning, guitar().capo); scheduleSave(100); saveLocal(); emit(); return true; }
   return adopt(m);
 }
 
@@ -428,8 +460,12 @@ async function flush() {
   saving = false;
   if (pendingSave) { pendingSave = false; flush(); }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveLocal(); flush(); } });
-if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => saveNow());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveLocal(); flush(); } else foldTab(true); });
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', () => saveNow());
+  // another tab saved: one on screen follows at once, one out of sight when it is next looked at or saves
+  window.addEventListener('storage', ev => { if ((ev.key === LS_KEY || ev.key === WIPE_KEY) && document.visibilityState !== 'hidden') foldTab(false); });
+}
 
 /* ---------- Dates & history ---------- */
 // the practice day, which ends at 1 am (src/day.js)
@@ -900,6 +936,7 @@ function touch() { scheduleSave(); emit(); }
    devices and the synced copy when they next sync. Otherwise only this device is cleared, and the caller
    disconnects sync first, or the next sync would bring it all back. */
 function resetAll(everywhere) {
+  wiped();
   const next = freshState();
   if (everywhere) next.resetAt = Date.now(); else if (state.resetAt) next.resetAt = state.resetAt;
   replaceState(next); keys = keyCache(state);

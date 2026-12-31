@@ -358,7 +358,7 @@ function dropDeleted(obj, tomb, prefix) {
 }
 
 /* Combine two copies of the state. `local` is this device's copy: its device-only settings are kept. */
-export function merge(local, remote) {
+export function merge(local, remote, { sameDevice = false } = {}) { // sameDevice: another tab's copy, whose device settings are this device's too
   if (!isObj(remote)) return local;
   if (!isObj(local)) return remote;
   let a = local, b = remote;
@@ -419,7 +419,7 @@ export function merge(local, remote) {
   const st = mergeKeyed(a.settings, b.settings, (a.keyT || {}).settings, (b.keyT || {}).settings, bNewer);
   out.settings = st.out;
   out.keyT = { settings: st.t, prefs: mergeKeyed(a.cur && a.cur.prefs, b.cur && b.cur.prefs, (a.keyT || {}).prefs, (b.keyT || {}).prefs, bNewer).t };
-  DEVICE_SETTINGS.forEach(k => { if (a.settings && k in a.settings) out.settings[k] = a.settings[k]; else delete out.settings[k]; });
+  if (!sameDevice) DEVICE_SETTINGS.forEach(k => { if (a.settings && k in a.settings) out.settings[k] = a.settings[k]; else delete out.settings[k]; });
   return out;
 }
 
