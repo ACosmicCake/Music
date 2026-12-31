@@ -58,6 +58,7 @@ export function trainCard({ dock, what } = {}) {
       h('div', { class: 'chips rt-times', role: 'group', 'aria-label': 'How long' }, LENGTHS.map(m => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(m === min), 'aria-label': m ? m + ' minutes' : 'Until I stop', onclick: () => { E.setSetting('rhythmMinutes', m); draw(); } }, m ? m + (isMini() ? '' : ' min') : isMini() ? '∞' : 'Until I stop'))),
       p.blocks.length ? h('ol', { class: 'blocks static smartlist rt-list' }, p.blocks.map(row))
         : h('p', { text: E.state.settings.rhythmOnly ? 'Nothing is marked More yet, or it needs the guitar. Mark something in What to train, or switch off Only what I marked More.' : 'Everything is marked Never. Put something back in What to train.' }),
+      p.blocks.length && !isMini() ? h('p', { class: 'small muted', text: 'Tap ＋ for more of an exercise: it turns orange and comes up about three times as often. ✕ means never.' }) : null,
       p.blocks.length && !min ? h('p', { class: 'small muted', text: 'Then it goes on, one at a time, until you finish.' }) : null,
       p.blocks.length && min && p.short ? h('p', { class: 'small', text: 'What you left on fills ' + p.minutes + ' of ' + min + ' minutes.' }) : null,
       what ? pick('What to train', what, 'What to train') : null,
@@ -94,7 +95,7 @@ function whatToTrain(changed) {
   function draw() {
     card.replaceChildren(...[
       h('h2', { text: 'What to train' }),
-      h('p', { class: 'small muted', text: 'More comes up about three times as often, Never not at all, here and in the sessions on Practice. One exercise counts before its group, so you can keep one from a group that is off.' }),
+      h('p', { class: 'small muted', text: 'More (orange) comes up about three times as often, Never not at all, here and in the sessions on Practice. One exercise counts before its group, so you can keep one from a group that is off.' }),
       flip('rhythmOnly', 'Only what I marked More'), flip('rhythmNoGuitar', 'No guitar with me'),
       h('div', { class: 'rt-groups' }, Object.entries(GROUPS).map(([g, name]) => {
         if (g !== 'world') return leaves[g].length > 1 ? group('g:' + g, name, leaves[g].map(x => x[0]), () => leaves[g].map(x => leaf(...x))) : leaf('g:' + g, name);

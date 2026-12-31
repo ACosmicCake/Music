@@ -39,6 +39,8 @@ function figure(key, parts) {
 }
 const one = (dur, o = {}) => [[Object.assign({ dur }, o)]];
 const SAY = ['off', 'on', 'more'];
+// said wherever switches have three states
+const ORANGE = 'Tap once for on. Tap again for orange: it comes more often. A third tap turns it off.', orange = () => h('p', { class: 'small muted sb-orange', text: ORANGE });
 
 /* o: { get() the cfg, set(cfg, { music }), bad() a Set of features with no place now, keep() the groups Surprise me
    leaves alone, setKeep(list), extra: { how: [elements] } } */
@@ -95,6 +97,7 @@ export function ReadBoard(o) {
       draw: c => {
         const val = (part, k, name, svg, feature) => chip(part + k, svg, c[part][k], v => taking(setVal(o.get(), part, k, v)), { three: true, name, feature });
         return [
+          orange(),
           chips(VALUES.map(([k, n]) => val('vals', k, n + ' notes', figure('v' + k, one(k)), 'v:' + k)), DOTTED.map(([k, n]) => val('dots', k, n + ' notes', figure('d' + k, one(k, { dot: true })), 'd:' + k))),
           row('Triplets', chips(TRIPLETS.map(([k, n]) => val('trips', k, n, figure('t' + k, [[1, 2, 3].map(() => ({ dur: k, tup: 3 }))]))))),
           c.times.some(t => !t.endsWith('/8')) ? row('Notes may start on', chips(['1', 'e', '&', 'a'].map(k => chip('st' + k, k, c.starts[k], v => change(sub('starts', k, v)), { three: true, name: 'Start on ' + (k === '1' ? 'the beat' : '“' + k + '”') })))) : '',
@@ -102,7 +105,7 @@ export function ReadBoard(o) {
       } },
     figures: { name: 'Rhythm figures', say: c => { const n = figureCount(c); return (n ? n + ' on' : 'None') + (c.sync ? ', ' + ['', 'a little', 'some', 'a lot of'][c.sync] + ' syncopation' : ''); },
       draw: c => [
-        amount('sync', 'Syncopation', c.sync, v => taking(setAmount(o.get(), 'sync', v))),
+        amount('sync', 'Syncopation', c.sync, v => taking(setAmount(o.get(), 'sync', v))), orange(),
         ...FAMILIES.map(fam => {
           const n = fam.figs.filter(f => c.figs[f.id]).length, all = n === fam.figs.length;
           return h('details', { class: 'sb-fam', open: famOpen.has(fam.id) ? true : null, ontoggle: e => { if (e.target.open) famOpen.add(fam.id); else famOpen.delete(fam.id); } },
@@ -151,7 +154,7 @@ export function ReadBoard(o) {
         row('Place', h('select', { 'data-k': 'place', 'aria-label': 'Place on the neck', onchange: e => change({ place: e.target.value, lo: null, hi: null }) }, PLACES.map(p => h('option', { value: p.id, selected: p.id === c.place ? true : null, text: p.name })))),
         row('Strings', chips(STRING_NAMES.map((n, i) => chip('str' + i, n, c.strings.includes(i) ? 1 : 0, v => { const l = v ? c.strings.concat(i).sort() : c.strings.filter(x => x !== i); if (l.length) change({ strings: l }); else toast('At least one string stays on.'); }, { name: ['Low E', 'A', 'D', 'G', 'B', 'High E'][i] + ' string' })))),
         rangeRow(c),
-        c.ex === 'melody' ? row('Jumps', chips(JUMPS.map(([k, n]) => chip('j' + k, n, c.jumps[k], v => change(sub('jumps', k, v)), { three: true, feature: 'j:' + k })))) : '',
+        c.ex === 'melody' ? row('Jumps', chips(JUMPS.map(([k, n]) => chip('j' + k, n, c.jumps[k], v => change(sub('jumps', k, v)), { three: true, feature: 'j:' + k }))), ORANGE) : '',
         c.ex === 'melody' ? row('Shape', seg('shape', 'Shape', [['mixed', 'Mixed'], ['steps', 'Scales'], ['broken', 'Arpeggios'], ['zigzag', 'Zigzag']], c.shape, v => change({ shape: v }))) : '',
         row('Ledger lines', seg('ledger', 'Ledger lines', [[0, 'Off'], [1, 'On'], [2, 'More']], c.ledger, v => change({ ledger: v }))),
         h('details', { class: 'sb-fam', open: famOpen.has('neck') ? true : null, ontoggle: e => { if (e.target.open) { famOpen.add('neck'); if (!e.target.querySelector('svg')) e.target.append(...neck(o.get())); } else famOpen.delete('neck'); } },
@@ -220,7 +223,7 @@ export function ReadBoard(o) {
       }
     });
     fb.mark(marks);
-    return [h('p', { class: 'small muted', text: 'A tap makes a note come more often (gold), a second leaves it out, a third brings it back. A note on two strings is the same note.' }), fb.el,
+    return [h('p', { class: 'small muted', text: 'A tap makes a note come more often (orange), a second leaves it out, a third brings it back. A note on two strings is the same note.' }), fb.el,
       Object.keys(c.tones).length ? h('button', { type: 'button', class: 'btn small ghost', 'data-k': 'tonesback', onclick: () => change({ tones: {} }) }, 'All as they were') : ''];
   }
 
