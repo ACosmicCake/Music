@@ -1,4 +1,5 @@
 import { scoreTaps, steadyDelay } from '../tapscore.js';
+import { keepAwake } from '../native.js';
 import D from '../data.js';
 import A from '../audio.js';
 import { kitFor, prepare } from '../drumkit.js';
@@ -658,8 +659,8 @@ tool('metronome', {
     let calLoop = null, calPad = null;
     const click = ClickCard(); body.append(click.el);
     if (isMini()) ctx.dock({ play: click.go, extra: [click.tap] });
-    const offKeep = onKeep(() => ctx.setActive(Click.on));
-    ctx.setActive(Click.on);
+    const follow = () => { ctx.setActive(Click.on); keepAwake(Click.on, 'metronome'); }, offKeep = onKeep(follow);
+    follow();
 
     const cal = h('div', { class: 'card mn-aside' }); body.append(cal);
     const calInfo = h('p', { class: 'small' });
@@ -687,6 +688,6 @@ tool('metronome', {
       } });
       calLoop.start();
     };
-    return () => { offKeep(); click.cleanup(); phones.cleanup(); if (calLoop) calLoop.stop(); if (calPad) calPad.cleanup(); };
+    return () => { offKeep(); keepAwake(false, 'metronome'); click.cleanup(); phones.cleanup(); if (calLoop) calLoop.stop(); if (calPad) calPad.cleanup(); };
   }
 });

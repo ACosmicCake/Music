@@ -14,7 +14,7 @@ import * as Songs from './songs.js';
 import { addBtn } from './things.js';
 import Cur from '../curriculum.js';
 import E from '../engine.js';
-import { shareBlob, saveBlob, openBlob, isNative } from '../native.js';
+import { shareBlob, saveBlob, openBlob, isNative, keepAwake } from '../native.js';
 import { zipBlob } from '../zip.js';
 import * as Saved from '../takesaved.js';
 import { fileName } from '../recorder.js';
@@ -640,7 +640,7 @@ function viewer(pages, start) {
   const next = h('button', { class: 'btn small', 'aria-label': 'Next page', onclick: () => show(at + 1) }, '›');
   const zoomBtn = h('button', { class: 'btn small', onclick: () => { zoom = zoom >= 3 ? 1 : zoom + 1; setZoom(); } });
   const close = () => {
-    box.remove(); document.removeEventListener('keydown', key); closeViewer = null;
+    box.remove(); keepAwake(false, 'score'); document.removeEventListener('keydown', key); closeViewer = null;
     if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
   };
   if (closeViewer) closeViewer();
@@ -665,6 +665,7 @@ function viewer(pages, start) {
   };
   document.addEventListener('keydown', key);
   document.body.append(box);
+  keepAwake(true, 'score'); // both hands are on the guitar while you read
   if (pages.length === 1) [prev, count, next].forEach(el => { el.hidden = true; });
   setZoom(); show(at);
   closeBtn.focus();
