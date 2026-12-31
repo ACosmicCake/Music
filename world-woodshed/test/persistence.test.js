@@ -350,3 +350,46 @@ describe('loading a save from every past format', () => {
     expect(E.state.skills).toEqual({});
   });
 });
+
+describe('the app open in two tabs', () => {
+  it('keeps what was practised in both, whichever saves last', async () => {
+    const a = await boot(), b = await boot();
+    b.record('intervals', 'P5:up', true); b.addTime(300, 'degrees'); b.setSetting('fromB', 2); b.saveNow();
+    a.record('chords', 'maj', true); a.setSetting('fromA', 3); a.saveNow();
+    const c = await boot();
+    expect(c.state.skills.intervals.items['P5:up'].n).toBe(1);
+    expect(c.state.skills.chords.items.maj.n).toBe(1);
+    expect(c.state.settings).toMatchObject({ fromA: 3, fromB: 2 });
+  });
+  it('takes a device setting (the screen, the mic) from the tab that changed it last', async () => {
+    const a = await boot(); a.setSetting('micSensitivity', 1); a.saveNow();
+    const b = await boot(); await tick();
+    b.setSetting('micSensitivity', 5); b.saveNow();
+    a.record('chords', 'maj', true); a.saveNow();
+    expect((await boot()).state.settings.micSensitivity).toBe(5);
+  });
+  it('does not bring back progress erased in the other tab', async () => {
+    const a = await boot(); a.record('chords', 'maj', true); a.saveNow();
+    const b = await boot(); b.resetAll();
+    a.record('chords', 'maj', true); a.saveNow();
+    expect((await boot()).state.skills.chords).toBeUndefined();
+  });
+  it('settles: two tabs that hold the same progress stop writing', async () => {
+    const a = await boot(), b = await boot();
+    a.record('chords', 'maj', true); a.saveNow(); b.record('chords', 'min', true); b.saveNow(); a.touch(); a.saveNow();
+    const { digest } = await import('../src/sync.js');
+    b.touch(); b.saveNow();
+    expect(digest(a.state)).toBe(digest(b.state));
+  });
+});
+
+describe('a clock set back', () => {
+  it('still saves within a couple of seconds', async () => {
+    const E = await boot();
+    vi.useFakeTimers(); const now = Date.now();
+    vi.setSystemTime(now + 86400000); E.record('chords', 'maj', true); E.saveNow();
+    vi.setSystemTime(now); E.record('chords', 'maj', true);
+    vi.advanceTimersByTime(2100);
+    expect(JSON.parse(localStorage.getItem(LS_KEY)).skills.chords.items.maj.n).toBe(2);
+  });
+});
