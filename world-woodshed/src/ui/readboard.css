@@ -1,5 +1,5 @@
 /* Sight-reading: the switchboard (src/ui/readboard.js) and the setups above the staff (src/ui/readdesk.js).
-   Every switch is at least 44 px high. Off: an outline; on: black; more: gold; dashed: on, with no place to come now. */
+   Every switch is at least 44 px high. Off: an outline; on: black; more: orange; dashed: on, with no place to come now. */
 
 /* ---------- the row of setups ---------- */
 .sd-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 2px 0; }
@@ -54,7 +54,7 @@ label.sd-row > span { display: grid; }
 .sb-chev { flex: none; color: var(--muted); transition: transform .15s; }
 .sb-head[aria-expanded="true"] .sb-chev { transform: rotate(180deg); }
 .sb-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 14px 16px; min-width: 0; }
-.sb-body > .row { margin: 0; }
+.sb-body > .row, .sb-orange { margin: 0; }
 
 .sb-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .sb-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
