@@ -312,7 +312,7 @@ tool('gym', {
         const tick = () => { if (curBar) tl.head((A.heard() - barStart) / beatDur()); rafId = requestAnimationFrame(tick); };
         loop.start(); rafId = requestAnimationFrame(tick); ctx.setActive(true);
         running = mode;
-        practiceBtn.textContent = mode === 'practice' ? '■ Stop' : '▶ Practise';
+        practiceBtn.textContent = '■ Stop'; // in a test too: the dock keeps the screen on and Escape stops while its button says so
         testBtn.disabled = mode === 'test';
         stopFn = () => { loop.stop(); cancelAnimationFrame(rafId); pad.cleanup(); padHolder.innerHTML = ''; running = null; practiceBtn.textContent = '▶ Practise'; testBtn.disabled = false; };
         function finish() {
@@ -355,7 +355,7 @@ tool('gym', {
               ok && score >= 0.85 ? h('button', { class: 'btn small brass', onclick: () => { setBpm(bpm + 4); go('test'); } }, '+4 bpm and again') : ''));
         }
       }
-      practiceBtn.onclick = () => (running === 'practice' ? stop() : go('practice'));
+      practiceBtn.onclick = () => (running ? stop() : go('practice'));
       testBtn.onclick = () => go('test');
     }
     const want = gymById((ctx.params || {}).ex);
