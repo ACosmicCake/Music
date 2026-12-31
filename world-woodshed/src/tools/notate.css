@@ -5,7 +5,7 @@
 .nt-opts { display: flex; flex-wrap: wrap; gap: 10px 16px; }
 .nt-opts .seg, .nt-durs { flex-wrap: wrap; border-radius: 14px; }
 .nt-rec { min-width: 120px; }
-.nt-rec.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+.nt-rec.on { background: var(--bad); border-color: var(--bad); color: var(--on-gold); }
 .nt-heard { font-size: 1.1rem; font-weight: 500; }
 .nt-status { min-height: 1.4em; margin: 0; }
 .nt-setup .micmeter { color: var(--patina); }

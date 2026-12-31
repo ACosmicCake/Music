@@ -97,7 +97,7 @@ export function quizPage(body, ctx, skill) {
     const btn = (v, name, text) => h('button', { class: 'chip', 'aria-pressed': v === level ? 'true' : 'false', title: text, onclick: () => { level = v; E.setSetting('composeLevel', Object.assign({}, E.state.settings.composeLevel || {}, { [skill]: v })); drawSetup(); next(); } }, name + (v > open ? ' 🔒' : ''));
     const now = level ? levels[level - 1] : null;
     setup.replaceChildren(h('h3', { text: 'Level' }), h('div', { class: 'chips' }, btn(0, 'Everything open', ''), ...levels.map(l => btn(l.tier, l.tier + '. ' + l.name, l.text))),
-      h('p', { class: 'small', text: now ? now.text + (now.tier > open ? ' Not open yet, but you can try it.' : '') : 'Levels 1 to ' + open + ' mixed, what you miss first. ' + (open < levels.length ? E.levelProgress(skill).text : 'Every level is open.') }));
+      h('p', { class: 'small', text: now ? now.text + (now.tier > open ? ' Not open yet, but you can try it.' : '') : 'Levels 1 to ' + open + ' mixed, what you miss first. ' + (open < levels.length ? E.levelProgress(skill).text + ' You can try a 🔒 level any time.' : 'Every level is open.') }));
   }
   function next() {
     A.fresh();

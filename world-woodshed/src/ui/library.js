@@ -7,7 +7,7 @@
 import './library.css';
 import * as L from '../library.js';
 import { STATUSES, KIND_LABEL, SCORE_KINDS, sizeLabel } from '../library.js';
-import { view, h, ui, go, toast, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks, isMini } from './core.js';
+import { view, h, ui, go, toast, askHere, renderTabs, teardown, focusView, PAGES, TOOLS, ICONS, TABS, openTool, tool, remember, upTab, ROUTES, hooks, isMini } from './core.js';
 import { parts } from './lines.js';
 import { thing } from '../things.js';
 import * as Songs from './songs.js';
@@ -284,11 +284,10 @@ function improvisations(list) {
       acts.append(p.btn); row.append(p.bar);
     }
     acts.append(h('button', { class: 'btn small ghost', 'aria-label': 'Delete ' + e.title, onclick: () => {
-      if (row.querySelector('.confirm')) return;
       const c = h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + e.title + '"? The recording goes for good.' }),
         h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'),
           h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(e.id); row.remove(); dl.refresh(); toast('Deleted'); } }, 'Delete')));
-      row.append(c);
+      askHere(row, c);
     } }, 'Delete'));
     row.prepend(h('label', { class: 'lib-tick' }, tick), tile, acts); // the player's line, when there is one, under them
     rows.append(row);
@@ -478,9 +477,8 @@ export function entryPage(id, opts = {}) {
   // delete
   const delWrap = h('div', { class: 'stack' });
   delWrap.append(h('button', { class: 'btn small danger', onclick: () => {
-    if (delWrap.querySelector('.confirm')) return;
     const n = (L.getEntry(id) || e).files.length;
-    delWrap.append(h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + tIn.value + '"' + (n ? ' and its ' + (n === 1 ? 'file' : n + ' files') : '') + ' from every device?' }),
+    askHere(delWrap, h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + tIn.value + '"' + (n ? ' and its ' + (n === 1 ? 'file' : n + ' files') : '') + ' from every device?' }),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: ev => ev.currentTarget.closest('.confirm').remove() }, 'Keep it'),
         h('button', { class: 'btn small danger', onclick: async () => { await L.deleteEntry(id); toast('Deleted'); upTab('library'); } }, 'Delete'))));
   } }, 'Delete this song'));
@@ -497,8 +495,7 @@ function looseSong(song) {
     h('div', { class: 'spread' }, h('button', { class: 'btn ghost small rh-back', onclick: () => upTab('library') }, '← Songs'), h('span', { class: 'eyebrow', text: 'Song' })),
     h('h1', { text: song.title }), h('div', { class: 'row' }, Songs.practiseBtn(song))));
   const del = h('div', { class: 'stack' }, rec ? h('button', { class: 'btn small danger', onclick: () => {
-    if (del.querySelector('.confirm')) return;
-    del.append(h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + song.title + '" and its loops, sections and notes?' }),
+    askHere(del, h('div', { class: 'confirm' }, h('span', { class: 'small', text: 'Delete "' + song.title + '" and its loops, sections and notes?' }),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: ev => ev.currentTarget.closest('.confirm').remove() }, 'Keep it'),
         h('button', { class: 'btn small danger', onclick: () => { E.deleteSong(rec.id); deleteAudio(rec.id); toast('Recording deleted'); upTab('library'); } }, 'Delete'))));
   } }, 'Delete the recording') : '');

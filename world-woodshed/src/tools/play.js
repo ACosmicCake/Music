@@ -5,7 +5,7 @@ import { guitarMidis, voicing } from '../voicings.js';
 import { ChordEar } from '../chordid.js';
 import { isChord, parseSym } from '../chordsym.js';
 import { chordBox } from '../ui/chordbox.js';
-import { h, choice, shuffle, toast, bar, regionName, TOOLS, tool, openTool, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
+import { h, choice, shuffle, toast, askHere, bar, regionName, TOOLS, tool, openTool, Quiz, Fretboard, positionsOfPc, hooks, tapButton, go } from '../ui/core.js';
 import { tempoText } from '../ui/dock.js';
 import { keptBpm, keepBpmOf } from '../ui/kepttempo.js';
 import { withStar } from '../ui/favs.js';
@@ -150,10 +150,9 @@ tool('repertoire', {
         h('div', { class: 'spread' }, h('span', { class: 'eyebrow', text: 'How the band reads it' }), count), preview,
         h('div', { class: 'row' }, saveBtn, h('button', { class: 'btn ghost', onclick: leave }, 'Cancel'),
           saved ? h('button', { class: 'btn ghost', onclick: () => {
-            if (card.querySelector('.confirm')) return;
             const c = h('div', { class: 'confirm' }, h('b', { text: 'Delete "' + saved.name + '"?' }),
               h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'), h('button', { class: 'btn small danger', onclick: () => { E.deleteTune(saved.id); toast('Tune deleted'); ctx.toList(showList); } }, 'Delete')));
-            card.append(c); c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            askHere(card, c);
           } }, 'Delete') : null));
       tuneCard.append(card);
       redraw();
@@ -229,7 +228,7 @@ tool('repertoire', {
       const keepBpm = () => { keepBpmOf('tuneBpm', t.id, bpm, t.bpm); writtenBtn.hidden = bpm === t.bpm; };
       writtenBtn.hidden = bpm === t.bpm;
       tempo.onchange = keepBpm;
-      const playBtn = h('button', { class: 'btn primary' }, '▶ Play changes');
+      const playBtn = h('button', { class: 'btn primary' }, '▶ Play');
       const blindBtn = h('button', { class: 'btn small', 'aria-pressed': 'false' }, 'Hide chord names');
       const drillBtn = h('button', { class: 'btn brass' }, 'Drill guide tones');
       const drillHolder = h('div');
@@ -498,7 +497,7 @@ tool('repertoire', {
         playBtn.textContent = '■ Stop'; ctx.setActive(true); ctx.timeSkill = 'repertoire';
       }
       stopTune = () => { settleLandings(A.heard()); report(); checks = 0; right = 0; land = null; };
-      playBtn.onclick = () => { if (band) { stopLoop(); playBtn.textContent = '▶ Play changes'; } else play(); };
+      playBtn.onclick = () => { if (band) { stopLoop(); playBtn.textContent = '▶ Play'; } else play(); };
       tempo.oninput = () => { bpm = +tempo.value; tempoText(tempoLbl, bpm); };
       blindBtn.onclick = () => { blind = !blind; blindBtn.setAttribute('aria-pressed', String(blind)); blindBtn.textContent = blind ? 'Show chord names' : 'Hide chord names'; drawChart(); highlight(curBar); showChord(check ? null : barsFor(shownCh)[curBar][0]); };
       drillBtn.onclick = () => { if (drillCleanup) drillCleanup(); drillHolder.innerHTML = ''; drillCleanup = drill(drillHolder, t, bars); drillHolder.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
