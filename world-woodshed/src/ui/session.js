@@ -397,7 +397,9 @@ function render() {
   if (!pill.hidden) {
     const left = b.minutes * 60 - b.elapsed / 1000;
     pill.className = 'session-pill cat-' + blockDef(b.type).cat + (s.paused ? ' paused' : '');
-    pill.textContent = (s.paused ? '❚❚ ' : '● ') + blockTitle(b) + ' · ' + (left >= 0 ? fmtClock(left) : '+' + fmtClock(-left));
+    // a long name is cut, never the time
+    pill.replaceChildren(h('span', { text: s.paused ? '❚❚' : '●' }), h('span', { class: 'sp-name', text: blockTitle(b) }), h('span', { text: clockText(left) }));
+    pill.setAttribute('aria-label', 'Back to your session: ' + blockTitle(b) + ', ' + clockText(left));
     pill.title = 'Back to your session';
   }
   if (typeof hooks.onSessionTick === 'function') hooks.onSessionTick();

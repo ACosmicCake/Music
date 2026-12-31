@@ -58,6 +58,11 @@ export const noteName = m => D.NOTE_NAMES[pc(m)];
 /* A short message over the page, one at a time (the next takes its place), up long enough to read.
    act: [label, fn], a button in it such as Undo, which keeps it up for 7 s */
 let toastNow = null;
+/* a question asked on the page itself (Delete …? Keep it): brought into view, clear of the tabs, and asked once */
+export function askHere(box, c, after = box.lastElementChild) {
+  const was = box.querySelector(':scope > .confirm'); if (after && after !== was) after.after(c); else box.append(c);
+  if (was) was.remove(); c.scrollIntoView({ block: 'nearest' });
+}
 export function toast(msg, act) {
   if (toastNow) toastNow.remove();
   const t = toastNow = h('div', { class: 'toast' + (act ? ' has-act' : ''), role: 'status' }, h('span', { text: msg }), act ? h('button', { type: 'button', onclick: () => { t.remove(); act[1](); } }, act[0]) : null);

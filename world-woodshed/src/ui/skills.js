@@ -35,6 +35,8 @@ export const SKILL_PAGES = [
 ];
 export const NO_GUITAR = new Set(['commute', 'away', 'pocket', 'intervals', 'degrees', 'dictation', 'chords', 'inversions', 'progressions', 'changes', 'scales', 'rhythmtrain', 'rhythms', 'gym', 'rhythmid', 'rhythmdict', 'clock', 'metronome', 'fretboard', 'spot', 'nearby', 'sightread', 'notenames', 'chartread', 'spell', 'theoryquiz', 'study', 'ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey', 'motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars', 'circle', 'tower', 'lighthouse', 'firefly', 'opening', 'formgame', 'tightrope', 'twodrums', 'parrot']);
 /* a skill with many tools shows them in groups, the last one in the right column of a laptop */
+// what a skill says before any of it has been practised
+const NEW_LINE = { ear: 'Intervals, degrees, chords and melodies', rhythm: 'Clave, tuplets, polyrhythms and your own time', compose: 'Take scores apart, and write short pieces of your own' };
 const GROUPS = { compose: [['Take a score apart', ['study']], ['Write', ['motiflab', 'answerphrase', 'secondline', 'harmonise', 'borrow', 'eightbars']], ['Read what is written', ['ivnames', 'chordread', 'notejob', 'numeral', 'lines', 'motif', 'phrasemap', 'nokey']]] };
 const GAMES = SKILL_PAGES.flatMap(p => p[3]);
 hooks.trainTools = new Set(SKILL_PAGES.flatMap(p => p[2].concat(p[3]))); // the tools with a star
@@ -102,7 +104,7 @@ function lineFor(p) {
     parts.push(best ? best[0].name + ' at ' + best[1].best : 'Technique, and the notes on the neck');
   } else if (id === 'scales') parts.push('Every scale and chord, and warm-ups with them');
   else if (id === 'improv') parts.push('Tunes with a band, drills and phrases');
-  else { const t = Math.max(0, ...p[4].map(tier)); parts.push(t ? 'Level ' + t : id === 'ear' ? 'Intervals, degrees, chords and melodies' : 'Clave, tuplets, polyrhythms and your own time'); }
+  else { const t = Math.max(0, ...p[4].map(tier)); parts.push(t ? 'Level ' + t : NEW_LINE[id] || ''); }
   return parts.concat(due ? due + ' due' : []).join('. ');
 }
 

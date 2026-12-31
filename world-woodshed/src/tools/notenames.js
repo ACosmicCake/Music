@@ -69,7 +69,7 @@ tool('notenames', {
           seg('Answer', ANSWERS, answer, a => { answer = a; savePrefs({ answer }); renderSetup(); restart(); })) : '',
         h('div', { class: 'stack nn-row' }, h('span', { class: 'eyebrow', text: 'Level' }), levels),
         h('p', { class: 'small', text: lv[kind + 'Goal'] }),
-        level > open ? h('p', { class: 'small muted', text: 'Not open yet: level ' + (open + 1) + ' opens when you know most of level ' + open + ' here (80% tried, 75% right). You can try it now.' }) : '');
+        level > open ? h('p', { class: 'small muted', text: 'Not open yet: level ' + (open + 1) + ' opens when you know most of level ' + open + ' here (80% tried, 75% right). You can try it now.' }) : open < LEVELS.length ? h('p', { class: 'small muted', text: 'You can try a 🔒 level any time.' }) : '');
       tipsBox.innerHTML = '';
       const tips = (staff === 'g' ? TIPS.t.slice(0, 1).concat(TIPS.b.slice(0, 1), [TIPS.b[2]]) : TIPS[staff]).concat(kind === 'chords' ? TIPS.chords : []);
       tipsBox.append(h('summary', {}, h('b', { text: 'How to read them' })), h('ul', {}, tips.map(t => h('li', { class: 'small', text: t }))));

@@ -23,7 +23,7 @@ html.mini .rs-next { font-size: 0.72rem; line-height: 1.2; min-height: 1.2em; }
 html.mini .rs-slots { min-height: 26px; gap: 3px; }
 html.mini .rs-slots .chip { min-height: 24px; padding: 0 6px; font-size: 0.75rem; }
 html.mini .rs-card .feedback { padding: 5px 8px; font-size: 0.8rem; }
-html.mini:not(.mini-side) .rs-card .fretboard { min-width: 400px; }
+html.mini:not(.mini-side) .rs-card .fretboard { min-width: min(400px, (var(--room) - 138px) * 2.8); }
 /* the question (no mic) on one line, in the place of what it isn't about */
 .rs-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 html.mini .rs-ask { flex-wrap: nowrap; }

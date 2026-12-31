@@ -28,7 +28,7 @@ body { --floor: 68px; }
 /* the mic, as an icon: gold while it listens, with its level underneath */
 .dock .micbtn { position: relative; }
 .dock .micbtn > span:not(.micmeter) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.dock .micbtn[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: #fff; }
+.dock .micbtn[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: var(--on-gold); }
 .dock .micbtn .micmeter { position: absolute; left: 8px; right: 8px; bottom: 5px; width: auto; margin: 0; height: 3px; }
 .microw:not(:has(.micbtn)) .mic-note:empty { display: none; }
 /* a session's way on */

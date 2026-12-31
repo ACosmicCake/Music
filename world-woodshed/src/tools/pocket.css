@@ -29,7 +29,7 @@
 .pk-dot.after { fill: var(--surface); stroke: var(--brass); stroke-width: 2.5; }
 .pk-dot.hold { fill: var(--patina); }
 .pk-dot.faint { fill: var(--surface); stroke: var(--patina); stroke-width: 1.5; }
-.pk-lbl { fill: #fff; font: 800 14px var(--font-body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pk-lbl { fill: var(--on-gold); font: 800 14px var(--font-body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .pk-lbl.after, .pk-lbl.faint { fill: var(--ink); }
 .pk-lbl.faint { font-size: 9px; }
 /* the Jelly Star: the diagrams take the height that is left, so a change fits on the screen */

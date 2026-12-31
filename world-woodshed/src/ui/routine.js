@@ -3,7 +3,7 @@ import { POCKET } from '../content/pocket.js';
 import D from '../data.js';
 import E from '../engine.js';
 import Cur from '../curriculum.js';
-import { view, h, toast, go, PAGES, hooks, back, ui } from './core.js';
+import { view, h, toast, askHere, go, PAGES, hooks, back, ui } from './core.js';
 import { BLOCKS, BLOCK_ORDER, CATS, PATTERNS, DRILLS, TEMPLATES, awayBlocks, needsGuitar, warmScales, describe, blockTitle, newBlock, fromTemplate, setTotal, syncWeights, totalOf, fmtMin, fmtClock, placeBreaks, blockDef } from '../routines.js';
 import { previewOutside, minutesLeft, creditMin } from '../outside.js';
 import { startSession, runCurrent, jump, finishScreen, finishEarly, discardSession, togglePause, autoAdvanceToggle } from './session.js';
@@ -117,7 +117,7 @@ function picker(active) {
   row.append(h('button', { class: 'rpick add', onclick: () => {
     const r = { id: E.uid('r'), name: 'New routine', breaks: false, blocks: [newBlock('scalewarm'), newBlock('rhythms'), newBlock('repertoire')] };
     syncWeights(r); E.saveRoutine(r); E.setActiveRoutine(r.id); go('routine');
-  } }, h('b', { text: '+ New routine' }), h('span', { class: 'small', text: 'Start empty-ish' })));
+  } }, h('b', { text: '+ New routine' }), h('span', { class: 'small', text: 'Starts with a warm-up, a rhythm and a tune' })));
   return row;
 }
 
@@ -142,7 +142,7 @@ function editor(stored) {
         h('button', { class: 'btn small ghost mn-act', onclick: () => {
           const c = h('div', { class: 'confirm' }, h('b', { text: 'Delete "' + r.name + '"?' }),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => c.remove() }, 'Keep it'), h('button', { class: 'btn small danger', onclick: () => { E.deleteRoutine(r.id); go('routine'); } }, 'Delete')));
-          wrap.firstChild.append(c);
+          const hero = wrap.querySelector('.routine-hero'); askHere(hero, c, hero.firstElementChild);
         } }, 'Delete'))),
       h('div', { class: 'duration' },
         h('button', { class: 'btn round', 'aria-label': 'Five minutes less', onclick: () => step(-5) }, '−'),
