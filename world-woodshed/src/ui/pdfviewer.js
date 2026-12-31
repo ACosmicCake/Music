@@ -25,7 +25,7 @@ export async function openPdf(blob, title, onClose) {
   const prev = h('button', { class: 'btn small', 'aria-label': 'Previous page', onclick: () => go(at - 1) }, '‹');
   const next = h('button', { class: 'btn small', 'aria-label': 'Next page', onclick: () => go(at + 1) }, '›');
   const zoomBtn = h('button', { class: 'btn small', onclick: () => { zoom = zoom >= 3 ? 1 : zoom + 1; layout(); } });
-  const closeBtn = h('button', { class: 'btn small', 'aria-label': 'Close', onclick: () => close() }, '✕');
+  const closeBtn = h('button', { class: 'btn small', 'aria-label': 'Close', 'data-back-close': '', onclick: () => close() }, '✕');
   const box = h('div', { class: 'lib-viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Score' },
     h('div', { class: 'lib-vbar' }, closeBtn, prev, count, next, zoomBtn), pane);
   if (doc.numPages === 1) [prev, next].forEach(el => { el.hidden = true; });

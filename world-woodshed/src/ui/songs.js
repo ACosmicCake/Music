@@ -195,7 +195,7 @@ export function practiseBtn(song) {
   const weak = weakest(sectionsOf(song.entry)), b = (label, fn) => h('button', { class: 'btn primary', type: 'button', onclick: fn }, label);
   if (weak) return b('Practise: bars ' + weak.from + ' to ' + weak.to, () => openSection(song.entry, weak));
   if (song.tune) return b('Play it with the band', () => openTune(song.tune));
-  if (song.entry && song.entry.status !== 'want' && scoreFiles(song.entry).length) return b('Practise it', () => openTool('piece', { returnTab: 'library', params: { entry: song.key } }));
+  if (song.entry && song.entry.status !== 'want' && scoreFiles(song.entry).length) return b('Practise it', () => lib.practise(song.key));
   if (song.recs[0]) return b('Work on the recording', () => openRec(song.recs[0]));
   return null;
 }

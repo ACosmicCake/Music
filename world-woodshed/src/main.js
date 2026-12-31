@@ -14,7 +14,7 @@ import { phonesDelay } from './phones.js';
 import Cur from './curriculum.js';
 import './drumkit.js';
 import Guitars from './guitars.js';
-import { hooks, h, s, tool, openTool, go, Fretboard, positionsOfPc, toast, bar, noteName, TOOLS, PAGES, TABS, ICONS, renderTabs, ui, paintSync, applyDisplay, watchErrors, openRoute, canGoBack } from './ui/core.js';
+import { hooks, h, s, tool, openTool, go, Fretboard, positionsOfPc, toast, bar, noteName, TOOLS, PAGES, TABS, ICONS, renderTabs, ui, paintSync, applyDisplay, watchErrors, openRoute, canGoBack, goBack, topView } from './ui/core.js';
 import './tools/ear.js';
 import './tools/dictation.js';
 import './tools/rhythm.js';
@@ -151,4 +151,4 @@ A.onPlaying(on => {
 });
 // a full-screen view inside a tool marks its close button with data-back-close: back closes that first
 // (the last one: a panel opened over a full-screen view, such as Name it over Transcribe, closes before it)
-onBack(() => { const x = [...document.querySelectorAll('[data-back-close]')].pop(); if (x) { x.click(); return true; } if (canGoBack()) { history.back(); return true; } if (ui.runner) { go(ui.tab || 'today'); return true; } if (ui.tab !== 'today') { go('today'); return true; } return false; });
+onBack(() => { const x = topView(); if (x) { x.click(); return true; } if (canGoBack()) { goBack(); return true; } if (ui.runner) { go(ui.tab || 'today'); return true; } if (ui.tab !== 'today') { go('today'); return true; } return false; });
